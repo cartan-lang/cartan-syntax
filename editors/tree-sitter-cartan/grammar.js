@@ -62,6 +62,11 @@ module.exports = grammar({
     [$.fiber_type, $.signature_type],
     [$.variant, $.fiber_type],
     [$.variant, $._expression],
+    [$.kind_member, $._expression, $._pattern, $.map_sub_pattern],
+    [$.kind_member, $._expression, $.map_sub_pattern],
+    [$.kind_member, $._expression],
+    [$.kind_member, $._expression, $._pattern],
+    [$.kind_member, $.map_sub_pattern],
   ],
 
   rules: {
@@ -82,7 +87,7 @@ module.exports = grammar({
         $.namespace_definition,
         $.port_declaration,
         $.fiber_declaration,
-        $.struct_declaration,
+        $.kind_declaration,
         $.protocol_declaration,
         $.step_block,
         $.require_statement,
@@ -347,45 +352,62 @@ module.exports = grammar({
         ),
       ),
 
-    // `struct State = { iter: Int, time: Real, cons: Array<Conserved, 2> }`
-    // — a name for a struct's entries, standing wherever a type
-    // annotation stands. It is a declaration and no
-    // node: a document that states one shape at several binding sites
-    // writes the braces once.
+    // `kind State = { iter: Int, time: Real, cons: Array<Conserved, 2> }`
+    // and `kind Outcome = { ok: Int | retry }` — a name for a braced
+    // kind, a struct's entries or a Sum's variants, standing wherever
+    // a type annotation stands. It is a declaration and no node: a
+    // document that states one shape at several binding sites writes
+    // the braces once.
     //
-    // **It is an alias and no constructor.** Braces build a struct and
-    // parens build a fiber, so a struct alias has no call form and
-    // `State(…)` refuses, naming the brace literal that builds one.
-    struct_declaration: ($) =>
+    // **It is an alias.** Braces build a struct and parens build a
+    // fiber, so a struct's alias has no call form and `State(…)`
+    // refuses, naming the brace literal that builds one; a Sum's alias
+    // heads its constructors, `Outcome(ok: 1)` and `Outcome(retry)`, as
+    // a sum fiber's does.
+    kind_declaration: ($) =>
       seq(
-        "struct",
+        "kind",
         field("name", $.identifier),
         "=",
-        field("entries", $.struct_type),
+        field("roster", $.kind_type),
       ),
 
-    // `{ iter: Int, cons: Array<Conserved, 2> }` — a struct's entries
-    // written where a type stands: one entry per key, in the order the
-    // text writes them, each a bare name and the kind it holds. It is
-    // the Map literal read backwards, as the brace pattern is
-    // , and it nests.
+    // `{ iter: Int, cons: Array<Conserved, 2> }` and `{ ok: Int | retry }`
+    // — a braced kind written where a type stands: a struct's entries,
+    // separated by `,` or a newline, or a Sum's variants, separated by
+    // `|`. Each member is a bare name and, where it holds one, the
+    // kind it holds, in the order the text writes them. A struct is
+    // the Map literal read backwards, as the brace pattern is, and
+    // both forms nest.
     //
-    // **Parens describe a fiber's components and braces a struct's
-    // entries.** A fiber is plain old data at a site and a struct is a
-    // record of whole values, so the bracket tells the two apart and a
-    // struct stands in no field; that a struct is refused wherever a
-    // fiber is required, a later analysis stage states.
-    struct_type: ($) =>
+    // **Parens describe a fiber and braces a general kind.** A fiber
+    // is plain old data at a site, and a struct or a braced Sum holds
+    // whole values, an Array among them, so the bracket tells the two
+    // apart even where every member is a fiber; that a braced kind is
+    // refused wherever a fiber is required, a later analysis stage
+    // states.
+    //
+    // **`| None` is the absence alternative of the member before it**,
+    // never a variant: `{ y: Real | None }` is a struct whose entry may
+    // be absent, and `{ ok: Int | None | retry }` a Sum whose `ok`
+    // payload may be. `None` is a name like any other here, so the
+    // roster is one run of members and separators, and source
+    // normalization reads each `| None`, states which form the roster
+    // is, and refuses one that writes both separators.
+    kind_type: ($) =>
       seq(
         "{",
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            field("entry", $.struct_entry),
+            field("member", $.kind_member),
             repeat(
               seq(
-                repeat1(choice(",", $._newline)),
-                field("entry", $.struct_entry),
+                choice(
+                  alias(token(/\|/), "|"),
+                  repeat1(choice(",", $._newline)),
+                ),
+                field("member", $.kind_member),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -394,17 +416,35 @@ module.exports = grammar({
         "}",
       ),
 
-    // `iter: Int` — one entry of a struct: the key, and the kind the
-    // entry holds, which may take the absence alternative,
-    // `name: Real|None`: the entry is always there and its value may be
-    // absent. An entry may state a function signature in place of a
-    // kind, `pressure: (Real, Real) -> Real`, which makes the struct
-    // type a protocol: what is required of a struct that holds
-    // functions. That a struct states at least one entry, and no key
-    // twice, and that the alternative is `None`, a later analysis stage
+    // `iter: Int`, `ok: Int` and `retry` — one member of a braced kind:
+    // its name, and the kind it holds where it holds one. A struct's
+    // entry states its kind; a Sum's variant written as a bare name
+    // takes no payload. An entry may state a function signature in
+    // place of a kind, `pressure: (Real, Real) -> Real`, which makes
+    // the struct type a protocol: what is required of a struct that
+    // holds functions. That a struct states at least one entry and no
+    // key twice, and a Sum no variant twice, a later analysis stage
     // states.
-    struct_entry: ($) =>
-      seq(field("name", $.identifier), ":", field("type", $.type_annotation)),
+    kind_member: ($) =>
+      seq(
+        field("name", $.identifier),
+        optional(seq(":", field("type", $.member_type))),
+      ),
+
+    // The kind a braced member holds: a type or a function signature,
+    // as `type_annotation` writes them, without its absence
+    // alternative, which the roster reads as `| None` after the member.
+    // A signature's result keeps its own, `f: Cons -> Real | None`.
+    member_type: ($) =>
+      choice(
+        $.signature_type,
+        seq(
+          $.fiber_type,
+          optional(
+            seq(field("arrow", "->"), field("result", $.type_annotation)),
+          ),
+        ),
+      ),
 
     // `protocol Physics = { pressure: Cons -> Real, flux: (Cons, Cons) -> Flux }`
     // and `protocol Riemann = (Cons, Cons) -> Cons` — a name for what
@@ -477,7 +517,7 @@ module.exports = grammar({
           ),
           ")",
         ),
-        field("entries", $.struct_type),
+        field("roster", $.kind_type),
         field("list", $.static_list_type),
         seq(
           field("name", choice($.qualified_identifier, $.identifier)),
@@ -675,13 +715,16 @@ module.exports = grammar({
     type_annotation: ($) =>
       choice(
         $.signature_type,
-        seq(
-          $.fiber_type,
-          optional(
-            seq(alias(token(/\|/), "|"), field("alternative", $.fiber_type)),
-          ),
-          optional(
-            seq(field("arrow", "->"), field("result", $.type_annotation)),
+        prec.right(
+          0,
+          seq(
+            $.fiber_type,
+            optional(
+              seq(alias(token(/\|/), "|"), field("alternative", $.fiber_type)),
+            ),
+            optional(
+              seq(field("arrow", "->"), field("result", $.type_annotation)),
+            ),
           ),
         ),
       ),

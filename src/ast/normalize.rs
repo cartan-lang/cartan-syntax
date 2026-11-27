@@ -58,6 +58,7 @@ pub(super) fn document(
                         | ItemKind::Fiber(_)
                         | ItemKind::Sum(_)
                         | ItemKind::Struct(_)
+                        | ItemKind::SumKind(_)
                         | ItemKind::Protocol(_) => item.prose = Some(written),
                         ItemKind::Use(_) | ItemKind::Step(_) | ItemKind::Require(_) => {
                             errors.push(misplaced(written, Some(item.span)))
@@ -180,6 +181,50 @@ fn unsupported(node: &Node) -> Error {
             kind: node.kind.clone(),
         },
     )
+}
+
+/// What separates a braced kind's member from the one before it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Separator {
+    /// `|`, between a Sum's variants.
+    Bar,
+    /// `,` or a newline, between a struct's entries.
+    List,
+}
+
+/// A braced kind's member as written, with its `| None` once read.
+struct Member<'a> {
+    name: Name,
+    written: Option<&'a Node>,
+    /// The `None` of the member's absence alternative.
+    none: Option<Span>,
+    /// The member through its absence alternative.
+    span: Span,
+    /// The separator before the member, absent on the first.
+    separator: Option<(Separator, Span)>,
+}
+
+/// A braced kind's members, read as the one form the roster writes.
+enum Roster {
+    Struct(Vec<StructEntry>),
+    Sum(Vec<Variant>),
+}
+
+/// `annotation`, or `annotation|None` where a `None` alternative follows it.
+fn absent(annotation: Annotation, none: Option<Span>) -> Annotation {
+    match none {
+        None => annotation,
+        Some(none_span) => Annotation {
+            span: Span {
+                start: annotation.span.start,
+                end: none_span.end,
+            },
+            kind: AnnotationKind::Optional {
+                value: Box::new(annotation),
+                none_span,
+            },
+        },
+    }
 }
 
 enum Written<'a> {
@@ -563,13 +608,13 @@ impl Reader<'_> {
                     components: self.components(node)?,
                 })
             }
-            "struct_declaration" => {
-                shape(node, &["name", "entries"], &[])?;
-                let entries = self.struct_entries(field(node, "entries")?, false)?;
-                ItemKind::Struct(Struct {
-                    name: self.name(field(node, "name")?)?,
-                    entries,
-                })
+            "kind_declaration" => {
+                shape(node, &["name", "roster"], &[])?;
+                let name = self.name(field(node, "name")?)?;
+                match self.roster(field(node, "roster")?, true)? {
+                    Roster::Struct(entries) => ItemKind::Struct(Struct { name, entries }),
+                    Roster::Sum(variants) => ItemKind::SumKind(Sum { name, variants }),
+                }
             }
             "protocol_declaration" => {
                 shape(node, &["name", "type"], &[])?;
@@ -649,7 +694,9 @@ impl Reader<'_> {
     /// The written type inside a `type_annotation`: a value type, a parenthesized
     /// `signature_type`, or the annotation itself for the unary `T -> R` spelling.
     fn written_type<'a>(&self, node: &'a Node) -> Result<Written<'a>> {
-        if node.kind != "type_annotation" {
+        // a braced member's kind is written as an annotation is, its absence
+        // alternative read by the roster around it
+        if node.kind != "type_annotation" && node.kind != "member_type" {
             return Ok(Written::Value(node));
         }
         if node.child("arrow").is_some() {
@@ -859,27 +906,119 @@ impl Reader<'_> {
         }
     }
 
-    /// Struct entries in source order, keeping duplicates and an empty list.
-    /// An entry of a struct type may be a signature, which makes the type a
-    /// protocol; a `struct` declaration names data and refuses one.
-    fn struct_entries(&self, node: &Node, protocol: bool) -> Result<Vec<StructEntry>> {
-        shape(node, &["entry"], &[])?;
-        node.children_named("entry")
-            .map(|entry| {
-                shape(entry, &["name", "type"], &[])?;
-                let written = field(entry, "type")?;
-                let annotation = if protocol {
-                    self.annotation_at(written, SignatureContext::StructTypeEntry, None)?
+    /// A braced kind's members in source order, keeping duplicates and an
+    /// empty list. Each `| None` after an annotated member is that member's
+    /// absence alternative; then a roster whose members are separated only by
+    /// `|` is a Sum, and any other a struct, each of whose entries states a
+    /// kind. A struct in a `kind` declaration names data and refuses a
+    /// signature; an inline struct's entry may be one, which makes the type a
+    /// protocol. A Sum's payload carries data and refuses one everywhere.
+    fn roster(&self, node: &Node, declared: bool) -> Result<Roster> {
+        shape(node, &["member"], &[])?;
+        // each member, with the separator between it and the member before
+        let mut members: Vec<Member> = Vec::new();
+        let mut pending: Option<(Separator, Span)> = None;
+        for child in node.children.iter().filter(|child| !child.extra) {
+            if child.field.as_deref() == Some("member") {
+                shape(child, &["name", "type"], &[])?;
+                let name = self.name(field(child, "name")?)?;
+                let written = child.child("type");
+                // a newline leaves no token, so the gap between two members
+                // that no `,` or `|` separates is their separator
+                let separator = members.last().map(|before| {
+                    pending.unwrap_or((
+                        Separator::List,
+                        Span {
+                            start: before.span.end,
+                            end: child.start,
+                        },
+                    ))
+                });
+                pending = None;
+                if written.is_none() && name.text == "None" {
+                    // `| None` after an annotated member is its absence
+                    // alternative; a `None` anywhere else is no member
+                    let annotated = members.last_mut().filter(|before| {
+                        before.none.is_none()
+                            && before.written.is_some_and(|written| {
+                                matches!(self.written_type(written), Ok(Written::Value(_)))
+                            })
+                    });
+                    match (separator, annotated) {
+                        (Some((Separator::Bar, _)), Some(before)) => {
+                            before.none = Some(name.span);
+                            before.span.end = name.span.end;
+                            continue;
+                        }
+                        _ => return Err(form_at(name.span, FormDiagnosticKind::AbsenceVariant)),
+                    }
+                }
+                members.push(Member {
+                    name,
+                    written,
+                    none: None,
+                    span: span(child),
+                    separator,
+                });
+            } else if child.kind == "|" {
+                pending = Some((
+                    Separator::Bar,
+                    Span {
+                        start: child.end - 1,
+                        end: child.end,
+                    },
+                ));
+            } else if child.kind == "," && pending.is_none() && !members.is_empty() {
+                pending = Some((Separator::List, span(child)));
+            }
+        }
+        let mut separators = members.iter().filter_map(|member| member.separator);
+        let first = separators.next();
+        if let Some((kind, _)) = first {
+            if let Some((_, at)) = separators.find(|(other, _)| *other != kind) {
+                return Err(form_at(at, FormDiagnosticKind::MixedSeparators));
+            }
+        }
+        if matches!(first, Some((Separator::Bar, _))) {
+            let variants = members
+                .into_iter()
+                .map(|member| {
+                    let payload = member
+                        .written
+                        .map(|written| {
+                            let annotation =
+                                self.annotation(written, SignaturePosition::SumPayload)?;
+                            Ok(absent(annotation, member.none))
+                        })
+                        .transpose()?;
+                    Ok(Variant {
+                        name: member.name,
+                        payload,
+                        span: member.span,
+                    })
+                })
+                .collect::<Result<_>>()?;
+            return Ok(Roster::Sum(variants));
+        }
+        let entries = members
+            .into_iter()
+            .map(|member| {
+                let written = member
+                    .written
+                    .ok_or_else(|| form_at(member.span, FormDiagnosticKind::UntypedEntry))?;
+                let annotation = if declared {
+                    self.annotation(written, SignaturePosition::KindDeclaration)?
                 } else {
-                    self.annotation(written, SignaturePosition::StructDeclaration)?
+                    self.annotation_at(written, SignatureContext::StructTypeEntry, None)?
                 };
                 Ok(StructEntry {
-                    name: self.name(field(entry, "name")?)?,
-                    annotation,
-                    span: span(entry),
+                    name: member.name,
+                    annotation: absent(annotation, member.none),
+                    span: member.span,
                 })
             })
-            .collect()
+            .collect::<Result<_>>()?;
+        Ok(Roster::Struct(entries))
     }
 
     /// A named type, generic application or inline struct; struct entries and
@@ -911,11 +1050,14 @@ impl Reader<'_> {
                 span: span(node),
             });
         }
-        if let Some(entries) = node.child("entries") {
-            // An inline struct; its span covers the braces.
-            shape(node, &["entries"], &[])?;
+        if let Some(roster) = node.child("roster") {
+            // An inline struct or braced Sum; its span covers the braces.
+            shape(node, &["roster"], &[])?;
             return Ok(Annotation {
-                kind: AnnotationKind::Struct(self.struct_entries(entries, true)?),
+                kind: match self.roster(roster, false)? {
+                    Roster::Struct(entries) => AnnotationKind::Struct(entries),
+                    Roster::Sum(variants) => AnnotationKind::SumKind(variants),
+                },
                 span: span(node),
             });
         }

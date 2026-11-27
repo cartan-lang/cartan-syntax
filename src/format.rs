@@ -86,7 +86,7 @@ enum Spacing {
 }
 
 impl Spacing {
-    fn of(node: &Node, parent: &Node) -> Self {
+    fn of(node: &Node, parent: &Node, source: &str) -> Self {
         if node.extra {
             return Self::Comment;
         }
@@ -113,7 +113,7 @@ impl Spacing {
             "{" => Self::OpenBrace,
             "}" => Self::CloseBrace,
             "+" | "-" if parent.kind == "unary_expression" => Self::Prefix,
-            "|" if parent.kind == "type_annotation" => Self::Tight,
+            "|" if parent.kind == "type_annotation" || absence(node, parent, source) => Self::Tight,
             "^" if parent.kind == "binary_expression" => Self::Tight,
             ":" if node.field.as_deref() == Some("operator") => Self::Plain,
             ":" | "," | ";" | "?" => Self::Suffix,
@@ -162,6 +162,26 @@ impl Spacing {
                 | Self::Range { start: true, .. }
         ) && (self, right) != (Self::OpenBrace, Self::CloseBrace)
     }
+}
+
+/// Whether a braced kind's bar is the absence alternative of the member
+/// before it rather than a Sum's separator: the member after it is a bare
+/// `None`, which source normalization reads the same way.
+fn absence(bar: &Node, parent: &Node, source: &str) -> bool {
+    parent.kind == "kind_type"
+        && parent
+            .children
+            .iter()
+            .skip_while(|child| !std::ptr::eq(*child, bar))
+            .skip(1)
+            .find(|child| !child.extra && child.kind != "\n")
+            .is_some_and(|member| {
+                member.kind == "kind_member"
+                    && member.child("type").is_none()
+                    && member
+                        .child("name")
+                        .is_some_and(|name| name.text(source) == "None")
+            })
 }
 
 /// One written token, comment or newline, in source order.
@@ -237,7 +257,7 @@ fn leaves<'a>(
                     .rev()
                     .find(|before| !before.extra && before.kind != "\n")
                     .is_some_and(|before| {
-                        let spacing = Spacing::of(before, parent);
+                        let spacing = Spacing::of(before, parent, source);
                         !before.named
                             && before.children.is_empty()
                             && !spacing.opens()
@@ -434,7 +454,7 @@ impl<'a> Writer<'a> {
     fn chain_after(&self, at: usize) -> Option<&'a str> {
         let mut nesting = 0usize;
         for (offset, leaf) in self.leaves[at..].iter().enumerate() {
-            let spacing = Spacing::of(leaf.node, leaf.parent);
+            let spacing = Spacing::of(leaf.node, leaf.parent, self.source);
             if spacing.closes() {
                 nesting = nesting.checked_sub(1)?;
             }
@@ -466,7 +486,7 @@ impl<'a> Writer<'a> {
         let (node, parent, gap) = (leaf.node, leaf.parent, leaf.gap);
         let (unfinished, separate, chain) = (leaf.unfinished, leaf.separate, leaf.chain);
         let text = node.text(self.source);
-        let spacing = Spacing::of(node, parent);
+        let spacing = Spacing::of(node, parent, self.source);
         let closed = spacing
             .closes()
             .then(|| (self.frames.len() > 1).then(|| self.frames.pop()).flatten())
@@ -515,7 +535,7 @@ impl<'a> Writer<'a> {
                 .iter()
                 .rev()
                 .find(|before| !before.node.extra && before.node.kind != "\n")
-                .map(|before| Spacing::of(before.node, before.parent));
+                .map(|before| Spacing::of(before.node, before.parent, self.source));
             let fresh = after.is_none_or(|after| after.opens() || after == Spacing::Suffix);
             let width = if node.kind == "else" && parent.kind == "conditional_expression" {
                 chain

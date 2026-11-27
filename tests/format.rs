@@ -298,3 +298,34 @@ fn formats_a_protocol_declaration_and_a_literal_protocol_annotation() {
         "face(p: { pressure: Cons -> Real, gamma: Real }, l: Cons) = p::pressure(l)\n",
     );
 }
+
+#[test]
+fn formats_kind_declarations_and_struct_as_a_name() {
+    formats(
+        "kind Pair={x:Int,y:Int}\n",
+        "kind Pair = { x: Int, y: Int }\n",
+    );
+    formats(
+        "kind Outcome={ok:Int|retry}\n",
+        "kind Outcome = { ok: Int | retry }\n",
+    );
+    formats("struct=3\nmain=struct\n", "struct = 3\nmain   = struct\n");
+    formats(
+        "o:{ok:Int|retry}=Outcome(retry)\n",
+        "o: { ok: Int | retry } = Outcome(retry)\n",
+    );
+    // the bar of an absence alternative is a type's, written tight; a bar
+    // between variants is spaced
+    formats(
+        "kind P = {y: Real | None, n: Int}\n",
+        "kind P = { y: Real|None, n: Int }\n",
+    );
+    formats(
+        "kind O = {ok: Int | None | retry}\n",
+        "kind O = { ok: Int|None | retry }\n",
+    );
+    formats(
+        "kind O = {\n  ok: Int\n  | retry\n}\n",
+        "kind O = {\n    ok: Int\n    | retry\n}\n",
+    );
+}

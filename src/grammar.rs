@@ -180,6 +180,25 @@ fn items(r: Rule) -> Rule {
     ])
 }
 
+/// A braced kind's members, any number of them, separated by commas or
+/// newlines, or by a bar with newlines either side, with commas and
+/// newlines allowed before the first and after the last. Which of the
+/// two a roster writes, and where a `| None` is the absence alternative
+/// rather than a separator, source normalization reads. The bar is tried
+/// first: the newlines before a bar that opens a line belong to it, and
+/// the greedy reading would otherwise end the members at them.
+fn roster(r: Rule) -> Rule {
+    let separator = choice(vec![seq(vec![nl(), bar(), nl()]), repeat1(sep())]);
+    seq(vec![
+        repeat(sep()),
+        optional(seq(vec![
+            r.clone(),
+            repeat(seq(vec![separator, r])),
+            repeat(sep()),
+        ])),
+    ])
+}
+
 /// Items as [`items`], at least one.
 fn items1(r: Rule) -> Rule {
     seq(vec![
@@ -680,6 +699,23 @@ fn build() -> Grammar {
             // and a merge alike, `(A | B)(B)` and `(a | b)`, and whether
             // arguments follow the closing paren decides
             vec!["variant".into(), "_expression".into()],
+            // where a paren holds a stated kind and a value at once, a
+            // bare name opening a brace is a braced kind's member, a body's
+            // item, a local's pattern and a Map pattern's key alike, and
+            // the tokens after the brace decide: before a `,` all four,
+            // before the `}` three, before a bar a braced Sum's variant and
+            // a merge's operand, and in the nested parens and loop headers
+            // that read fewer of them, the readings they keep
+            vec![
+                "kind_member".into(),
+                "_expression".into(),
+                "_pattern".into(),
+                "map_sub_pattern".into(),
+            ],
+            vec!["kind_member".into(), "_expression".into(), "map_sub_pattern".into()],
+            vec!["kind_member".into(), "_expression".into()],
+            vec!["kind_member".into(), "_expression".into(), "_pattern".into()],
+            vec!["kind_member".into(), "map_sub_pattern".into()],
         ],
         brackets: vec![
             ("(".into(), ")".into()),
@@ -731,7 +767,7 @@ fn build() -> Grammar {
                     sym(ns_node()),
                     sym("port_declaration"),
                     sym("fiber_declaration"),
-                    sym("struct_declaration"),
+                    sym("kind_declaration"),
                     sym("protocol_declaration"),
                     sym("step_block"),
                     // the bare expression stands above the three items
@@ -1027,56 +1063,83 @@ fn build() -> Grammar {
                 ]),
             ),
             def(
-                "struct_declaration",
-                "`struct State = { iter: Int, time: Real, cons: Array<Conserved, 2> }`\n\
-                 — a name for a struct's entries, standing wherever a type\n\
-                 annotation stands. It is a declaration and no\n\
-                 node: a document that states one shape at several binding sites\n\
-                 writes the braces once.\n\
+                "kind_declaration",
+                "`kind State = { iter: Int, time: Real, cons: Array<Conserved, 2> }`\n\
+                 and `kind Outcome = { ok: Int | retry }` — a name for a braced\n\
+                 kind, a struct's entries or a Sum's variants, standing wherever\n\
+                 a type annotation stands. It is a declaration and no node: a\n\
+                 document that states one shape at several binding sites writes\n\
+                 the braces once.\n\
                  \n\
-                 **It is an alias and no constructor.** Braces build a struct and\n\
-                 parens build a fiber, so a struct alias has no call form and\n\
-                 `State(…)` refuses, naming the brace literal that builds one.",
+                 **It is an alias.** Braces build a struct and parens build a\n\
+                 fiber, so a struct's alias has no call form and `State(…)`\n\
+                 refuses, naming the brace literal that builds one; a Sum's alias\n\
+                 heads its constructors, `Outcome(ok: 1)` and `Outcome(retry)`, as\n\
+                 a sum fiber's does.",
                 seq(vec![
-                    "struct".into(),
-                    expecting(field("name", sym("identifier")), Stated::StructName.label()),
-                    expecting("=", Stated::StructEquals.label()),
-                    expecting(
-                        field("entries", sym("struct_type")),
-                        Stated::StructEntries.label(),
-                    ),
+                    "kind".into(),
+                    expecting(field("name", sym("identifier")), Stated::KindName.label()),
+                    expecting("=", Stated::KindEquals.label()),
+                    expecting(field("roster", sym("kind_type")), Stated::KindRoster.label()),
                 ]),
             ),
             def(
-                "struct_type",
-                "`{ iter: Int, cons: Array<Conserved, 2> }` — a struct's entries\n\
-                 written where a type stands: one entry per key, in the order the\n\
-                 text writes them, each a bare name and the kind it holds. It is\n\
-                 the Map literal read backwards, as the brace pattern is\n\
-                , and it nests.\n\
+                "kind_type",
+                "`{ iter: Int, cons: Array<Conserved, 2> }` and `{ ok: Int | retry }`\n\
+                 — a braced kind written where a type stands: a struct's entries,\n\
+                 separated by `,` or a newline, or a Sum's variants, separated by\n\
+                 `|`. Each member is a bare name and, where it holds one, the\n\
+                 kind it holds, in the order the text writes them. A struct is\n\
+                 the Map literal read backwards, as the brace pattern is, and\n\
+                 both forms nest.\n\
                  \n\
-                 **Parens describe a fiber's components and braces a struct's\n\
-                 entries.** A fiber is plain old data at a site and a struct is a\n\
-                 record of whole values, so the bracket tells the two apart and a\n\
-                 struct stands in no field; that a struct is refused wherever a\n\
-                 fiber is required, a later analysis stage states.",
-                seq(vec!["{".into(), items(field("entry", sym("struct_entry"))), "}".into()]),
+                 **Parens describe a fiber and braces a general kind.** A fiber\n\
+                 is plain old data at a site, and a struct or a braced Sum holds\n\
+                 whole values, an Array among them, so the bracket tells the two\n\
+                 apart even where every member is a fiber; that a braced kind is\n\
+                 refused wherever a fiber is required, a later analysis stage\n\
+                 states.\n\
+                 \n\
+                 **`| None` is the absence alternative of the member before it**,\n\
+                 never a variant: `{ y: Real | None }` is a struct whose entry may\n\
+                 be absent, and `{ ok: Int | None | retry }` a Sum whose `ok`\n\
+                 payload may be. `None` is a name like any other here, so the\n\
+                 roster is one run of members and separators, and source\n\
+                 normalization reads each `| None`, states which form the roster\n\
+                 is, and refuses one that writes both separators.",
+                seq(vec!["{".into(), roster(field("member", sym("kind_member"))), "}".into()]),
             ),
             def(
-                "struct_entry",
-                "`iter: Int` — one entry of a struct: the key, and the kind the\n\
-                 entry holds, which may take the absence alternative,\n\
-                 `name: Real|None`: the entry is always there and its value may be\n\
-                 absent. An entry may state a function signature in place of a\n\
-                 kind, `pressure: (Real, Real) -> Real`, which makes the struct\n\
-                 type a protocol: what is required of a struct that holds\n\
-                 functions. That a struct states at least one entry, and no key\n\
-                 twice, and that the alternative is `None`, a later analysis stage\n\
+                "kind_member",
+                "`iter: Int`, `ok: Int` and `retry` — one member of a braced kind:\n\
+                 its name, and the kind it holds where it holds one. A struct's\n\
+                 entry states its kind; a Sum's variant written as a bare name\n\
+                 takes no payload. An entry may state a function signature in\n\
+                 place of a kind, `pressure: (Real, Real) -> Real`, which makes\n\
+                 the struct type a protocol: what is required of a struct that\n\
+                 holds functions. That a struct states at least one entry and no\n\
+                 key twice, and a Sum no variant twice, a later analysis stage\n\
                  states.",
                 seq(vec![
                     field("name", sym("identifier")),
-                    expecting(":", Stated::StructEntryType.label()),
-                    field("type", sym("type_annotation")),
+                    optional(seq(vec![":".into(), field("type", sym("member_type"))])),
+                ]),
+            ),
+            def(
+                "member_type",
+                "The kind a braced member holds: a type or a function signature,\n\
+                 as `type_annotation` writes them, without its absence\n\
+                 alternative, which the roster reads as `| None` after the member.\n\
+                 A signature's result keeps its own, `f: Cons -> Real | None`.",
+                choice(vec![
+                    sym("signature_type"),
+                    seq(vec![
+                        sym("fiber_type"),
+                        optional(seq(vec![
+                            field("arrow", "->"),
+                            field("result", sym("type_annotation")),
+                        ])),
+                    ]),
                 ]),
             ),
             def(
@@ -1137,10 +1200,10 @@ fn build() -> Grammar {
                     let guard = choice(vec![described_ahead(), ")".into()]);
                     let mut rs = descriptions(Some(guard), false, true);
                     // the brace form reaches every place a type stands,
-                    // so a struct written where a fiber is required
+                    // so a braced kind written where a fiber is required
                     // refuses in one sentence at a later analysis stage rather
                     // than as a parse error at each of them
-                    rs.push(field("entries", sym("struct_type")));
+                    rs.push(field("roster", sym("kind_type")));
                     rs.push(field("list", sym("static_list_type")));
                     rs.push(seq(vec![
                         field("name", choice(vec![sym("qualified_identifier"), sym("identifier")])),
@@ -1378,18 +1441,26 @@ fn build() -> Grammar {
                  source normalization states.",
                 choice(vec![
                     sym("signature_type"),
-                    seq(vec![
-                        sym("fiber_type"),
-                        optional(seq(vec![
-                            bar(),
-                            field("alternative", sym("fiber_type")),
-                            refusing(bar(), Stated::AnnotationAlternative.label()),
-                        ])),
-                        optional(seq(vec![
-                            field("arrow", "->"),
-                            field("result", sym("type_annotation")),
-                        ])),
-                    ]),
+                    // the bar after a type is its absence alternative
+                    // wherever the annotation may take one, as the greedy
+                    // reading has it: a signature's result standing in a
+                    // braced kind's member keeps `| None` rather than
+                    // ending the member before it
+                    prec_right(
+                        0,
+                        seq(vec![
+                            sym("fiber_type"),
+                            optional(seq(vec![
+                                bar(),
+                                field("alternative", sym("fiber_type")),
+                                refusing(bar(), Stated::AnnotationAlternative.label()),
+                            ])),
+                            optional(seq(vec![
+                                field("arrow", "->"),
+                                field("result", sym("type_annotation")),
+                            ])),
+                        ]),
+                    ),
                 ]),
             ),
             def(

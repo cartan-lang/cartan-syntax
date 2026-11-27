@@ -155,7 +155,12 @@ const FIXTURES: &[&str] = &[
     "use \"lib.cart\" :: {a, b} as l",
     "fiber Cons = (rho: Real, v: Real)",
     "fiber Shape = (Circle: Real | Square)",
-    "struct P = {x: Real, y: Real | None}",
+    "kind P = {x: Real, y: Real | None}",
+    "kind Outcome = {ok: Int | retry}",
+    "kind Trial = {success: Array<Int, 1> | retry | failed: Int | None}",
+    "kind Outcome = {\n  ok: Int\n  | retry\n}",
+    "o: {ok: Int | retry} = Outcome(retry)",
+    "struct = 3\nmain = struct",
     "protocol K = Real -> Real",
     "protocol R = (Cons, Cons) -> Cons",
     "protocol P = {gamma: Real, pressure: (Real, Real) -> Real, sound: Cons -> Real}",
@@ -526,6 +531,20 @@ fn the_vscode_parser_shares_the_tree_sitter_release_of_these_tests() {
         })
         .expect("tree-sitter in Cargo.lock");
     assert_eq!(locked, format!("\"{}\"", editors::TREE_SITTER));
+}
+
+#[test]
+fn kind_is_a_declaration_keyword_and_struct_a_name() {
+    let text = "kind Outcome = {ok: Int | retry}\nstruct = 3\nmain = struct\n";
+    assert_eq!(highlighted(text, "kind", 4), ["keyword"]);
+    assert_eq!(highlighted(text, "Outcome", 7), ["type"]);
+    // a payload variant states its kind; a unit variant is written bare
+    assert_eq!(highlighted(text, "ok", 2), ["property"]);
+    assert_eq!(highlighted(text, "retry", 5), ["variant"]);
+    assert!(highlighted(text, "struct", 6).is_empty());
+    let product = "kind Pair = {x: Int, y: Int}\n";
+    assert_eq!(highlighted(product, "Pair", 4), ["type"]);
+    assert_eq!(highlighted(product, "y:", 1), ["property"]);
 }
 
 #[test]

@@ -62,10 +62,10 @@ The source constructs are:
 
 | Area | Supported source representation |
 | --- | --- |
-| Items | Imports, ordinary and `param` bindings, `state` declarations and their lock clauses, fiber declarations, struct declarations, function equations, `step` update blocks and `require` statements; documentation strings on the document and on declarations. |
+| Items | Imports, ordinary and `param` bindings, `state` declarations and their lock clauses, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks and `require` statements; documentation strings on the document and on declarations. |
 | Functions | Named equations and `fn` expressions share ordered parameters with patterns and optional value or function-signature annotations. |
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
-| Annotations | Local or qualified named types, generic applications, inline struct, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
+| Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
 | Patterns | Name, wildcard, list, positional site pattern with its enclosing annotation retained, constructor, named components and brace entries, all nesting. |
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, configurable constructor/application, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Body | Ordered `BodyItem::Local`, `BodyItem::Require` and `BodyItem::Result` entries, with exactly one result. A result need not be last. |
@@ -193,7 +193,8 @@ matter:
   `Document.prose`, whatever follows it.
 - Any other documentation string is `Item.prose` of the item after it, which
   must be a binding (`param`, `state` and pattern bindings included), function,
-  fiber, sum or struct item. The item's own span excludes its documentation.
+  fiber, sum, struct or braced Sum item. The item's own span excludes its
+  documentation.
 - Before a `use` line, a `step` block, a `require` statement or another
   documentation string, or at the end of the document, it is refused with
   `FormDiagnosticKind::MisplacedDocumentation { next_span }`, spanning the
@@ -236,7 +237,7 @@ and a missing parenthesized condition is `Rule::RequireCondition`. Syntax
 states no checking semantics; whether and when a requirement is checked
 belongs to the compiler and application.
 
-`ItemKind::Struct(Struct { name, entries })` covers `struct P = {x: Real, …}`.
+`ItemKind::Struct(Struct { name, entries })` covers `kind P = {x: Real, …}`.
 Each `StructEntry` retains `name`, `annotation` and the entry span in source
 order, including duplicate keys; the compiler checks their semantic validity.
 Annotations naming a struct use `AnnotationKind::Named`, and a brace
@@ -254,8 +255,8 @@ it names is an ordinary `Annotation`, so a name for a kind,
 of its own, as what a protocol names or as an entry of a struct type, is
 `AnnotationKind::Signature(Box<Signature>)`, with the same `Signature` a
 parameter's own annotation carries. A struct type with such an entry is a
-protocol wherever it is written; a `struct` declaration names data and refuses
-one as `SignatureOutsideParameter` at `SignaturePosition::StructDeclaration`.
+protocol wherever it is written; a `kind` declaration names data and refuses
+one as `SignatureOutsideParameter` at `SignaturePosition::KindDeclaration`.
 Whether a protocol is admitted where it stands, and what satisfies it, belongs
 to the compiler.
 
@@ -267,6 +268,29 @@ a value annotation stands, including signature slots and results, struct entries
 fiber components and generic type arguments. The compiler decides the semantic
 identity and eligibility of an inline Struct annotation; the parser records
 its written fields.
+`kind` declares either braced form, and the separator says which: `kind
+Outcome = {ok: Int | retry}` is `ItemKind::SumKind(Sum { name, variants })`, a
+braced Sum, and an inline `{ok: Int | retry}` is `AnnotationKind::SumKind(Vec<Variant>)`
+with its span covering the braces. The `Variant`s are a sum fiber's: declared
+order, duplicate names and `payload: None` for a unit variant. Braces keep a
+braced Sum apart from a [sum fiber](#sum-fibers) even when every payload is a
+fiber; a payload may be any annotation, an Array or a braced kind among them,
+but not a signature, which is `SignatureOutsideParameter` at
+`SignaturePosition::SumPayload`. `struct` is an ordinary name.
+
+A brace roster is one run of members, `name` or `name: T`, and separators; a
+member's own type takes no alternative. Source normalization reads it in
+order. A bare `None` after a bar and an annotated member is that member's
+absence alternative, `T|None` as an annotation writes it, never a variant, so
+`{y: Real | None}` is a struct whose entry may be absent and
+`{ok: Int | None | retry}` a braced Sum whose `ok` payload may be. Any other
+bare `None` is `FormDiagnosticKind::AbsenceVariant` spanning it. Then a roster
+separated only by `|` is a braced Sum, and one separated by `,` or newlines, or
+holding a single member, is a struct. Writing both is `MixedSeparators`,
+spanning the first separator of the second kind. A struct's entry written bare
+is `UntypedEntry`, spanning the entry. A signature's result keeps its own
+alternative: `{f: (Real) -> Real | None}` is one entry.
+
 An inline product `(a: Real, b: Real)` written where a fiber type stands is
 `AnnotationKind::Product(Vec<Component>)`, the components a `fiber`
 declaration's body has, in source order with duplicates preserved; components
@@ -403,7 +427,9 @@ signatures as an ordinary annotation. It is the only union: any other
 alternative yields `FormDiagnosticKind::UnionAlternative` spanning that
 alternative. A struct entry, in an alias, an inline struct or a nested one,
 takes `T|None` as `StructEntry.annotation`; the entry is always present and its
-value may be absent. Fiber components take a bare fiber type, so an alternative
+value may be absent. In braces the roster reads that alternative, as
+[structs](#strings-templates-and-structs) states, so a braced Sum's payload takes
+one the same way. Fiber components take a bare fiber type, so an alternative
 there is a grammar error.
 
 `none` is `ExprKind::None`. A [conditional](#conditionals) without `else` is
@@ -525,7 +551,8 @@ and `operator_span` covers the bar alone. Syntax does not validate operand kinds
 or implement the overlay.
 
 The bar has two readings where a type stands: it separates a sum roster's
-variants and introduces an annotation's `|None` alternative. A value's
+variants and introduces an annotation's `|None` alternative. In braces it
+separates a braced Sum's variants unless `None` follows it. A value's
 parentheses hold a merge, as in `(a | b)` and `(x: a | b, y: c)`, unless
 arguments follow the closing parenthesis, which makes them an inline constructor
 head, `(A | B)(B)`. A roster with mixed separators in that position is therefore
@@ -600,7 +627,8 @@ relevant payloads: unsupported construct and its CST kind, comparison/range
 chain, body result count, a use alias combined with selectors, malformed
 format precision or notation, misplaced signatures, component keys of the
 wrong length, stated types on patterns other than
-names, discards and positional tuples, a type alternative other than `None`
+names, discards and positional tuples, a type alternative other than `None`,
+a brace roster's mixed separators, untyped struct entry or stray `None`,
 and misplaced documentation. `Error::span()` returns the full byte range; errors
 derive `Clone`, `Debug`, `PartialEq` and `Eq`. Grammar diagnostics are preserved
 without rewriting. Normalization reports the first form error in each document

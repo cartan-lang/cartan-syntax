@@ -3220,16 +3220,6 @@
           }
         ]
       },
-      "entries": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "struct_type",
-            "named": true
-          }
-        ]
-      },
       "list": {
         "multiple": false,
         "required": false,
@@ -3250,6 +3240,16 @@
           },
           {
             "type": "qualified_identifier",
+            "named": true
+          }
+        ]
+      },
+      "roster": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "kind_type",
             "named": true
           }
         ]
@@ -5360,6 +5360,74 @@
     }
   },
   {
+    "type": "kind_declaration",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "roster": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "kind_type",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "kind_member",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "member_type",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "kind_type",
+    "named": true,
+    "fields": {
+      "member": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "kind_member",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "list",
     "named": true,
     "fields": {},
@@ -6612,6 +6680,46 @@
         },
         {
           "type": "match_arm",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "member_type",
+    "named": true,
+    "fields": {
+      "arrow": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "->",
+            "named": false
+          }
+        ]
+      },
+      "result": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_annotation",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "fiber_type",
+          "named": true
+        },
+        {
+          "type": "signature_type",
           "named": true
         }
       ]
@@ -9570,6 +9678,10 @@
           "named": true
         },
         {
+          "type": "kind_declaration",
+          "named": true
+        },
+        {
           "type": "namespace_definition",
           "named": true
         },
@@ -9591,10 +9703,6 @@
         },
         {
           "type": "step_block",
-          "named": true
-        },
-        {
-          "type": "struct_declaration",
           "named": true
         },
         {
@@ -9836,74 +9944,6 @@
         "types": [
           {
             "type": "body",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "struct_declaration",
-    "named": true,
-    "fields": {
-      "entries": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "struct_type",
-            "named": true
-          }
-        ]
-      },
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "struct_entry",
-    "named": true,
-    "fields": {
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      },
-      "type": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "type_annotation",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "struct_type",
-    "named": true,
-    "fields": {
-      "entry": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "struct_entry",
             "named": true
           }
         ]
@@ -11690,6 +11730,10 @@
     "named": false
   },
   {
+    "type": "kind",
+    "named": false
+  },
+  {
     "type": "locked",
     "named": false
   },
@@ -11768,10 +11812,6 @@
   {
     "type": "string",
     "named": true
-  },
-  {
-    "type": "struct",
-    "named": false
   },
   {
     "type": "tap",

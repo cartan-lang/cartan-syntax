@@ -12,8 +12,8 @@
   "fiber" @context
   name: (identifier) @name) @item
 
-(struct_declaration
-  "struct" @context
+(kind_declaration
+  "kind" @context
   name: (identifier) @name) @item
 
 (protocol_declaration

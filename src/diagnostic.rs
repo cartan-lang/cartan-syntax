@@ -164,14 +164,12 @@ pub enum Rule {
     LockCondition,
     /// A fiber declaration declaring no components or variants.
     FiberDeclares,
-    /// A struct declaration with no name.
-    StructName,
-    /// A struct declaration with no `=`.
-    StructEquals,
-    /// A struct declaration with no braced entries.
-    StructEntries,
-    /// A struct entry with no `:` and type.
-    StructEntryType,
+    /// A kind declaration with no name.
+    KindName,
+    /// A kind declaration with no `=`.
+    KindEquals,
+    /// A kind declaration with no braced roster.
+    KindRoster,
     /// A fiber's component with no `:` and type.
     ComponentType,
     /// A binding with no `=` and value.
@@ -237,10 +235,9 @@ impl Rule {
         Rule::PortValue,
         Rule::LockCondition,
         Rule::FiberDeclares,
-        Rule::StructName,
-        Rule::StructEquals,
-        Rule::StructEntries,
-        Rule::StructEntryType,
+        Rule::KindName,
+        Rule::KindEquals,
+        Rule::KindRoster,
         Rule::ComponentType,
         Rule::BindingValue,
         Rule::PatternValue,
@@ -288,7 +285,7 @@ impl Rule {
             | Rule::UseAlias
             | Rule::WithHoles
             | Rule::NamespaceName
-            | Rule::StructName
+            | Rule::KindName
             | Rule::IfBody
             | Rule::ConfigAtom
             | Rule::TemplateClose => &["found"],
@@ -297,9 +294,8 @@ impl Rule {
             | Rule::NamespaceBrace
             | Rule::HoleFiber
             | Rule::FiberDeclares
-            | Rule::StructEquals
-            | Rule::StructEntries
-            | Rule::StructEntryType
+            | Rule::KindEquals
+            | Rule::KindRoster
             | Rule::ComponentType
             | Rule::StateLocal => &["name"],
             Rule::PortValue => &["name", "kind"],

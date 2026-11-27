@@ -967,27 +967,21 @@ fn nested_value_bodies_do_not_commit_speculative_type_errors() {
         "x = {t: [Int; 2] := values\n y: {field} := value\n y}",
         "x = {t: [Int; 2] := values\n y: Map<{field}> := value\n y}",
     ] {
+        // the bare member is a struct entry that states no kind
         let errors = ast::parse_document(source).unwrap_err();
-        let [Error::Grammar(diagnostic)] = errors.as_slice() else {
+        let [Error::Form(FormDiagnostic {
+            kind: FormDiagnosticKind::UntypedEntry,
+            span,
+        })] = errors.as_slice()
+        else {
             panic!("{errors:?}")
         };
-        assert!(
-            matches!(
-                diagnostic.kind,
-                cartan_syntax::DiagnosticKind::Stated {
-                    rule: cartan_syntax::Rule::StructEntryType,
-                    refused: false,
-                    ..
-                }
-            ),
-            "{diagnostic:?}"
-        );
-        let closing = source.find('}').unwrap();
+        let field = source.find("field").unwrap();
         assert_eq!(
-            diagnostic.span,
+            *span,
             Span {
-                start: closing,
-                end: closing + 1
+                start: field,
+                end: field + "field".len()
             }
         );
     }
@@ -1737,8 +1731,8 @@ fn malformed_formats_are_typed_form_errors_with_spans() {
 }
 
 #[test]
-fn struct_declarations_keep_ordered_duplicate_entries_and_named_annotations() {
-    let source = "struct P = {x: Real, n: Int, x: Vector<Real, 2>, q: Q}\np: P = {x: 1}\n";
+fn kind_declarations_keep_ordered_duplicate_entries_and_named_annotations() {
+    let source = "kind P = {x: Real, n: Int, x: Vector<Real, 2>, q: Q}\np: P = {x: 1}\n";
     let document = ast::parse_document(source).unwrap();
     let ItemKind::Struct(declaration) = &document.items[0].kind else {
         panic!("{:?}", document.items[0]);
@@ -1767,7 +1761,7 @@ fn struct_declarations_keep_ordered_duplicate_entries_and_named_annotations() {
     ));
     assert!(matches!(binding.value.kind, ExprKind::Map(_)));
     // An inline struct may stand as an entry's type.
-    let document = ast::parse_document("struct S = {p: {x: Real}}").unwrap();
+    let document = ast::parse_document("kind S = {p: {x: Real}}").unwrap();
     let ItemKind::Struct(declaration) = &document.items[0].kind else {
         panic!();
     };
@@ -2043,11 +2037,11 @@ fn signatures_outside_parameters_are_typed_by_position_at_the_arrow() {
         assert_eq!(&source[span.start..span.end], "->");
         assert!(source[signature_span.start..signature_span.end].ends_with("Real"));
     }
-    // A `struct` declaration names data, so a signature in its entry is
+    // A `kind` declaration names data, so a signature in its entry is
     // refused at the arrow, in either spelling; a `protocol` names one.
     for source in [
-        "struct S = {p: (Real) -> Real}",
-        "struct S = {a: Int, p: Real -> Real}",
+        "kind S = {p: (Real) -> Real}",
+        "kind S = {a: Int, p: Real -> Real}",
     ] {
         let errors = ast::parse_document(source).unwrap_err();
         let [Error::Form(FormDiagnostic {
@@ -2057,7 +2051,7 @@ fn signatures_outside_parameters_are_typed_by_position_at_the_arrow() {
         else {
             panic!("{source}: {errors:?}");
         };
-        assert_eq!(*position, SignaturePosition::StructDeclaration, "{source}");
+        assert_eq!(*position, SignaturePosition::KindDeclaration, "{source}");
         assert_eq!(&source[span.start..span.end], "->");
     }
     // A fiber's component takes a bare fiber type, so an arrow there stays a
@@ -2692,6 +2686,7 @@ fn roster(variants: &[Variant]) -> Vec<(&str, Option<&str>)> {
                 AnnotationKind::Signature(_) => "->",
                 AnnotationKind::Tuple(_) | AnnotationKind::TupleRepeat { .. } => "[]",
                 AnnotationKind::Sum(_) => "|",
+                AnnotationKind::SumKind(_) => "{|}",
                 AnnotationKind::Product(_) => "()",
                 AnnotationKind::Optional { .. } => "?",
             });
@@ -2755,7 +2750,7 @@ fn inline_sums_stand_where_a_fiber_type_does() {
         ("f(s: (A | B)) = s", "(A | B)"),
         ("x: List<(A | B: Int)> = l", "(A | B: Int)"),
         ("x: (A | B)|None = none", "(A | B)"),
-        ("struct S = {mode: (On | Off)}", "(On | Off)"),
+        ("kind S = {mode: (On | Off)}", "(On | Off)"),
         ("fiber P = (m: (On | Off), v: Real)", "(On | Off)"),
     ] {
         let document =
@@ -3057,14 +3052,14 @@ fn else_arms_stand_once_and_last() {
 #[test]
 fn struct_entries_take_an_optional_type() {
     for (source, written) in [
-        ("struct P = {name: Real|None, n: Int}", "Real|None"),
+        ("kind P = {name: Real|None, n: Int}", "Real|None"),
         ("x: {a: Real|None} = {a: none}", "Real|None"),
         (
             "f(p: {name: Vector<Real, 2>|None}) = 1.0",
             "Vector<Real, 2>|None",
         ),
-        ("struct S = {inner: {a: Int|None}}", "Int|None"),
-        ("struct S = {mode: (On | Off)|None}", "(On | Off)|None"),
+        ("kind S = {inner: {a: Int|None}}", "Int|None"),
+        ("kind S = {mode: (On | Off)|None}", "(On | Off)|None"),
     ] {
         let document =
             ast::parse_document(source).unwrap_or_else(|errors| panic!("{source}: {errors:?}"));
@@ -3109,7 +3104,9 @@ fn struct_entries_take_an_optional_type() {
         assert_eq!(&source[none.start..none.end], "None", "{source}");
     }
     // `T|None` is still the only union, and one alternative is all it takes.
-    let source = "struct P = {a: Real|Int}";
+    // In braces a bar before any other name separates a Sum's variants, so
+    // the union is refused where an annotation stands alone.
+    let source = "p: Real|Int = 1";
     let errors = ast::parse_document(source).unwrap_err();
     let [Error::Form(FormDiagnostic {
         kind: FormDiagnosticKind::UnionAlternative,
@@ -3119,7 +3116,17 @@ fn struct_entries_take_an_optional_type() {
         panic!("{errors:?}");
     };
     assert_eq!(&source[span.start..span.end], "Int");
-    assert!(cartan_syntax::parse_document("struct P = {a: Real|None|None}").has_errors());
+    assert!(cartan_syntax::parse_document("p: Real|None|None = none").has_errors());
+    let source = "kind P = {a: Real|None|None}";
+    let errors = ast::parse_document(source).unwrap_err();
+    let [Error::Form(FormDiagnostic {
+        kind: FormDiagnosticKind::AbsenceVariant,
+        span,
+    })] = errors.as_slice()
+    else {
+        panic!("{errors:?}");
+    };
+    assert_eq!(span.start, source.rfind("None").unwrap());
     // Fiber components still take a bare fiber type.
     assert!(cartan_syntax::parse_document("fiber P = (a: Real|None, b: Real)").has_errors());
 }
@@ -3554,7 +3561,7 @@ fn tuple_annotations_reach_value_and_signature_slots_without_grammar_widening() 
     for source in [
         "state x: [Int, Real] = [1, 2.0]",
         "x = { y: [Int, Int] := [1, 2]\n y }",
-        "struct S = {pair: [Int, Real]}",
+        "kind S = {pair: [Int, Real]}",
         "f(g: [Int; 2] -> [Real, Int]) = 1",
         "f(x: List<[Int, Real]>) = x",
     ] {
@@ -3703,7 +3710,7 @@ param q = 0.25
 """A Mode."""
 fiber Mode = (Circular | Eccentric: Real)
 """A Point."""
-struct Point = {x: Real}
+kind Point = {x: Real}
 """A pair."""
 [a, b] = [1, 2]
 period(o: Elements) = 1
@@ -4184,4 +4191,243 @@ fn a_protocol_names_a_signature_or_a_struct_of_them_and_is_written_literally_too
         ),
         "{errors:?}"
     );
+}
+
+/// The one form error a document gives.
+fn form_error(source: &str) -> (FormDiagnosticKind, Span) {
+    let errors = ast::parse_document(source).unwrap_err();
+    let [Error::Form(FormDiagnostic { kind, span })] = errors.as_slice() else {
+        panic!("{source}: {errors:?}");
+    };
+    (kind.clone(), *span)
+}
+
+/// `kind` names a braced kind and its separator says which: `,` or a
+/// newline for a struct's entries, `|` for a Sum's variants.
+#[test]
+fn kind_names_a_struct_or_a_braced_sum_by_its_separator() {
+    let source = "kind Pair = {x: Int, y: Int}\nkind Outcome = {ok: Int | retry}\n";
+    let parsed = document(source);
+    let ItemKind::Struct(pair) = &parsed.items[0].kind else {
+        panic!("{:?}", parsed.items[0]);
+    };
+    assert_eq!(pair.name.text, "Pair");
+    let entries: Vec<_> = pair
+        .entries
+        .iter()
+        .map(|entry| &source[entry.span.start..entry.span.end])
+        .collect();
+    assert_eq!(entries, ["x: Int", "y: Int"]);
+    let ItemKind::SumKind(outcome) = &parsed.items[1].kind else {
+        panic!("{:?}", parsed.items[1]);
+    };
+    assert_eq!(outcome.name.text, "Outcome");
+    assert_eq!(
+        roster(&outcome.variants),
+        [("ok", Some("Int")), ("retry", None)]
+    );
+    let variants: Vec<_> = outcome
+        .variants
+        .iter()
+        .map(|variant| &source[variant.span.start..variant.span.end])
+        .collect();
+    assert_eq!(variants, ["ok: Int", "retry"]);
+    // a bar may open a line or end one
+    for source in [
+        "kind Outcome = {\n    ok: Int\n    | retry\n}",
+        "kind Outcome = {\n    ok: Int |\n    retry\n}",
+    ] {
+        let parsed = document(source);
+        let ItemKind::SumKind(outcome) = &parsed.items[0].kind else {
+            panic!("{source}");
+        };
+        assert_eq!(
+            roster(&outcome.variants),
+            [("ok", Some("Int")), ("retry", None)]
+        );
+    }
+    // a newline separates a struct's entries as a comma does
+    let parsed = document("kind Pair = {\n    x: Int\n    y: Int\n}");
+    assert!(matches!(&parsed.items[0].kind, ItemKind::Struct(pair) if pair.entries.len() == 2));
+    // documentation belongs to a braced Sum as to any declaration
+    let parsed =
+        document("\"\"\"A Sum.\"\"\"\nx = 1\n\"\"\"Outcomes.\"\"\"\nkind O = {ok: Int | retry}");
+    assert!(parsed.items[1].prose.is_some());
+}
+
+/// `struct` is a name like any other, and the retired declaration is an
+/// ordinary binding written without its `=`.
+#[test]
+fn struct_is_an_ordinary_name() {
+    let parsed = document("struct = 3\nmain = struct\n");
+    let ItemKind::Binding(binding) = &parsed.items[0].kind else {
+        panic!("{:?}", parsed.items[0]);
+    };
+    assert!(matches!(&binding.pattern.kind, PatternKind::Name(name) if name.text == "struct"));
+    let ItemKind::Binding(main) = &parsed.items[1].kind else {
+        panic!("{:?}", parsed.items[1]);
+    };
+    assert!(matches!(&main.value.kind, ExprKind::Name(name) if name.text == "struct"));
+    let errors = ast::parse_document("struct P = {x: Int}").unwrap_err();
+    let [Error::Grammar(diagnostic)] = errors.as_slice() else {
+        panic!("{errors:?}");
+    };
+    assert!(
+        matches!(
+            diagnostic.kind,
+            cartan_syntax::DiagnosticKind::Stated {
+                rule: cartan_syntax::Rule::BindingValue,
+                ..
+            }
+        ),
+        "{diagnostic:?}"
+    );
+    // `kind` is reserved now
+    assert!(ast::parse_document("kind = 3").is_err());
+}
+
+/// Braces describe a general kind and parens a fiber, whatever the members
+/// hold: an all-fiber braced Sum is a braced Sum.
+#[test]
+fn a_braced_sum_stays_apart_from_a_sum_fiber() {
+    let parsed = document(
+        "fiber F = (ok: Real | retry)\nkind K = {ok: Real | retry}\n\
+         f: (ok: Real | retry) = x\nk: {ok: Real | retry} = x\n",
+    );
+    assert!(matches!(&parsed.items[0].kind, ItemKind::Sum(_)));
+    assert!(matches!(&parsed.items[1].kind, ItemKind::SumKind(_)));
+    let annotation = |item: &Item| match &item.kind {
+        ItemKind::Binding(Binding {
+            annotation: Some(annotation),
+            ..
+        }) => annotation.kind.clone(),
+        _ => panic!("{item:?}"),
+    };
+    assert!(matches!(
+        annotation(&parsed.items[2]),
+        AnnotationKind::Sum(_)
+    ));
+    let AnnotationKind::SumKind(variants) = annotation(&parsed.items[3]) else {
+        panic!("{:?}", parsed.items[3]);
+    };
+    assert_eq!(roster(&variants), [("ok", Some("Real")), ("retry", None)]);
+    // a braced Sum's payload may be any kind, an Array or a braced kind
+    let parsed = document("kind T = {success: Array<Real, 1> | inner: {a: Int} | retry}");
+    let ItemKind::SumKind(trial) = &parsed.items[0].kind else {
+        panic!();
+    };
+    assert_eq!(
+        roster(&trial.variants),
+        [
+            ("success", Some("Array")),
+            ("inner", Some("{}")),
+            ("retry", None)
+        ]
+    );
+}
+
+/// `| None` after an annotated member is its absence alternative, never a
+/// variant, so it does not make a roster a Sum.
+#[test]
+fn none_after_a_braced_member_is_its_absence_alternative() {
+    let source = "kind O = {ok: Int | None | retry}";
+    let parsed = document(source);
+    let ItemKind::SumKind(outcome) = &parsed.items[0].kind else {
+        panic!("{:?}", parsed.items[0]);
+    };
+    assert_eq!(
+        roster(&outcome.variants),
+        [("ok", Some("?")), ("retry", None)]
+    );
+    let payload = outcome.variants[0].payload.as_ref().unwrap();
+    assert_eq!(&source[payload.span.start..payload.span.end], "Int | None");
+    assert_eq!(
+        &source[outcome.variants[0].span.start..outcome.variants[0].span.end],
+        "ok: Int | None"
+    );
+    for source in [
+        "kind P = {y: Real | None}",
+        "kind P = {y: Real | None, n: Int}",
+        "kind P = {\n    y: Real\n    | None\n    n: Int\n}",
+    ] {
+        let parsed = document(source);
+        let ItemKind::Struct(declaration) = &parsed.items[0].kind else {
+            panic!("{source}: {:?}", parsed.items[0]);
+        };
+        assert!(
+            matches!(
+                &declaration.entries[0].annotation.kind,
+                AnnotationKind::Optional { none_span, .. }
+                    if &source[none_span.start..none_span.end] == "None"
+            ),
+            "{source}"
+        );
+    }
+    // a `None` that follows no annotated member is no member
+    for source in [
+        "kind B = {a | None}",
+        "kind B = {None | a}",
+        "kind B = {a: Real | None | None}",
+        "kind B = {a: Int, None}",
+    ] {
+        let (kind, span) = form_error(source);
+        assert_eq!(kind, FormDiagnosticKind::AbsenceVariant, "{source}");
+        assert_eq!(&source[span.start..span.end], "None", "{source}");
+    }
+}
+
+/// A roster writes one separator, a struct's entries each state a kind, and
+/// a Sum's payload carries data rather than a function.
+#[test]
+fn a_braced_roster_states_one_form() {
+    for (source, separator) in [
+        ("kind B = {a: Int | b: Int, c: Int}", ","),
+        ("kind B = {a: Int, b: Int | c}", "|"),
+        ("kind B = {a: Int\n    b | c}", "|"),
+    ] {
+        let (kind, span) = form_error(source);
+        assert_eq!(kind, FormDiagnosticKind::MixedSeparators, "{source}");
+        assert_eq!(&source[span.start..span.end], separator, "{source}");
+    }
+    for source in ["kind B = {a: Int, b}", "kind B = {b}", "x: {b} = 1"] {
+        let (kind, span) = form_error(source);
+        assert_eq!(kind, FormDiagnosticKind::UntypedEntry, "{source}");
+        assert_eq!(&source[span.start..span.end], "b", "{source}");
+    }
+    for source in [
+        "kind O = {retry | f: (Real) -> Real}",
+        "g(o: {retry | f: (Real) -> Real}) = 1",
+    ] {
+        let (kind, span) = form_error(source);
+        assert!(
+            matches!(
+                kind,
+                FormDiagnosticKind::SignatureOutsideParameter {
+                    position: SignaturePosition::SumPayload,
+                    ..
+                }
+            ),
+            "{source}: {kind:?}"
+        );
+        assert_eq!(&source[span.start..span.end], "->", "{source}");
+    }
+    // a signature's result keeps its own absence alternative
+    let parsed = document("g(p: {f: (Real) -> Real | None}) = 1");
+    let ItemKind::Function(function) = &parsed.items[0].kind else {
+        panic!();
+    };
+    let Some(ParameterAnnotation::Value(Annotation {
+        kind: AnnotationKind::Struct(entries),
+        ..
+    })) = &function.parameters[0].annotation
+    else {
+        panic!("{function:?}");
+    };
+    let AnnotationKind::Signature(signature) = &entries[0].annotation.kind else {
+        panic!("{entries:?}");
+    };
+    assert!(matches!(
+        signature.result.kind,
+        AnnotationKind::Optional { .. }
+    ));
 }

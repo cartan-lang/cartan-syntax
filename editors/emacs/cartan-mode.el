@@ -16,9 +16,9 @@
 
 (defconst cartan-keywords
   '("and" "as" "but" "each" "else" "fiber" "fn" "fold" "for" "if"
-    "in" "locked" "match" "namespace" "not" "of" "or" "param"
-    "periodic" "protocol" "reduce" "require" "state" "step" "struct"
-    "tap" "texture" "use" "when" "while" "with")
+    "in" "kind" "locked" "match" "namespace" "not" "of" "or" "param"
+    "periodic" "protocol" "reduce" "require" "state" "step" "tap"
+    "texture" "use" "when" "while" "with")
   "The language's keywords.")
 
 (defconst cartan-constants

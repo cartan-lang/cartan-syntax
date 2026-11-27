@@ -12,6 +12,7 @@
   "for"
   "if"
   "in"
+  "kind"
   "locked"
   "match"
   "namespace"
@@ -25,7 +26,6 @@
   "require"
   "state"
   "step"
-  "struct"
   "tap"
   "texture"
   "use"
@@ -110,7 +110,7 @@
 
 (fiber_declaration
   name: (identifier) @type)
-(struct_declaration
+(kind_declaration
   name: (identifier) @type)
 (protocol_declaration
   name: (identifier) @type)
@@ -127,8 +127,14 @@
   variant: (identifier) @variant)
 (component
   name: (identifier) @property)
-(struct_entry
-  name: (identifier) @property)
+; a braced kind's member that states its kind is a struct's entry or a
+; Sum's payload variant; one written bare can only be a unit variant
+(kind_member
+  name: (identifier) @property
+  type: (_))
+(kind_member
+  !type
+  name: (identifier) @variant)
 (map_entry
   key: (identifier) @property)
 

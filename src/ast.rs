@@ -45,8 +45,8 @@ pub struct Name {
 pub struct Item {
     pub kind: ItemKind,
     /// The documentation string written directly before a binding, function,
-    /// fiber, sum or struct item; always absent on any other item. The item's
-    /// span excludes it.
+    /// fiber, sum, struct or braced Sum item; always absent on any other item.
+    /// The item's span excludes it.
     pub prose: Option<Prose>,
     pub span: Span,
 }
@@ -59,6 +59,7 @@ pub enum ItemKind {
     Fiber(Fiber),
     Sum(Sum),
     Struct(Struct),
+    SumKind(Sum),
     Protocol(Protocol),
     Function(Function),
     Step(Step),
@@ -166,7 +167,9 @@ pub struct Component {
     pub span: Span,
 }
 
-/// `fiber Shape = (A: Real | B)`: a sum fiber's roster under an alias name.
+/// A sum roster under an alias name: `fiber Shape = (A: Real | B)` declares
+/// a sum fiber, [`ItemKind::Sum`], and `kind Outcome = {ok: Int | retry}` a
+/// braced Sum, [`ItemKind::SumKind`], whose payloads may be any kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Sum {
@@ -184,8 +187,9 @@ pub struct Variant {
     pub span: Span,
 }
 
-/// A named struct shape. Entries keep source order and duplicate keys; graph
-/// owns duplicate, empty-struct and kind diagnostics.
+/// A named struct shape, `kind P = {x: Real, y: Real}`. Entries keep source
+/// order and duplicate keys; graph owns duplicate, empty-struct and kind
+/// diagnostics.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Struct {
@@ -281,9 +285,12 @@ pub enum SignaturePosition {
     SignatureArgument,
     /// The result slot of another signature.
     SignatureResult,
-    /// An entry of a `struct` declaration, which names data. A `protocol`
-    /// declaration names a struct type whose entries are signatures.
-    StructDeclaration,
+    /// An entry of a `kind` declaration's struct, which names data. A
+    /// `protocol` declaration names a struct type whose entries are
+    /// signatures.
+    KindDeclaration,
+    /// A payload of a braced Sum, declared or inline, which carries data.
+    SumPayload,
 }
 
 /// `step { ... }`, an unconditional update block with writes in source order.
@@ -352,6 +359,9 @@ pub enum AnnotationKind {
     Product(Vec<Component>),
     /// An inline sum roster `(A: Real | B)`; the span covers the parentheses.
     Sum(Vec<Variant>),
+    /// An inline braced Sum `{ok: Int | retry}`, whose payloads may be any
+    /// kind; the span covers the braces.
+    SumKind(Vec<Variant>),
     /// `T|None`, the only union the type language admits.
     Optional {
         value: Box<Annotation>,
@@ -878,6 +888,17 @@ pub enum FormDiagnosticKind {
     /// A type alternative other than `None`, as in `Real|Int`; the span is the
     /// alternative.
     UnionAlternative,
+    /// A braced kind separating its members with both `|` and `,` or a
+    /// newline, once each `| None` is read as an absence alternative; the span
+    /// is the first separator of the kind the roster's first separator is not.
+    MixedSeparators,
+    /// A struct entry written as a bare name, with no `:` and kind; the span
+    /// is the entry.
+    UntypedEntry,
+    /// `None` written as a member of a braced kind rather than as the absence
+    /// alternative of the annotated member before it, as in `{a | None}` or
+    /// `{a: Real | None | None}`; the span is the `None`.
+    AbsenceVariant,
     /// A stated type on a pattern other than a name, discard or positional tuple. The
     /// diagnostic span is the type; `pattern_span` covers the pattern.
     PatternTypeAnnotation {
@@ -903,9 +924,9 @@ pub enum FormDiagnosticKind {
         else_span: Span,
     },
     /// A documentation string standing before something other than a binding,
-    /// function, fiber, sum or struct item, other than as the document's first
-    /// item. The diagnostic span is the documentation string; `next_span` is
-    /// the item after it, absent at the end of the document.
+    /// function, fiber, sum, struct or braced Sum item, other than as the
+    /// document's first item. The diagnostic span is the documentation string;
+    /// `next_span` is the item after it, absent at the end of the document.
     MisplacedDocumentation {
         next_span: Option<Span>,
     },
