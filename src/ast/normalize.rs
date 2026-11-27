@@ -666,15 +666,16 @@ impl Reader<'_> {
     }
 
     /// An update block's items: writes alone, one unconditional update; or
-    /// locals and then one step match, which decides the update. A local
-    /// among plain writes, a write beside a step match, and anything after the
-    /// match are not part of either form.
+    /// locals and then one step match or step `if`, which decides the update.
+    /// A local among plain writes, a write beside a decision, and anything
+    /// after the decision are not part of either form.
     fn step_body(&self, body: &Node) -> Result<StepBody> {
         if body.kind != "step_body" {
             return Err(unsupported(body));
         }
         let items: Vec<&Node> = children(body).collect();
-        let Some(position) = items.iter().position(|item| item.kind == "step_match") else {
+        let decides = |item: &&Node| matches!(item.kind.as_str(), "step_match" | "step_if");
+        let Some(position) = items.iter().position(decides) else {
             let writes = items
                 .into_iter()
                 .map(|item| match item.kind.as_str() {
@@ -694,10 +695,61 @@ impl Reader<'_> {
                 _ => Err(unsupported(item)),
             })
             .collect::<Result<_>>()?;
+        let decision = items[position];
+        if decision.kind == "step_if" {
+            let (branches, otherwise) = self.step_if(decision)?;
+            return Ok(StepBody::If {
+                locals,
+                branches,
+                otherwise,
+            });
+        }
         Ok(StepBody::Match {
             locals,
-            decision: Box::new(self.step_match(items[position])?),
+            decision: Box::new(self.step_match(decision)?),
         })
+    }
+
+    /// A step `if`: one branch for each `if` and `else if`, in source order,
+    /// and the final `else`. An `else if` is an `if` nested as the
+    /// alternative, as a conditional expression's is; its branch's span
+    /// starts at its `else`.
+    fn step_if(&self, node: &Node) -> Result<(Vec<StepIfArm>, StepElse)> {
+        let mut branches = Vec::new();
+        let (mut node, mut start) = (node, node.start);
+        loop {
+            shape(node, &["condition", "body", "alternative"], &[])?;
+            let body = field(node, "body")?;
+            branches.push(StepIfArm {
+                condition: self.expr(field(node, "condition")?)?,
+                actions: self.step_actions(body)?,
+                body_span: span(body),
+                span: Span {
+                    start,
+                    end: body.end,
+                },
+            });
+            let otherwise = node
+                .children
+                .iter()
+                .find(|child| child.kind == "else" && !child.named)
+                .ok_or_else(|| unsupported(node))?;
+            start = self.word_start(otherwise, "else")?;
+            let alternative = field(node, "alternative")?;
+            if alternative.kind == "step_if" {
+                node = alternative;
+                continue;
+            }
+            let otherwise = StepElse {
+                actions: self.step_actions(alternative)?,
+                body_span: span(alternative),
+                span: Span {
+                    start,
+                    end: alternative.end,
+                },
+            };
+            return Ok((branches, otherwise));
+        }
     }
 
     fn write(&self, node: &Node) -> Result<Write> {
@@ -1861,26 +1913,29 @@ impl Reader<'_> {
         })
     }
 
-    /// An arm's span from its first word: an `else` opening a line is one
-    /// token carrying the newlines before it.
+    /// An arm's span from its first word.
     fn arm_span(&self, arm: &Node) -> Result<Span> {
         let keyword = arm
             .children
             .first()
             .filter(|keyword| keyword.kind == "else" && !keyword.named);
         let start = match keyword {
-            Some(keyword) => {
-                keyword.start
-                    + self
-                        .text(keyword)
-                        .find("else")
-                        .ok_or_else(|| unsupported(keyword))?
-            }
+            Some(keyword) => self.word_start(keyword, "else")?,
             None => arm.start,
         };
         Ok(Span {
             start,
             end: arm.end,
         })
+    }
+
+    /// Where a continuation word begins: one opening a line is one token
+    /// carrying the newlines before it.
+    fn word_start(&self, keyword: &Node, word: &str) -> Result<usize> {
+        let at = self
+            .text(keyword)
+            .find(word)
+            .ok_or_else(|| unsupported(keyword))?;
+        Ok(keyword.start + at)
     }
 }

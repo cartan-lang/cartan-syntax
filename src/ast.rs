@@ -292,7 +292,8 @@ pub enum SignaturePosition {
     SumPayload,
 }
 
-/// A `step { ... }` block containing unconditional writes or a final step match.
+/// A `step { ... }` block containing unconditional writes, or a final step
+/// match or step `if`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Step {
@@ -312,6 +313,28 @@ pub enum StepBody {
         locals: Vec<Local>,
         decision: Box<StepMatch>,
     },
+    /// `step { x := e … if c { … } else if d { … } else { … } }`: locals in
+    /// source order, then the conditional whose first branch with a true
+    /// condition decides the update, or else its `else`. Branches keep
+    /// source order, one for each `if` and `else if`; the `else` is
+    /// required, so no update falls through.
+    If {
+        locals: Vec<Local>,
+        branches: Vec<StepIfArm>,
+        otherwise: StepElse,
+    },
+}
+
+/// `if c { … }` or `else if c { … }` in a step `if`: the condition and the
+/// actions the branch takes when it is chosen. `body_span` covers its
+/// braces; `span` runs from the `if`, or from the `else` of an `else if`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct StepIfArm {
+    pub condition: Expr,
+    pub actions: Vec<StepAction>,
+    pub body_span: Span,
+    pub span: Span,
 }
 
 /// `match s { A(x) { … }, B { … }, else { … } }` closing an update block. Arms
@@ -339,7 +362,8 @@ pub struct StepArm {
     pub span: Span,
 }
 
-/// `else { … }` in a step match; the span starts at the keyword.
+/// `else { … }` in a step match or a step `if`; the span starts at the
+/// keyword.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct StepElse {
@@ -348,8 +372,8 @@ pub struct StepElse {
     pub span: Span,
 }
 
-/// One item of a step arm, in source order. An arm holding both writes and
-/// commands keeps both, located; analysis refuses it.
+/// One item of a step arm or branch, in source order. One holding both
+/// writes and commands keeps both, located; analysis refuses it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum StepAction {

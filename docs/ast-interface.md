@@ -482,19 +482,23 @@ result meets and selected-arm demand are analysis checks; an empty or else-only
 ## Update blocks
 
 `step { … }` is `ItemKind::Step(Step { body, body_span })`, `body_span`
-covering the braces. The braces hold one of two forms, and `StepBody` says
+covering the braces. The braces hold one of three forms, and `StepBody` says
 which:
 
 - `StepBody::Writes(writes)`: `<-` writes alone, in source order, including
   duplicate targets. This is the unconditional update, every write committing
   together, and `step {}` holds none.
 - `StepBody::Match { locals, decision }`: `:=` locals in source order, then
-  one step match, which closes the block. A write beside the match, a second
-  match, or any item after it is an unsupported construct, as a local among
-  plain writes is.
+  one step match, which closes the block.
+- `StepBody::If { locals, branches, otherwise }`: `:=` locals in source order,
+  then one step `if`, which closes the block.
 
-A step body holds no expression, so a `match` there is always the step's own;
-a pure `match` stands in a local's or a write's value, as anywhere else.
+In the last two, a write beside the decision, a second decision, or any item
+after it is an unsupported construct, as a local among plain writes is.
+
+A step body holds no expression, so a `match` or an `if` there is always the
+step's own; a pure `match` or `if` stands in a local's or a write's value, as
+anywhere else.
 `StepMatch { scrutinee, arms, otherwise, span }` reads its scrutinee, arm
 heads, payload patterns and `else` arm exactly as a `match` expression does,
 with the same `DuplicateElseArm` and `ArmAfterElse` refusals and the same
@@ -524,6 +528,31 @@ step {
 }
 ```
 
+A step `if` holds one `StepIfArm { condition, actions, body_span, span }` for
+each `if` and `else if`, in source order and never none, and its required
+`else` as `StepElse`. Each branch's actions are a step arm's, and its condition
+stands in the header zone, as a conditional expression's does. `else if`
+chains without further braces, and `else` is a continuation word, so a line
+opening with `else` continues the `if`. A branch's span runs from its `if`, or
+from the `else` of an `else if`; the `else`'s from its word. A branch with no
+brace after its condition or its `else` is the grammar diagnostic
+`Rule::IfBody`, and a step `if` with no `else` after its last branch is
+`Rule::StepElse`, standing where the `else` was wanted: no update falls
+through.
+
+```cartan
+step {
+    dt := cfl * 2
+    if done(u) {
+        :exit
+    } else if stalled(u, dt) {
+        :set cfl = 0.5
+    } else {
+        u <- advance(u, dt)
+    }
+}
+```
+
 A command opens its item, so a value in a step arm, a local's, a write's or a
 command argument's, takes no configuration zone of its own: a `:` opening the
 next line is the next command. A configured value there stands in
@@ -532,8 +561,8 @@ parentheses, `u <- (f(v) : fast)`.
 Command names and parameters are ordinary identifiers: Syntax reserves no
 command word and states no command's meaning. Which variant has an arm, which
 arm commits and which recovers, an arm both writing and running a command,
-which commands exist, their arguments' types and the write targets are
-analysis checks; each is located by the spans above.
+which commands exist, their arguments' types, a condition's type and the
+write targets are analysis checks; each is located by the spans above.
 
 ## Maps and configurables
 

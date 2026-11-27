@@ -1504,7 +1504,8 @@ fn build() -> Grammar {
                 "step_block",
                 "`step { p <- e, … }` declares an unconditional update, and\n\
                  `step { match advance(u) { ok(v) { u <- v }, retry { :set c = 1 } } }`\n\
-                 an update whose selected arm commits writes or runs commands.",
+                 or `step { if done(u) { :exit } else { u <- advance(u) } }` an\n\
+                 update whose chosen arm commits writes or runs commands.",
                 seq(vec![
                     "step".into(),
                     nl(),
@@ -1514,16 +1515,22 @@ fn build() -> Grammar {
             def(
                 "step_body",
                 "An update block's braces: `<-` writes, which commit together, or\n\
-                 `:=` locals and one step `match`, whose selected arm decides the\n\
-                 update. Which of these a block may hold, and that it holds one\n\
-                 match at most and that last, source normalization states.\n\
+                 `:=` locals and one step `match` or step `if`, whose chosen arm\n\
+                 decides the update. Which of these a block may hold, and that it\n\
+                 holds one decision at most and that last, source normalization\n\
+                 states.\n\
                  \n\
-                 **A step body holds no expression**, so a `match` written there is\n\
-                 always the step's own and never a value's: a pure `match`\n\
-                 stands in a local's or a write's value.",
+                 **A step body holds no expression**, so a `match` or an `if`\n\
+                 written there is always the step's own and never a value's: a\n\
+                 pure `match` or `if` stands in a local's or a write's value.",
                 seq(vec![
                     "{".into(),
-                    items(choice(vec![sym("local"), sym("write"), sym("step_match")])),
+                    items(choice(vec![
+                        sym("local"),
+                        sym("write"),
+                        sym("step_match"),
+                        sym("step_if"),
+                    ])),
                     "}".into(),
                 ]),
             ),
@@ -1546,6 +1553,31 @@ fn build() -> Grammar {
                         sym("step_else"),
                     ])),
                     "}".into(),
+                ]),
+            ),
+            def(
+                "step_if",
+                "`if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else {\n\
+                 u <- advance(u) }` — the conditional that decides an update. Each\n\
+                 condition stands in the header's own zone, as a conditional\n\
+                 expression's does, and each branch's braces hold the actions the\n\
+                 branch takes when it is the first whose condition holds: the\n\
+                 actions a step `match` arm takes. `else if` chains without further\n\
+                 braces. **The final `else` is required**, so every update takes\n\
+                 one branch and none falls through.",
+                seq(vec![
+                    "if".into(),
+                    nl(),
+                    field("condition", header_expr()),
+                    expecting(field("body", sym("step_actions")), Stated::IfBody.label()),
+                    expecting(cont_word("else"), Stated::StepElse.label()),
+                    expecting(
+                        field(
+                            "alternative",
+                            choice(vec![sym("step_actions"), sym("step_if")]),
+                        ),
+                        Stated::IfBody.label(),
+                    ),
                 ]),
             ),
             def(
@@ -1577,10 +1609,10 @@ fn build() -> Grammar {
             ),
             def(
                 "step_actions",
-                "A step arm's braces: `:=` locals, `<-` writes and `:` commands in\n\
-                 source order. **Commands stand only here**, where no value is\n\
-                 read, so a `:` opening an item is a command's and never a\n\
-                 configuration.",
+                "A step arm's or branch's braces: `:=` locals, `<-` writes and `:`\n\
+                 commands in source order. **Commands stand only here**, where no\n\
+                 value is read, so a `:` opening an item is a command's and never\n\
+                 a configuration.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![sym("arm_local"), sym("arm_write"), sym("command")])),

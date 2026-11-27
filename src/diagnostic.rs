@@ -200,6 +200,9 @@ pub enum Rule {
     /// A `match` arm with no braced body after its pattern or its `else`;
     /// a variant's arm captures its `variant`, and the `else` arm none.
     ArmBody,
+    /// A step `if` with no `else` after its last branch: an update falls
+    /// through no branch.
+    StepElse,
     /// A `tap` with no braced writes.
     TapBody,
     /// A `state` local with no `:=`.
@@ -248,6 +251,7 @@ impl Rule {
         Rule::FoldBody,
         Rule::MatchArms,
         Rule::ArmBody,
+        Rule::StepElse,
         Rule::TapBody,
         Rule::StateLocal,
         Rule::TemplateHole,
@@ -281,6 +285,7 @@ impl Rule {
             | Rule::NamespaceName
             | Rule::KindName
             | Rule::IfBody
+            | Rule::StepElse
             | Rule::ConfigAtom
             | Rule::TemplateClose => &["found"],
             Rule::HoleArgument

@@ -752,28 +752,30 @@ module.exports = grammar({
 
     // `step { p <- e, … }` declares an unconditional update, and
     // `step { match advance(u) { ok(v) { u <- v }, retry { :set c = 1 } } }`
-    // an update whose selected arm commits writes or runs commands.
+    // or `step { if done(u) { :exit } else { u <- advance(u) } }` an
+    // update whose chosen arm commits writes or runs commands.
     step_block: ($) => seq("step", field("body", $.step_body)),
 
     // An update block's braces: `<-` writes, which commit together, or
-    // `:=` locals and one step `match`, whose selected arm decides the
-    // update. Which of these a block may hold, and that it holds one
-    // match at most and that last, source normalization states.
+    // `:=` locals and one step `match` or step `if`, whose chosen arm
+    // decides the update. Which of these a block may hold, and that it
+    // holds one decision at most and that last, source normalization
+    // states.
     //
-    // **A step body holds no expression**, so a `match` written there is
-    // always the step's own and never a value's: a pure `match`
-    // stands in a local's or a write's value.
+    // **A step body holds no expression**, so a `match` or an `if`
+    // written there is always the step's own and never a value's: a
+    // pure `match` or `if` stands in a local's or a write's value.
     step_body: ($) =>
       seq(
         "{",
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice($.local, $.write, $.step_match),
+            choice($.local, $.write, $.step_match, $.step_if),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice($.local, $.write, $.step_match),
+                choice($.local, $.write, $.step_match, $.step_if),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -810,6 +812,23 @@ module.exports = grammar({
         "}",
       ),
 
+    // `if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else {
+    // u <- advance(u) }` — the conditional that decides an update. Each
+    // condition stands in the header's own zone, as a conditional
+    // expression's does, and each branch's braces hold the actions the
+    // branch takes when it is the first whose condition holds: the
+    // actions a step `match` arm takes. `else if` chains without further
+    // braces. **The final `else` is required**, so every update takes
+    // one branch and none falls through.
+    step_if: ($) =>
+      seq(
+        "if",
+        field("condition", $._expression_header),
+        field("body", $.step_actions),
+        "else",
+        field("alternative", choice($.step_actions, $.step_if)),
+      ),
+
     // `ok(v) { u <- v }` and `retry { :set cfl = 1 }` — one variant's
     // arm of a step match: the head a `match` arm has, and the
     // braced actions it takes when selected.
@@ -840,10 +859,10 @@ module.exports = grammar({
     // as a `match`'s `else` arm is.
     step_else: ($) => seq("else", field("body", $.step_actions)),
 
-    // A step arm's braces: `:=` locals, `<-` writes and `:` commands in
-    // source order. **Commands stand only here**, where no value is
-    // read, so a `:` opening an item is a command's and never a
-    // configuration.
+    // A step arm's or branch's braces: `:=` locals, `<-` writes and `:`
+    // commands in source order. **Commands stand only here**, where no
+    // value is read, so a `:` opening an item is a command's and never
+    // a configuration.
     step_actions: ($) =>
       seq(
         "{",

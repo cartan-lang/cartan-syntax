@@ -157,6 +157,21 @@ fn a_step_match_keeps_its_arms_commands_and_lines() {
 }
 
 #[test]
+fn a_step_if_keeps_its_branches_and_aligns_its_else_lines() {
+    let written = "step {\n    if done(u) {\n        :exit\n    } else if stalled(u) {\n        :set cfl = 0.5\n    } else {\n        u <- advance(u)\n    }\n}\n";
+    formats(written, written);
+    formats(
+        "step{if done(u){:exit}else if stalled(u){:set cfl=0.5}else{u<-advance(u)}}",
+        "step { if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else { u <- advance(u) } }",
+    );
+    // an `else` opening a line aligns with its `if`, as a conditional's does
+    formats(
+        "step {\n  dt:=cfl*2\n  if done(u) { :exit }\n      else if stalled(u,dt) { :set cfl=0.5 }\n  else {\nw:=advance(u,dt)\nu<-w\n}\n}\n",
+        "step {\n    dt := cfl * 2\n    if done(u) { :exit }\n    else if stalled(u, dt) { :set cfl = 0.5 }\n    else {\n        w := advance(u, dt)\n        u <- w\n    }\n}\n",
+    );
+}
+
+#[test]
 fn an_else_arm_keeps_its_newline_separator() {
     formats(
         "y=match s{\n elsewhere{1}\nelse{9}\n}",

@@ -2484,6 +2484,10 @@
                     {
                       "type": "SYMBOL",
                       "name": "step_match"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "step_if"
                     }
                   ]
                 },
@@ -2522,6 +2526,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "step_match"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "step_if"
                           }
                         ]
                       }
@@ -2708,6 +2716,52 @@
         {
           "type": "STRING",
           "value": "}"
+        }
+      ]
+    },
+    "step_if": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "if"
+        },
+        {
+          "type": "FIELD",
+          "name": "condition",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_expression_header"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "body",
+          "content": {
+            "type": "SYMBOL",
+            "name": "step_actions"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "else"
+        },
+        {
+          "type": "FIELD",
+          "name": "alternative",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "step_actions"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "step_if"
+              }
+            ]
+          }
         }
       ]
     },

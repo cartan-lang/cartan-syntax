@@ -4580,6 +4580,109 @@ fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
     assert_eq!(exit.name.text, "exit");
 }
 
+fn step_if(document: &Document) -> (&[Local], &[StepIfArm], &StepElse) {
+    let [Item {
+        kind:
+            ItemKind::Step(Step {
+                body:
+                    StepBody::If {
+                        locals,
+                        branches,
+                        otherwise,
+                    },
+                ..
+            }),
+        ..
+    }] = document.items.as_slice()
+    else {
+        panic!("expected one step if: {:?}", document.items);
+    };
+    (locals, branches, otherwise)
+}
+
+#[test]
+fn a_step_if_keeps_its_branches_in_source_order_and_its_else() {
+    let source = "step {\n  dt := cfl * 2\n  if done(u) {\n    :exit\n  } else if stalled(u, dt) {\n    :set cfl = 0.5\n  }\n  else {\n    w := advance(u, dt)\n    u <- w\n  }\n}\n";
+    let parsed = document(source);
+    let (locals, branches, otherwise) = step_if(&parsed);
+    let [local] = locals else {
+        panic!("{locals:?}")
+    };
+    assert_eq!(spelled(source, local.span), "dt := cfl * 2");
+    let [done, stalled] = branches else {
+        panic!("{branches:?}")
+    };
+    assert_eq!(spelled(source, done.condition.span), "done(u)");
+    assert_eq!(spelled(source, done.span), "if done(u) {\n    :exit\n  }");
+    assert_eq!(spelled(source, done.body_span), "{\n    :exit\n  }");
+    assert!(matches!(
+        done.actions.as_slice(),
+        [StepAction::Command(Command { argument: None, name, .. })] if name.text == "exit"
+    ));
+    // an `else if` branch runs from its `else`
+    assert_eq!(spelled(source, stalled.condition.span), "stalled(u, dt)");
+    assert_eq!(
+        spelled(source, stalled.span),
+        "else if stalled(u, dt) {\n    :set cfl = 0.5\n  }"
+    );
+    let [StepAction::Command(set)] = stalled.actions.as_slice() else {
+        panic!("{:?}", stalled.actions)
+    };
+    assert_eq!(spelled(source, set.span), ":set cfl = 0.5");
+    // an `else` opening its own line runs from the word, not the newline
+    assert_eq!(
+        spelled(source, otherwise.span),
+        "else {\n    w := advance(u, dt)\n    u <- w\n  }"
+    );
+    assert!(spelled(source, otherwise.body_span).starts_with('{'));
+    assert!(matches!(
+        otherwise.actions.as_slice(),
+        [StepAction::Local(_), StepAction::Write(write)] if write.target.text == "u"
+    ));
+    for branch in branches {
+        assert_expr_spans(source, &branch.condition);
+    }
+}
+
+#[test]
+fn a_step_if_with_one_branch_keeps_mixed_actions_for_analysis() {
+    let source = "step { if c > 0 { u <- 1\n :exit } else {} }";
+    let parsed = document(source);
+    let (locals, branches, otherwise) = step_if(&parsed);
+    assert!(locals.is_empty());
+    let [branch] = branches else {
+        panic!("{branches:?}")
+    };
+    assert_eq!(spelled(source, branch.condition.span), "c > 0");
+    assert!(matches!(
+        branch.actions.as_slice(),
+        [StepAction::Write(_), StepAction::Command(_)]
+    ));
+    assert!(otherwise.actions.is_empty());
+    assert_eq!(spelled(source, otherwise.span), "else {}");
+}
+
+#[test]
+fn an_if_value_in_a_step_stays_an_expression() {
+    let source = "step {\n  x := if c { 1 } else { 2 }\n  if x > 0 { u <- if d { x } else { 0 } } else { :exit }\n}\n";
+    let parsed = document(source);
+    let (locals, branches, _) = step_if(&parsed);
+    assert!(matches!(&locals[0].value.kind, ExprKind::If { .. }));
+    let [StepAction::Write(write)] = branches[0].actions.as_slice() else {
+        panic!("{:?}", branches[0].actions)
+    };
+    assert!(matches!(&write.value.kind, ExprKind::If { .. }));
+    let parsed = document("step { u <- if c { 1 } else { 2 } }");
+    let ItemKind::Step(Step {
+        body: StepBody::Writes(writes),
+        ..
+    }) = &parsed.items[0].kind
+    else {
+        panic!("{:?}", parsed.items[0])
+    };
+    assert!(matches!(&writes[0].value.kind, ExprKind::If { .. }));
+}
+
 #[test]
 fn an_unconditional_step_and_a_pure_match_keep_their_forms() {
     let source = "step {\n  u <- match o { a(x) { x }, b { 0 } }\n  v <- u\n}\n";
@@ -4613,7 +4716,7 @@ fn an_unconditional_step_and_a_pure_match_keep_their_forms() {
 }
 
 #[test]
-fn a_step_body_refuses_items_outside_its_two_forms() {
+fn a_step_body_refuses_items_outside_its_forms() {
     for (source, found) in [
         // a local among plain writes
         ("step {\n  x := 1\n  u <- x\n}", "x := 1"),
@@ -4623,6 +4726,19 @@ fn a_step_body_refuses_items_outside_its_two_forms() {
         ("step {\n  match o { a { u <- 2 } }\n  x := 1\n}", "x := 1"),
         (
             "step {\n  match o { a { u <- 2 } }\n  match o { a { u <- 3 } }\n}",
+            "match o { a { u <- 3 } }",
+        ),
+        // a write beside a step `if`, and anything after it
+        (
+            "step {\n  u <- 1\n  if c { u <- 2 } else { :exit }\n}",
+            "u <- 1",
+        ),
+        (
+            "step {\n  if c { u <- 2 } else { :exit }\n  x := 1\n}",
+            "x := 1",
+        ),
+        (
+            "step {\n  if c { u <- 2 } else { :exit }\n  match o { a { u <- 3 } }\n}",
             "match o { a { u <- 3 } }",
         ),
     ] {
@@ -4648,6 +4764,8 @@ fn a_step_body_refuses_items_outside_its_two_forms() {
         "f(x) = { :exit\n x }",
         "step { match o { a { :set c } } }",
         "step { match o { a { :set c = } } }",
+        "step { if c { 1 } else { :exit } }",
+        "x = if c { :exit } else { 0 }",
     ] {
         let errors = ast::parse_document(source).unwrap_err();
         assert!(

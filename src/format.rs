@@ -273,9 +273,7 @@ fn leaves<'a>(
                 gap: &source[*end..node.start],
                 unfinished,
                 separate,
-                chain: (parent.kind == "conditional_expression")
-                    .then_some(chain)
-                    .flatten(),
+                chain: conditional(&parent.kind).then_some(chain).flatten(),
             });
             *end = node.end;
             if separate {
@@ -289,21 +287,27 @@ fn leaves<'a>(
                 }
             }
         } else {
-            let after_else = parent.kind == "conditional_expression"
+            let after_else = conditional(&parent.kind)
                 && parent.children[..at]
                     .iter()
                     .rev()
                     .find(|before| !before.extra && before.kind != "\n")
                     .is_some_and(|before| before.kind == "else");
-            let chain = match node.kind.as_str() {
-                "conditional_expression" if after_else => chain,
-                "conditional_expression" => Some(node.start),
-                _ => None,
+            let chain = match conditional(&node.kind) {
+                true if after_else => chain,
+                true => Some(node.start),
+                false => None,
             };
             leaves(source, node, chain, end, out);
         }
         at += 1;
     }
+}
+
+/// Whether a node is an `if` with an `else` chain: a conditional
+/// expression, or a step's `if`, whose `else` lines align alike.
+fn conditional(kind: &str) -> bool {
+    matches!(kind, "conditional_expression" | "step_if")
 }
 
 /// What a bracket holds: where the items inside it are indented, where
@@ -560,7 +564,7 @@ impl<'a> Writer<'a> {
                 .find(|before| !before.node.extra && before.node.kind != "\n")
                 .map(|before| Spacing::of(before.node, before.parent, self.source));
             let fresh = after.is_none_or(|after| after.opens() || after == Spacing::Suffix);
-            let width = if node.kind == "else" && parent.kind == "conditional_expression" {
+            let width = if node.kind == "else" && conditional(&parent.kind) {
                 chain
                     .and_then(|chain| self.conditionals.get(&chain).copied())
                     .unwrap_or(inside)
@@ -636,7 +640,7 @@ impl<'a> Writer<'a> {
                 });
             }
         }
-        if node.kind == "if" && parent.kind == "conditional_expression" {
+        if node.kind == "if" && conditional(&parent.kind) {
             if let Some(chain) = chain {
                 let column = self.column();
                 self.conditionals.entry(chain).or_insert(column);

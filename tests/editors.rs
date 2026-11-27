@@ -219,6 +219,9 @@ const FIXTURES: &[&str] = &[
     "step { match o { a(x: p, y: q) { u <- p }, b { :set c = -1\n :exit } } }",
     "step { match o { a { u <- (f(u) : fast) }, b {\n u <- 0\n :set c = 1\n} } }",
     "step { u <- match o { a(x) { x }, b { 0 } } }",
+    "step { if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else { u <- advance(u) } }",
+    "step {\n  dt := cfl * 2\n  if done(u) {\n    :exit\n  }\n  else if f(u) { u <- 1 }\n  else {\n    w := advance(u, dt)\n    u <- w\n  }\n}",
+    "step { if c { u <- if d { 1 } else { 2 } } else { :exit } }",
     // a colon opening a line is a command's only where one may stand
     "x = f(a)\n  : style",
     "x = {\n  a := f(1)\n    : fast\n  a\n}",
