@@ -32,6 +32,8 @@ pub enum FormatError {
 ///   on its own line stands in the operand column, so a sum written one term
 ///   to a line reads `      a` / `    + b` / `    - c`.
 /// - `else` that opens a line stands under the `if` that begins its chain.
+/// - An `else{` arm after a newline-separated match arm keeps its adjacency
+///   where a space would turn the separator into a continuation.
 /// - The `=` or `:=` of declarations on adjacent lines, at one indentation,
 ///   of one kind, each naming one name without an annotation, are lined up
 ///   in one column; any other line ends the run.
@@ -482,6 +484,26 @@ impl<'a> Writer<'a> {
         self.line = Line::Within;
     }
 
+    /// A tight fallback arm after a braced arm may use a separate newline.
+    /// A space before its brace would let `else` consume that separator.
+    fn keep_else_brace_adjacent(&self, at: usize) -> bool {
+        let brace = &self.leaves[at];
+        if brace.node.kind != "{" || !brace.gap.is_empty() {
+            return false;
+        }
+        let [before @ .., newline, otherwise] = &self.leaves[..at] else {
+            return false;
+        };
+        matches!(otherwise.parent.kind.as_str(), "else_arm" | "step_else")
+            && otherwise.node.text(self.source) == "else"
+            && newline.node.kind == "\n"
+            && before
+                .iter()
+                .rev()
+                .find(|leaf| leaf.node.kind != "\n")
+                .is_some_and(|leaf| leaf.node.kind == "}")
+    }
+
     fn leaf(&mut self, at: usize) {
         let leaf = &self.leaves[at];
         let (node, parent, gap) = (leaf.node, leaf.parent, leaf.gap);
@@ -579,7 +601,7 @@ impl<'a> Writer<'a> {
                 }
             };
             self.indent(width);
-        } else if !text.starts_with('\n') {
+        } else if !text.starts_with('\n') && !self.keep_else_brace_adjacent(at) {
             match self.previous {
                 Some((last, previous))
                     if !last.ends_with([' ', '\t', '\r', '\n'])

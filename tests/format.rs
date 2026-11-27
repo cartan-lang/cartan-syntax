@@ -157,6 +157,39 @@ fn a_step_match_keeps_its_arms_commands_and_lines() {
 }
 
 #[test]
+fn an_else_arm_keeps_its_newline_separator() {
+    formats(
+        "y=match s{\n elsewhere{1}\nelse{9}\n}",
+        "y = match s {\n    elsewhere { 1 }\n    else{ 9 }\n}",
+    );
+    formats(
+        "step{\r\nmatch s{\r\n ok(v){u<-v}\r\n\r\nelse{:set cfl=1}\r\n}\r\n}\r\n",
+        "step {\r\n    match s {\r\n        ok(v) { u <- v }\r\n\r\n        else{ :set cfl = 1 }\r\n    }\r\n}\r\n",
+    );
+}
+
+#[test]
+fn an_else_arm_gets_brace_spacing_where_it_preserves_the_parse() {
+    formats(
+        "y=match s{\n a{1},\nelse{9}\n}",
+        "y = match s {\n    a { 1 },\n    else { 9 }\n}",
+    );
+    formats("y=match s{\nelse{9}\n}", "y = match s {\n    else { 9 }\n}");
+    formats(
+        "y=match s{\n a{1}\n# next\nelse{9}\n}",
+        "y = match s {\n    a { 1 }\n    # next\n    else { 9 }\n}",
+    );
+    formats(
+        "y=match s{a{1}else{9}}",
+        "y = match s { a { 1 } else { 9 } }",
+    );
+    assert!(matches!(
+        format_document("y = if c { 1 }\nelse{ 9 }\n"),
+        Err(FormatError::Syntax(_))
+    ));
+}
+
+#[test]
 fn a_sum_written_one_term_to_a_line_lines_up_its_operators() {
     // ragged input, the first term on its own line
     formats(
