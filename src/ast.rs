@@ -292,7 +292,7 @@ pub enum SignaturePosition {
     SumPayload,
 }
 
-/// `step { ... }`, an unconditional update block with writes in source order.
+/// A `step { ... }` block containing unconditional writes or a final step match.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Step {
