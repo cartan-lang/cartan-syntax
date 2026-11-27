@@ -168,8 +168,8 @@ Grammar and source-form failures return the original diagnostics. A spacing
 change that cannot be verified returns `FormatError::ChangedSyntax` with a
 span in the original text. The function takes borrowed source and never
 modifies it. Tests cover declarations, annotations, Tuples, function equations,
-update blocks, multiline bodies, calls, comprehensions, braced conditionals and
-`match` arms, operator chains one term to a line, declaration alignment and
+update blocks and their step `match` arms and commands, multiline bodies,
+calls, comprehensions, braced conditionals and `match` arms, operator chains one term to a line, declaration alignment and
 CRLF, along with idempotence, comment placement and exact literal spelling. A conditional or an arm keeps the lines it was written on: one line,
 `if c { a } else { b }`, stays one line, and a broken body is indented as any
 body is.

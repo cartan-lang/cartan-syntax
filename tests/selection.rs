@@ -1,4 +1,4 @@
-use cartan_syntax::ast::{self, ItemKind};
+use cartan_syntax::ast::{self, ItemKind, StepBody};
 use cartan_syntax::selection::{select, SelectionError, Selector, SelectorError};
 
 #[test]
@@ -64,7 +64,10 @@ fn selection_resolves_one_root_item_by_written_name_or_whole_update_block() {
         &text[block.body_span.start..block.body_span.end],
         "{\n  u <- u + 1\n  v <- u\n}"
     );
-    let [u, v] = block.writes.as_slice() else {
+    let StepBody::Writes(writes) = &block.body else {
+        panic!("expected an unconditional update");
+    };
+    let [u, v] = writes.as_slice() else {
         panic!("expected two writes");
     };
     assert_eq!(u.target.text, "u");

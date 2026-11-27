@@ -208,6 +208,18 @@ const FIXTURES: &[&str] = &[
     "x = { y := 2\n y }",
     "x = { [a, b] := p\n a }",
     "step { u <- u + 1 }",
+    "step {}",
+    // a step match: arms holding writes, locals and commands
+    "step {\n  match advance(n, cfl) {\n    ok(value) {\n      n <- value\n      stamp <- n\n    }\n    retry {\n      :set cfl = 1\n    }\n  }\n}",
+    "step { match advance(u, d) { success(next) { u <- next }, retry { :set d = 1 } } }",
+    "step {\n  dt := cfl * 2\n  match f(u, dt) {\n    ok(v) {\n      w := v + 1\n      u <- w\n    }\n    else { :exit }\n  }\n}",
+    "step { match o { a(x: p, y: q) { u <- p }, b { :set c = -1\n :exit } } }",
+    "step { match o { a { u <- (f(u) : fast) }, b {\n u <- 0\n :set c = 1\n} } }",
+    "step { u <- match o { a(x) { x }, b { 0 } } }",
+    // a colon opening a line is a command's only where one may stand
+    "x = f(a)\n  : style",
+    "x = {\n  a := f(1)\n    : fast\n  a\n}",
+    "step { u <- f(u)\n  : fast }",
     "x = view with c",
     "x = f(a) : style { body }",
     "show(x) : {a: 1}",
@@ -570,6 +582,15 @@ fn an_absence_alternative_in_braces_is_a_type_and_a_none_entry_a_property() {
 fn a_constructor_pattern_names_its_fiber_as_a_type() {
     let text = "f(p: Pair) = {\n    Pair(a, b) := p\n    a\n}\n";
     assert_eq!(highlighted(text, "Pair(", 4), ["type"]);
+}
+
+#[test]
+fn a_step_arm_colors_its_variant_command_and_parameter() {
+    let text = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        retry {\n            n <- 0\n            :set cfl = 1\n        }\n    }\n}\n";
+    assert_eq!(highlighted(text, "ok(", 2), ["variant"]);
+    assert_eq!(highlighted(text, "retry", 5), ["variant"]);
+    assert_eq!(highlighted(text, "set", 3), ["function"]);
+    assert_eq!(highlighted(text, "cfl = 1", 3), ["variable.special"]);
 }
 
 #[test]

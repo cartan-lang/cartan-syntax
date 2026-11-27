@@ -142,6 +142,21 @@ fn braced_branches_and_arms_keep_their_lines() {
 }
 
 #[test]
+fn a_step_match_keeps_its_arms_commands_and_lines() {
+    // the work item's scalar outcome is already formatted
+    let scalar = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            :set cfl = 1\n        }\n    }\n}\n";
+    formats(scalar, scalar);
+    formats(
+        "step{match o{ok (v){n<-v},retry{:set cfl=-1\n:exit}}}",
+        "step { match o { ok(v) { n <- v }, retry { :set cfl = -1\n    :exit } } }",
+    );
+    formats(
+        "step {\ndt:=cfl*2\nmatch f(u,dt){\nok(x:p){u<-p}\nelse {:exit}\n}\n}",
+        "step {\n    dt := cfl * 2\n    match f(u, dt) {\n        ok(x: p) { u <- p }\n        else { :exit }\n    }\n}",
+    );
+}
+
+#[test]
 fn a_sum_written_one_term_to_a_line_lines_up_its_operators() {
     // ragged input, the first term on its own line
     formats(

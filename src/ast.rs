@@ -63,7 +63,6 @@ pub enum ItemKind {
     Protocol(Protocol),
     Function(Function),
     Step(Step),
-    Require(Require),
 }
 
 /// A written import, without path lookup, name binding or export resolution.
@@ -297,19 +296,87 @@ pub enum SignaturePosition {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Step {
-    pub writes: Vec<Write>,
+    pub body: StepBody,
     pub body_span: Span,
 }
 
-/// `require(condition)` or `require(condition, message)`, as an item or a
-/// body item. The message is a string or tagged template literal. Syntax
-/// states no checking semantics; the requirement binds nothing and is never a
-/// body's result.
+/// What an update block holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Require {
-    pub condition: Expr,
-    pub message: Option<Expr>,
+pub enum StepBody {
+    /// `step { u <- e, … }`: writes in source order, one unconditional update.
+    Writes(Vec<Write>),
+    /// `step { x := e … match s { … } }`: locals in source order, then the
+    /// match whose selected arm decides the update.
+    Match {
+        locals: Vec<Local>,
+        decision: Box<StepMatch>,
+    },
+}
+
+/// `match s { A(x) { … }, B { … }, else { … } }` closing an update block. Arms
+/// keep source order and duplicates; graph owns roster coverage, which arm
+/// commits and which recovers, and arm effects.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct StepMatch {
+    pub scrutinee: Expr,
+    pub arms: Vec<StepArm>,
+    /// The final `else` arm, when written.
+    pub otherwise: Option<StepElse>,
+    pub span: Span,
+}
+
+/// One variant's arm of a step match: a match arm's head, and the actions the
+/// arm takes when selected. `body_span` covers its braces.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct StepArm {
+    pub variant: Name,
+    pub payload: Option<Pattern>,
+    pub actions: Vec<StepAction>,
+    pub body_span: Span,
+    pub span: Span,
+}
+
+/// `else { … }` in a step match; the span starts at the keyword.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct StepElse {
+    pub actions: Vec<StepAction>,
+    pub body_span: Span,
+    pub span: Span,
+}
+
+/// One item of a step arm, in source order. An arm holding both writes and
+/// commands keeps both, located; analysis refuses it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub enum StepAction {
+    Local(Local),
+    Write(Write),
+    Command(Command),
+}
+
+/// `:set cfl = 0.5` or `:exit`: a session command a step arm runs when
+/// selected. Syntax states its written structure; which commands an arm may
+/// run and what their arguments mean, analysis and the session state. The span
+/// runs from the `:` through the argument.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Command {
+    pub name: Name,
+    pub argument: Option<CommandArgument>,
+    pub span: Span,
+}
+
+/// `cfl = 0.5`: a command's parameter and the value it is given, as written;
+/// the span runs from the parameter through the value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct CommandArgument {
+    pub parameter: Name,
+    pub value: Expr,
     pub span: Span,
 }
 
@@ -765,8 +832,7 @@ pub struct Body {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum BodyItem {
-    Local(Local),
-    Require(Require),
+    Local(Box<Local>),
     Result(Expr),
 }
 
@@ -801,7 +867,7 @@ pub struct Match {
 /// One variant's arm. A bare unit arm has no payload pattern; `B(X: x, Y: y)`
 /// has the same `PatternKind::Components` payload as `B((X: x, Y: y))`. The
 /// braced body normalizes as a conditional's branch does: its result alone,
-/// or an [`ExprKind::Body`] where it holds locals or requirements.
+/// or an [`ExprKind::Body`] where it holds locals.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct MatchArm {

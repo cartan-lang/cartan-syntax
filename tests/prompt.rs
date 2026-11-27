@@ -12,6 +12,16 @@ fn prompt_text_is_complete_waiting_or_invalid() {
         ("f(x) = {\n  y := x\n", Incomplete),
         ("step { x <- 1", Incomplete),
         ("step { x <- 1 }", Complete),
+        ("step {\n  match o {\n    ok(v) { x <- v }\n", Incomplete),
+        (
+            "step {\n  match o {\n    retry {\n      :set c =",
+            Incomplete,
+        ),
+        (
+            "step { match o { ok(v) { x <- v }, retry { :set c = 1 } } }",
+            Complete,
+        ),
+        ("step { match o { retry { :set c 1 } } }", Invalid),
         ("x = for i in ..0..10 { i }", Complete),
         ("x = for i in ..0..10 { i", Incomplete),
         ("x = for i in ..0..10 { i ]", Invalid),

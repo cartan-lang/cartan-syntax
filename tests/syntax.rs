@@ -347,7 +347,8 @@ fn local_list_patterns_require_a_body_for_colon_equals() {
 
 #[test]
 fn reports_typed_rule_identity_sites_and_captured_fields() {
-    let tree = parse_document("step { state x = 1 }");
+    // a state local belongs to a value's body
+    let tree = parse_document("f = { state x = 1 }");
     assert!(tree.has_errors());
     let diagnostic = &tree.diagnostics[0];
     let DiagnosticKind::Stated {
@@ -361,7 +362,7 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
     assert_eq!(*rule, Rule::StateLocal);
     assert!(!*refused);
     assert!(!diagnostic.incomplete);
-    assert_eq!(diagnostic.span.start, 15);
+    assert_eq!(diagnostic.span.start, 14);
     assert_eq!(diagnostic.found.as_deref(), Some("="));
     let name = fields.iter().find(|field| field.name == "name").unwrap();
     assert_eq!(tree.source.get(name.span.start..name.span.end), Some("x"));
@@ -503,7 +504,7 @@ fn all_editor_tooling_reads_the_shared_grammar() {
         .check_query("(for_expression binders: (binder_list)) @loop")
         .is_empty());
     assert!(grammar::grammar()
-        .check_query("(step_block body: (body)) @update")
+        .check_query("(step_block body: (step_body)) @update")
         .is_empty());
     assert!(grammar::grammar()
         .check_query("(periodic_range axis: (range_expression)) @axis")

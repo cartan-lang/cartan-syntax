@@ -15,10 +15,11 @@
 //! looks past blank lines and indentation for those texts, and for a
 //! word continuation the one character after the word its pattern
 //! states. A newline before the end of the text separates nothing.
-//! An operator that is a prefix operator too, such as `-`, opens a line
-//! two ways, continuing the expression above or beginning an item, and
-//! the interpreter continues only where the operator can follow: such
-//! operators are external tokens as well, though the scanner never
+//! An operator that may begin an item too, a prefix operator such as `-`
+//! or the first token of a rule, opens a line two ways, continuing the
+//! expression above or beginning an item, and the interpreter continues
+//! only where the operator can follow: such operators are external tokens
+//! as well, though the scanner never
 //! returns them, so that tree-sitter states where the parser can take
 //! each, and the newline before one separates wherever it cannot.
 //!
@@ -208,29 +209,30 @@ fn class_test(var: &str, items: &[ClassItem], negated: bool) -> String {
 
 /// An operator that may open a line: its text, for a word the characters
 /// one of which must follow it, the pattern of the token it is printed as,
-/// where it is not printed as its text, and whether it is a prefix
-/// operator too.
+/// where it is not printed as its text, and whether it may open an item
+/// too.
 #[derive(Clone, Debug, PartialEq)]
 struct Continuation {
     text: String,
     follow: Option<Vec<ClassItem>>,
     token: Option<String>,
-    prefix: bool,
+    opens_item: bool,
 }
 
-/// The operators that may open a line and are prefix operators too, as
-/// the external tokens that tell the scanner where the parser can take
-/// each. Such a line reads two ways, a continued expression or a fresh item
-/// opening with the prefix operator, and the interpreter continues it only
-/// where the operator can follow; the scanner does the same. An operator
-/// that is no prefix opens no item, so a line it opens where it cannot
-/// follow is refused either way; it needs no external token, and each it
-/// had would keep tree-sitter from merging parse states.
+/// The operators that may open a line and may open an item too, as a
+/// prefix operator or as the first token of a rule, as the external tokens
+/// that tell the scanner where the parser can take each. Such a line reads
+/// two ways, a continued expression or a fresh item opening with the
+/// operator, and the interpreter continues it only where the operator can
+/// follow; the scanner does the same. An operator that opens no item makes
+/// a line it opens where it cannot follow refused either way; it needs no
+/// external token, and each it had would keep tree-sitter from merging
+/// parse states.
 pub(crate) fn continuations(g: &Grammar) -> Vec<External> {
     Reader::of(g)
         .continuations
         .into_iter()
-        .filter(|c| c.prefix)
+        .filter(|c| c.opens_item)
         .map(|c| External::Continuation {
             text: c.text,
             token: c.token,
@@ -335,18 +337,25 @@ impl<'g> Reader<'g> {
             nullable: BTreeMap::new(),
         };
         reader.nullable = reader.nullables();
-        let mut prefixes = Starts::default();
+        // what may open an item: a prefix operator, or the first token of
+        // any rule, such as a statement opening with a mark
+        let mut opens = Starts::default();
         for d in &g.rules {
-            if let Body::Climb(c) = &d.body {
-                for op in &c.ops {
-                    if let Form::Prefix { head, .. } = &op.form {
-                        reader.first(head, &mut prefixes, &mut BTreeSet::new());
+            match &d.body {
+                Body::Climb(c) => {
+                    for op in &c.ops {
+                        if let Form::Prefix { head, .. } = &op.form {
+                            reader.first(head, &mut opens, &mut BTreeSet::new());
+                        }
                     }
+                }
+                Body::Rule(r) => {
+                    reader.first(r, &mut opens, &mut BTreeSet::new());
                 }
             }
         }
         for c in &mut reader.continuations {
-            c.prefix = prefixes.literals.contains(&c.text) || prefixes.keywords.contains(&c.text);
+            c.opens_item = opens.literals.contains(&c.text) || opens.keywords.contains(&c.text);
         }
         reader
     }
@@ -632,7 +641,7 @@ static Next next_token(TSLexer *lexer, bool spaced) {
         let mut literals = String::new();
         let mut checked = 0;
         for c in &self.continuations {
-            let token = if c.prefix {
+            let token = if c.opens_item {
                 checked += 1;
                 format!("CONTINUATION_{}", checked - 1)
             } else {
@@ -654,7 +663,7 @@ static Next next_token(TSLexer *lexer, bool spaced) {
             }
         }
         let mut out = String::from(
-            "/* What opens the line at the lexer: no operator that continues the line\n * above, one that always does, or the external token of one that is a\n * prefix operator too, which continues it where the parser can take it. */\n#define NO_CONTINUATION -1\n#define CONTINUATION -2\n\nstatic int continuation_at(TSLexer *lexer) {\n",
+            "/* What opens the line at the lexer: no operator that continues the line\n * above, one that always does, or the external token of one that may\n * open an item too, which continues it where the parser can take it. */\n#define NO_CONTINUATION -1\n#define CONTINUATION -2\n\nstatic int continuation_at(TSLexer *lexer) {\n",
         );
         out.push_str("  if (is_word_start(lexer->lookahead)) {\n    switch (read_word(lexer)) {\n");
         out.push_str(&words);
@@ -1050,7 +1059,7 @@ fn continuation(p: &Pat) -> Option<(Vec<ClassItem>, Continuation)> {
             text,
             follow,
             token,
-            prefix: false,
+            opens_item: false,
         },
     ))
 }

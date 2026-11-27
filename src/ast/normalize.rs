@@ -60,7 +60,7 @@ pub(super) fn document(
                         | ItemKind::Struct(_)
                         | ItemKind::SumKind(_)
                         | ItemKind::Protocol(_) => item.prose = Some(written),
-                        ItemKind::Use(_) | ItemKind::Step(_) | ItemKind::Require(_) => {
+                        ItemKind::Use(_) | ItemKind::Step(_) => {
                             errors.push(misplaced(written, Some(item.span)))
                         }
                     }
@@ -638,25 +638,11 @@ impl Reader<'_> {
             "step_block" => {
                 shape(node, &["body"], &[])?;
                 let body = field(node, "body")?;
-                let writes = children(body)
-                    .map(|write| {
-                        if write.kind != "write" {
-                            return Err(unsupported(write));
-                        }
-                        shape(write, &["target", "value"], &[])?;
-                        Ok(Write {
-                            target: self.name(field(write, "target")?)?,
-                            value: self.expr(field(write, "value")?)?,
-                            span: span(write),
-                        })
-                    })
-                    .collect::<Result<_>>()?;
                 ItemKind::Step(Step {
-                    writes,
+                    body: self.step_body(body)?,
                     body_span: span(body),
                 })
             }
-            "require_statement" => ItemKind::Require(self.require(node)?),
             _ => return Err(unsupported(node)),
         };
         Ok(Item {
@@ -679,14 +665,141 @@ impl Reader<'_> {
         })
     }
 
-    fn require(&self, node: &Node) -> Result<Require> {
-        shape(node, &["condition", "message"], &[])?;
-        Ok(Require {
-            condition: self.expr(field(node, "condition")?)?,
-            message: node
-                .child("message")
-                .map(|message| self.expr(message))
-                .transpose()?,
+    /// An update block's items: writes alone, one unconditional update; or
+    /// locals and then one step match, which decides the update. A local
+    /// among plain writes, a write beside a step match, and anything after the
+    /// match are not part of either form.
+    fn step_body(&self, body: &Node) -> Result<StepBody> {
+        if body.kind != "step_body" {
+            return Err(unsupported(body));
+        }
+        let items: Vec<&Node> = children(body).collect();
+        let Some(position) = items.iter().position(|item| item.kind == "step_match") else {
+            let writes = items
+                .into_iter()
+                .map(|item| match item.kind.as_str() {
+                    "write" => self.write(item),
+                    _ => Err(unsupported(item)),
+                })
+                .collect::<Result<_>>()?;
+            return Ok(StepBody::Writes(writes));
+        };
+        if let Some(after) = items.get(position + 1) {
+            return Err(unsupported(after));
+        }
+        let locals = items[..position]
+            .iter()
+            .map(|item| match item.kind.as_str() {
+                "local" => self.local(item),
+                _ => Err(unsupported(item)),
+            })
+            .collect::<Result<_>>()?;
+        Ok(StepBody::Match {
+            locals,
+            decision: Box::new(self.step_match(items[position])?),
+        })
+    }
+
+    fn write(&self, node: &Node) -> Result<Write> {
+        shape(node, &["target", "value"], &[])?;
+        Ok(Write {
+            target: self.name(field(node, "target")?)?,
+            value: self.expr(field(node, "value")?)?,
+            span: span(node),
+        })
+    }
+
+    fn local(&self, node: &Node) -> Result<Local> {
+        shape(node, &["pattern", "type", "value"], &[])?;
+        Ok(Local {
+            pattern: self.typed_pattern(field(node, "pattern")?, node.child("type"))?,
+            annotation: self.optional_annotation(node, SignaturePosition::Local)?,
+            value: self.expr(field(node, "value")?)?,
+            span: span(node),
+        })
+    }
+
+    /// A step match: its arms in source order, the `else` arm last, as a
+    /// `match` expression keeps them.
+    fn step_match(&self, node: &Node) -> Result<StepMatch> {
+        shape(node, &["scrutinee"], &["step_arm", "step_else"])?;
+        let mut arms = Vec::new();
+        let mut otherwise: Option<StepElse> = None;
+        for arm in children(node).filter(|child| child.field.is_none()) {
+            let arm_span = self.arm_span(arm)?;
+            if let Some(first) = &otherwise {
+                let kind = if arm.kind == "step_else" {
+                    FormDiagnosticKind::DuplicateElseArm {
+                        first_span: first.span,
+                    }
+                } else {
+                    FormDiagnosticKind::ArmAfterElse {
+                        else_span: first.span,
+                    }
+                };
+                return Err(form_at(arm_span, kind));
+            }
+            if arm.kind == "step_else" {
+                shape(arm, &["body"], &[])?;
+                let body = field(arm, "body")?;
+                otherwise = Some(StepElse {
+                    actions: self.step_actions(body)?,
+                    body_span: span(body),
+                    span: arm_span,
+                });
+                continue;
+            }
+            shape(arm, &["variant", "pattern", "body"], &["named_sub_pattern"])?;
+            let body = field(arm, "body")?;
+            arms.push(StepArm {
+                variant: self.name(field(arm, "variant")?)?,
+                payload: self.arm_payload(arm)?,
+                actions: self.step_actions(body)?,
+                body_span: span(body),
+                span: arm_span,
+            });
+        }
+        Ok(StepMatch {
+            scrutinee: self.expr(field(node, "scrutinee")?)?,
+            arms,
+            otherwise,
+            span: span(node),
+        })
+    }
+
+    /// A step arm's locals, writes and commands, in source order.
+    fn step_actions(&self, node: &Node) -> Result<Vec<StepAction>> {
+        if node.kind != "step_actions" {
+            return Err(unsupported(node));
+        }
+        children(node)
+            .map(|item| match item.kind.as_str() {
+                "arm_local" => self.local(item).map(StepAction::Local),
+                "arm_write" => self.write(item).map(StepAction::Write),
+                "command" => self.command(item).map(StepAction::Command),
+                _ => Err(unsupported(item)),
+            })
+            .collect()
+    }
+
+    /// `:name` or `:name parameter = value`. The span starts at the `:`.
+    fn command(&self, node: &Node) -> Result<Command> {
+        shape(node, &["name", "parameter", "value"], &[])?;
+        let argument = match (node.child("parameter"), node.child("value")) {
+            (Some(parameter), Some(value)) => Some(CommandArgument {
+                parameter: self.name(parameter)?,
+                value: self.expr(value)?,
+                span: Span {
+                    start: parameter.start,
+                    end: value.end,
+                },
+            }),
+            (None, None) => None,
+            _ => return Err(unsupported(node)),
+        };
+        Ok(Command {
+            name: self.name(field(node, "name")?)?,
+            argument,
             span: span(node),
         })
     }
@@ -1233,15 +1346,7 @@ impl Reader<'_> {
         let mut results = 0;
         for child in children(node) {
             if child.kind == "local" {
-                shape(child, &["pattern", "type", "value"], &[])?;
-                items.push(BodyItem::Local(Local {
-                    pattern: self.typed_pattern(field(child, "pattern")?, child.child("type"))?,
-                    annotation: self.optional_annotation(child, SignaturePosition::Local)?,
-                    value: self.expr(field(child, "value")?)?,
-                    span: span(child),
-                }));
-            } else if child.kind == "require_statement" {
-                items.push(BodyItem::Require(self.require(child)?));
+                items.push(BodyItem::Local(Box::new(self.local(child)?)));
             } else {
                 items.push(BodyItem::Result(self.expr(child)?));
                 results += 1;
@@ -1716,31 +1821,9 @@ impl Reader<'_> {
                 continue;
             }
             shape(arm, &["variant", "pattern", "body"], &["named_sub_pattern"])?;
-            let components: Vec<_> = children(arm)
-                .filter(|child| child.kind == "named_sub_pattern")
-                .collect();
-            let payload = match (arm.child("pattern"), components.as_slice()) {
-                (Some(pattern), []) => Some(self.pattern(pattern)?),
-                (None, []) => None,
-                // `B(X: x, Y: y)` stands for `B((X: x, Y: y))`; the span covers
-                // the components inside the arm's parentheses.
-                (None, [first, ..]) => Some(Pattern {
-                    kind: PatternKind::Components(
-                        components
-                            .iter()
-                            .map(|component| self.component_pattern(component))
-                            .collect::<Result<_>>()?,
-                    ),
-                    span: Span {
-                        start: first.start,
-                        end: components[components.len() - 1].end,
-                    },
-                }),
-                (Some(_), [extra, ..]) => return Err(unsupported(extra)),
-            };
             arms.push(MatchArm {
                 variant: self.name(field(arm, "variant")?)?,
-                payload,
+                payload: self.arm_payload(arm)?,
                 body: self.branch(field(arm, "body")?)?,
                 span: arm_span,
             });
@@ -1749,6 +1832,32 @@ impl Reader<'_> {
             scrutinee: self.expr(field(node, "scrutinee")?)?,
             arms,
             otherwise,
+        })
+    }
+
+    /// An arm's payload pattern, a match arm's or a step arm's. `B(X: x, Y: y)`
+    /// stands for `B((X: x, Y: y))`; the span covers the components inside the
+    /// arm's parentheses.
+    fn arm_payload(&self, arm: &Node) -> Result<Option<Pattern>> {
+        let components: Vec<_> = children(arm)
+            .filter(|child| child.kind == "named_sub_pattern")
+            .collect();
+        Ok(match (arm.child("pattern"), components.as_slice()) {
+            (Some(pattern), []) => Some(self.pattern(pattern)?),
+            (None, []) => None,
+            (None, [first, ..]) => Some(Pattern {
+                kind: PatternKind::Components(
+                    components
+                        .iter()
+                        .map(|component| self.component_pattern(component))
+                        .collect::<Result<_>>()?,
+                ),
+                span: Span {
+                    start: first.start,
+                    end: components[components.len() - 1].end,
+                },
+            }),
+            (Some(_), [extra, ..]) => return Err(unsupported(extra)),
         })
     }
 

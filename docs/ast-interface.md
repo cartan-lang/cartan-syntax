@@ -62,14 +62,14 @@ The source constructs are:
 
 | Area | Supported source representation |
 | --- | --- |
-| Items | Imports, ordinary and `param` bindings, `state` declarations and their lock clauses, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks and `require` statements; documentation strings on the document and on declarations. |
+| Items | Imports, ordinary and `param` bindings, `state` declarations and their lock clauses, fiber declarations, `kind` declarations of structs and braced Sums, function equations and `step` update blocks; documentation strings on the document and on declarations. |
 | Functions | Named equations and `fn` expressions share ordered parameters with patterns and optional value or function-signature annotations. |
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
 | Patterns | Name, wildcard, list, positional site pattern with its enclosing annotation retained, constructor, named components and brace entries, all nesting. |
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, configurable constructor/application, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Body | Ordered `BodyItem::Local`, `BodyItem::Require` and `BodyItem::Result` entries, with exactly one result. A result need not be last. |
-| Update block | `ItemKind::Step` for `step { ... }` with the braced body span and ordered writes, preserving target names, values and spans. |
+| Update block | `ItemKind::Step` for `step { ... }` with the braced body span: ordered writes, or locals and one step `match` whose arms hold writes, locals and commands, preserving names, values, patterns and spans. |
 
 Operators use enums, while names and number spellings remain strings.
 Indexing retains its source expression and index expressions. A list of periodic
@@ -195,8 +195,7 @@ matter:
   must be a binding (`param`, `state` and pattern bindings included), function,
   fiber, sum, struct or braced Sum item. The item's own span excludes its
   documentation.
-- Before a `use` line, a `step` block, a `require` statement or another
-  documentation string, or at the end of the document, it is refused with
+- Before a `use` line, a `step` block or another documentation string, or at the end of the document, it is refused with
   `FormDiagnosticKind::MisplacedDocumentation { next_span }`, spanning the
   documentation string; `next_span` covers the following item and is absent at
   the end. Before an item that fails to normalize, that item's error stands
@@ -226,16 +225,6 @@ spanning the point and digits. Remaining text other than `sci`/`eng` yields
 `FormatNotation { written }` spanning that text. The precision range, which
 values a format applies to, desugaring into joins, conversion and formatting
 belong to the compiler and application. Syntax provides no runtime template parser.
-
-`require(condition)` and `require(condition, message)` are statements, not
-expressions. `require` is a reserved word. At document level the statement is
-`ItemKind::Require(Require { condition, message, span })`; in a body it is
-`BodyItem::Require` with the same fields, and it never counts as the body's
-result. The optional message is a quoted, triple-quoted or tagged template
-literal; any other message is the grammar diagnostic `Rule::RequireMessage`,
-and a missing parenthesized condition is `Rule::RequireCondition`. Syntax
-states no checking semantics; whether and when a requirement is checked
-belongs to the compiler and application.
 
 `ItemKind::Struct(Struct { name, entries })` covers `kind P = {x: Real, …}`.
 Each `StructEntry` retains `name`, `annotation` and the entry span in source
@@ -403,8 +392,8 @@ partial products, arrays of products, structs) belongs to analysis.
 ## Conditionals
 
 `if c { a } else { b }` is `ExprKind::If { condition, consequence, alternative }`.
-Each branch is a braced body, written as any body is, with `:=` locals and
-`require` statements beside exactly one result; it takes no `<-` write, which
+Each branch is a braced body, written as any body is, with `:=` locals
+beside exactly one result; it takes no `<-` write, which
 is an unsupported construct there. A branch whose body holds only its result
 normalizes to that result expression, with the result's own span; any other
 branch is `ExprKind::Body`, spanning its braces. `else if` chains without
@@ -480,7 +469,7 @@ carry the written pattern. `B(X: x, Y: y)` carries the same
 without the arm's parentheses. The final `else { … }` arm is
 `ElseArm { body, span }`, its span starting at the keyword. Every arm's body is
 braced and normalizes as a conditional's branch does: its result alone, or
-`ExprKind::Body` where it holds locals or requirements. A missing brace after
+`ExprKind::Body` where it holds locals. A missing brace after
 an arm's pattern or its `else` is the grammar diagnostic `Rule::ArmBody`. A
 second `else` arm yields `DuplicateElseArm { first_span }`, and a variant arm
 after it yields `ArmAfterElse { else_span }`, each spanning the offending arm.
@@ -489,6 +478,62 @@ Arms separate by commas or newlines, and since `else` is a continuation word an
 duplicate arms, parentheses against the roster, the scrutinee's type, arm
 result meets and selected-arm demand are analysis checks; an empty or else-only
 `match` normalizes.
+
+## Update blocks
+
+`step { … }` is `ItemKind::Step(Step { body, body_span })`, `body_span`
+covering the braces. The braces hold one of two forms, and `StepBody` says
+which:
+
+- `StepBody::Writes(writes)`: `<-` writes alone, in source order, including
+  duplicate targets. This is the unconditional update, every write committing
+  together, and `step {}` holds none.
+- `StepBody::Match { locals, decision }`: `:=` locals in source order, then
+  one step match, which closes the block. A write beside the match, a second
+  match, or any item after it is an unsupported construct, as a local among
+  plain writes is.
+
+A step body holds no expression, so a `match` there is always the step's own;
+a pure `match` stands in a local's or a write's value, as anywhere else.
+`StepMatch { scrutinee, arms, otherwise, span }` reads its scrutinee, arm
+heads, payload patterns and `else` arm exactly as a `match` expression does,
+with the same `DuplicateElseArm` and `ArmAfterElse` refusals and the same
+`Rule::MatchArms` and `Rule::ArmBody` diagnostics. Each `StepArm { variant,
+payload, actions, body_span, span }` and `StepElse { actions, body_span, span
+}` holds, in place of a result, the braced actions the arm takes when
+selected, in source order:
+
+- `StepAction::Local(Local)`: a `:=` local, read as any local.
+- `StepAction::Write(Write)`: a `<-` write.
+- `StepAction::Command(Command { name, argument, span })`: `:name`, or
+  `:name parameter = value` with `CommandArgument { parameter, value, span }`.
+  The command's span runs from the `:` through its argument, and the
+  argument's from the parameter through the value.
+
+```cartan
+step {
+    match advance(n, cfl) {
+        ok(value) {
+            n <- value
+            stamp <- n
+        }
+        retry {
+            :set cfl = 1
+        }
+    }
+}
+```
+
+A command opens its item, so a value in a step arm, a local's, a write's or a
+command argument's, takes no configuration zone of its own: a `:` opening the
+next line is the next command. A configured value there stands in
+parentheses, `u <- (f(v) : fast)`.
+
+Command names and parameters are ordinary identifiers: Syntax reserves no
+command word and states no command's meaning. Which variant has an arm, which
+arm commits and which recovers, an arm both writing and running a command,
+which commands exist, their arguments' types and the write targets are
+analysis checks; each is located by the spans above.
 
 ## Maps and configurables
 
@@ -713,8 +758,8 @@ root document that the selector names, reading written syntax only:
 
 - A binding name matches a top-level binding whose pattern binds it (ordinary,
   `param` or `state`, including a name inside a pattern) or a function equation
-  of that name. Imports, type declarations, update blocks and `require`
-  statements bind no selectable name. Several matches are
+  of that name. Imports, type declarations and update blocks bind no
+  selectable name. Several matches are
   `SelectionError::AmbiguousBinding` with each candidate's span; none is
   `UnknownBinding` with the names that are written, in source order.
 - `update:N` selects the entire Nth top-level `step` block in source order,

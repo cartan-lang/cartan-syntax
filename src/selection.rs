@@ -129,8 +129,8 @@ pub fn select<'d>(document: &'d Document, selector: &Selector) -> Result<&'d Ite
 }
 
 /// The names a top-level item writes as bindings: a binding's pattern names
-/// and a function's name. Imports, type declarations, update blocks and
-/// requirements write none.
+/// and a function's name. Imports, type declarations and update blocks write
+/// none.
 fn written_names(item: &Item) -> Vec<String> {
     let mut names = Vec::new();
     match &item.kind {

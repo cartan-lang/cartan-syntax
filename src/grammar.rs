@@ -180,6 +180,47 @@ fn items(r: Rule) -> Rule {
     ])
 }
 
+/// A local's form, its value read as `value`: a pattern, an optional stated
+/// fiber, `:=` and the value.
+fn local(value: Rule) -> Rule {
+    seq(vec![
+        choice(vec![
+            seq(vec![
+                field("pattern", sym("site_pattern")),
+                colon(),
+                field("type", sym("type_annotation")),
+            ]),
+            field("pattern", sym("bare_list_pattern")),
+            seq(vec![
+                field("pattern", sym("_pattern")),
+                optional(seq(vec![colon(), field("type", sym("type_annotation"))])),
+            ]),
+        ]),
+        ":=".into(),
+        nl(),
+        field("value", value),
+    ])
+}
+
+/// A write's form, its value read as `value`.
+fn write(value: Rule) -> Rule {
+    seq(vec![
+        field("target", sym("identifier")),
+        "<-".into(),
+        nl(),
+        field("value", value),
+    ])
+}
+
+/// An expression without a configuration zone of its own, where a colon
+/// after the value means something else: a template hole's format, or the
+/// next command of a step arm, since a configuration zone's colon may open
+/// a line. A configured value is parenthesized or bound above there. One
+/// copy serves both.
+fn unconfigured() -> Rule {
+    without("unconfigured", "_expression", &["config_expression"])
+}
+
 /// A braced kind's members, any number of them, separated by commas or
 /// newlines, or by a bar with newlines either side, with commas and
 /// newlines allowed before the first and after the last. Which of the
@@ -783,7 +824,6 @@ fn build() -> Grammar {
                     // it, a newline or the end of the text required after
                     // it — is what keeps every one of them the item it is
                     //
-                    sym("require_statement"),
                     sym("bare_expression"),
                     sym("pattern_binding"),
                     sym("function_definition"),
@@ -1273,38 +1313,6 @@ fn build() -> Grammar {
                 ]),
             ),
             def(
-                "require_statement",
-                "`require(a and b)` and `require(n > 0, f\"n = {n}\")` — a stated\n\
-                 requirement standing alone, as a document's item or a body's.\n\
-                 It binds no name and is no body's result. The optional message\n\
-                 is a quoted, triple-quoted or tagged literal. Whether and when\n\
-                 the condition is checked, a later analysis stage states.",
-                seq(vec![
-                    "require".into(),
-                    expecting("(", Stated::RequireCondition.label()),
-                    nl(),
-                    field("condition", expr()),
-                    nl(),
-                    optional(seq(vec![
-                        ",".into(),
-                        nl(),
-                        expecting(
-                            field(
-                                "message",
-                                choice(vec![
-                                    sym("template_string"),
-                                    sym("triple_string"),
-                                    sym("string"),
-                                ]),
-                            ),
-                            Stated::RequireMessage.label(),
-                        ),
-                        nl(),
-                    ])),
-                    ")".into(),
-                ]),
-            ),
-            def(
                 "bare_expression",
                 "`plot`, `3.0 * x`, `canvas2d { … } with nav(xr)` standing alone\n\
                  as an item — **the spelling of `main = expr`**.\n\
@@ -1494,11 +1502,107 @@ fn build() -> Grammar {
             ),
             def(
                 "step_block",
-                "`step { p <- e, … }` declares an unconditional update.",
+                "`step { p <- e, … }` declares an unconditional update, and\n\
+                 `step { match advance(u) { ok(v) { u <- v }, retry { :set c = 1 } } }`\n\
+                 an update whose selected arm commits writes or runs commands.",
                 seq(vec![
                     "step".into(),
                     nl(),
-                    expecting(field("body", sym("body")), Stated::UpdateBody.label()),
+                    expecting(field("body", sym("step_body")), Stated::UpdateBody.label()),
+                ]),
+            ),
+            def(
+                "step_body",
+                "An update block's braces: `<-` writes, which commit together, or\n\
+                 `:=` locals and one step `match`, whose selected arm decides the\n\
+                 update. Which of these a block may hold, and that it holds one\n\
+                 match at most and that last, source normalization states.\n\
+                 \n\
+                 **A step body holds no expression**, so a `match` written there is\n\
+                 always the step's own and never a value's: a pure `match`\n\
+                 stands in a local's or a write's value.",
+                seq(vec![
+                    "{".into(),
+                    items(choice(vec![sym("local"), sym("write"), sym("step_match")])),
+                    "}".into(),
+                ]),
+            ),
+            def(
+                "step_match",
+                "`match advance(u, dt) { ok(v) { u <- v }, retry { :set cfl = 0.5 } }`\n\
+                 — the match that decides an update. Its scrutinee and arm heads\n\
+                 are a `match` expression's, and each arm's braces hold the\n\
+                 actions the arm takes when selected: locals and writes, or\n\
+                 locals and commands. That every variant has an arm, which arm\n\
+                 commits and which recovers, and that no arm both writes and\n\
+                 runs a command, a later analysis stage states.",
+                seq(vec![
+                    "match".into(),
+                    nl(),
+                    field("scrutinee", header_expr()),
+                    expecting("{", Stated::MatchArms.label()),
+                    items(choice(vec![
+                        seq(vec![sym("step_arm"), optional(sym("step_else"))]),
+                        sym("step_else"),
+                    ])),
+                    "}".into(),
+                ]),
+            ),
+            def(
+                "step_arm",
+                "`ok(v) { u <- v }` and `retry { :set cfl = 1 }` — one variant's\n\
+                 arm of a step match: the head a `match` arm has, and the\n\
+                 braced actions it takes when selected.",
+                seq(vec![
+                    field("variant", sym("identifier")),
+                    optional(seq(vec![
+                        "(".into(),
+                        choice(vec![
+                            items1(sym("named_sub_pattern")),
+                            field("pattern", sym("_pattern")),
+                        ]),
+                        ")".into(),
+                    ])),
+                    expecting(field("body", sym("step_actions")), Stated::ArmBody.label()),
+                ]),
+            ),
+            def(
+                "step_else",
+                "`else { :exit }` — the step arm taken where no variant's arm stood,\n\
+                 as a `match`'s `else` arm is.",
+                seq(vec![
+                    cont_word("else"),
+                    expecting(field("body", sym("step_actions")), Stated::ArmBody.label()),
+                ]),
+            ),
+            def(
+                "step_actions",
+                "A step arm's braces: `:=` locals, `<-` writes and `:` commands in\n\
+                 source order. **Commands stand only here**, where no value is\n\
+                 read, so a `:` opening an item is a command's and never a\n\
+                 configuration.",
+                seq(vec![
+                    "{".into(),
+                    items(choice(vec![sym("arm_local"), sym("arm_write"), sym("command")])),
+                    "}".into(),
+                ]),
+            ),
+            def(
+                "command",
+                "`:set cfl = 0.5` and `:exit` — a session command a step arm runs\n\
+                 when selected: its name, and the parameter and value it assigns\n\
+                 where it assigns one. Which commands an arm may run and what\n\
+                 their arguments mean, a later analysis stage and the session\n\
+                 state; the names are ordinary words.",
+                seq(vec![
+                    ":".into(),
+                    field("name", sym("identifier")),
+                    optional(seq(vec![
+                        field("parameter", sym("identifier")),
+                        "=".into(),
+                        nl(),
+                        field("value", unconfigured()),
+                    ])),
                 ]),
             ),
             // ---- expressions -------------------------------------------
@@ -1907,7 +2011,7 @@ fn build() -> Grammar {
                  family beside `match` and `for`. The condition stands in the\n\
                  header's own zone, so the brace after it always opens the\n\
                  consequence and is never a payload on the condition. **Each branch\n\
-                 is a braced body**, holding `:=` locals and requirements beside\n\
+                 is a braced body**, holding `:=` locals beside\n\
                  its one result, and its brace stands on the line the condition\n\
                  or the `else` ends. `else if` chains without further braces,\n\
                  `if a { x } else if b { y } else { z }`. Without the `else` clause\n\
@@ -2365,7 +2469,6 @@ fn build() -> Grammar {
                 seq(vec![
                     "{".into(),
                     items(choice(vec![
-                        sym("require_statement"),
                         sym("local"),
                         sym("state_local"),
                         sym("write"),
@@ -2389,23 +2492,7 @@ fn build() -> Grammar {
                  them. A positional tuple stands only with the fiber it reads\n\
                  stated after it, `(rho, _, pre): Primitive := p`\n\
                 .",
-                seq(vec![
-                    choice(vec![
-                        seq(vec![
-                            field("pattern", sym("site_pattern")),
-                            colon(),
-                            field("type", sym("type_annotation")),
-                        ]),
-                        field("pattern", sym("bare_list_pattern")),
-                        seq(vec![
-                            field("pattern", sym("_pattern")),
-                            optional(seq(vec![colon(), field("type", sym("type_annotation"))])),
-                        ]),
-                    ]),
-                    ":=".into(),
-                    nl(),
-                    field("value", expr()),
-                ]),
+                local(expr()),
             ),
             def(
                 "state_local",
@@ -2426,12 +2513,21 @@ fn build() -> Grammar {
                 "write",
                 "`p <- e` — this port takes that expression's value, one batch.\n\
                  A write names a whole State.",
-                seq(vec![
-                    field("target", sym("identifier")),
-                    "<-".into(),
-                    nl(),
-                    field("value", expr()),
-                ]),
+                write(expr()),
+            ),
+            def(
+                "arm_local",
+                "A local in a step arm, as any local, its value read without a\n\
+                 configuration zone of its own so that a command opening the next\n\
+                 line is the next action.",
+                local(unconfigured()),
+            ),
+            def(
+                "arm_write",
+                "A write in a step arm, as any write, its value read without a\n\
+                 configuration zone of its own so that a command opening the next\n\
+                 line is the next action.",
+                write(unconfigured()),
             ),
             // ---- tokens --------------------------------------------------
             def(
@@ -2537,7 +2633,7 @@ fn build() -> Grammar {
                     immediate("{"),
                     nl(),
                     expecting(
-                        field("expr", without("hole", "_expression", &["config_expression"])),
+                        field("expr", unconfigured()),
                         Stated::TemplateHole.label(),
                     ),
                     optional(field("spec", sym("format_spec"))),

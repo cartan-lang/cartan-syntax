@@ -101,6 +101,7 @@ impl Spacing {
                     | "variant_arguments"
                     | "constructor_pattern"
                     | "match_arm"
+                    | "step_arm"
             ) =>
             {
                 Self::AttachedOpen
@@ -120,6 +121,8 @@ impl Spacing {
             }
             "^" if parent.kind == "binary_expression" => Self::Tight,
             ":" if node.field.as_deref() == Some("operator") => Self::Plain,
+            // a command's colon stands against its name, as a sign does
+            ":" if parent.kind == "command" => Self::Prefix,
             ":" | "," | ";" | "?" => Self::Suffix,
             "::" => Self::Tight,
             _ if parent.kind == "primes" => Self::Tight,

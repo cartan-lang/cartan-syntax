@@ -9,6 +9,10 @@ enum TokenType {
   BARE_OPERAND,
   CONTINUATION_0,
   CONTINUATION_1,
+  CONTINUATION_2,
+  CONTINUATION_3,
+  CONTINUATION_4,
+  CONTINUATION_5,
   ERROR_SENTINEL,
 };
 
@@ -55,7 +59,6 @@ static const char *const KEYWORDS[] = {
   "periodic",
   "protocol",
   "reduce",
-  "require",
   "state",
   "step",
   "tap",
@@ -292,23 +295,23 @@ static Next next_token(TSLexer *lexer, bool spaced) {
 }
 
 /* What opens the line at the lexer: no operator that continues the line
- * above, one that always does, or the external token of one that is a
- * prefix operator too, which continues it where the parser can take it. */
+ * above, one that always does, or the external token of one that may
+ * open an item too, which continues it where the parser can take it. */
 #define NO_CONTINUATION -1
 #define CONTINUATION -2
 
 static int continuation_at(TSLexer *lexer) {
   if (is_word_start(lexer->lookahead)) {
     switch (read_word(lexer)) {
+      case 5:
+        return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_0 : NO_CONTINUATION;
       case 20:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       case 1:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
-      case 34:
-        return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
+      case 33:
+        return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_4 : NO_CONTINUATION;
       case 3:
-        return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
-      case 5:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       default:
         return NO_CONTINUATION;
@@ -332,13 +335,13 @@ static int continuation_at(TSLexer *lexer) {
     case 30:
       return CONTINUATION;
     case 7:
-      return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_0 : NO_CONTINUATION;
+      return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_1 : NO_CONTINUATION;
     case 23:
       return CONTINUATION;
     case 9:
-      return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_1 : NO_CONTINUATION;
+      return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_2 : NO_CONTINUATION;
     case 6:
-      return CONTINUATION;
+      return CONTINUATION_3;
     case 15:
       return CONTINUATION;
     case 14:
@@ -348,7 +351,7 @@ static int continuation_at(TSLexer *lexer) {
     case 34:
       return CONTINUATION;
     case 16:
-      return CONTINUATION;
+      return CONTINUATION_5;
     case 11:
       return CONTINUATION;
     case 26:
@@ -372,9 +375,9 @@ static bool begins_expression(Next next) {
     case 18:
     case 22:
     case 24:
+    case 27:
     case 28:
     case 29:
-    case 30:
       return true;
     case 0:
       return true;
@@ -409,7 +412,7 @@ static bool continues_expression(Next next) {
     case 3:
     case 20:
     case 22:
-    case 34:
+    case 33:
       return true;
     case 0:
       return false;

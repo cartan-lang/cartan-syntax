@@ -36,7 +36,18 @@ module.exports = grammar({
 
   extras: ($) => [/[ \t\r]+/, $.comment, /\n/],
 
-  externals: ($) => [$._newline, $._no_operand, $._bare_operand, "+", "-", $._error_sentinel],
+  externals: ($) => [
+    $._newline,
+    $._no_operand,
+    $._bare_operand,
+    "else",
+    "+",
+    "-",
+    token(/\*/),
+    "with",
+    token(/:/),
+    $._error_sentinel,
+  ],
 
   word: ($) => $.identifier,
 
@@ -91,7 +102,6 @@ module.exports = grammar({
         $.kind_declaration,
         $.protocol_declaration,
         $.step_block,
-        $.require_statement,
         $.bare_expression,
         $.pattern_binding,
         $.function_definition,
@@ -585,28 +595,6 @@ module.exports = grammar({
         field("value", $._expression),
       ),
 
-    // `require(a and b)` and `require(n > 0, f"n = {n}")` — a stated
-    // requirement standing alone, as a document's item or a body's.
-    // It binds no name and is no body's result. The optional message
-    // is a quoted, triple-quoted or tagged literal. Whether and when
-    // the condition is checked, a later analysis stage states.
-    require_statement: ($) =>
-      seq(
-        "require",
-        "(",
-        field("condition", $._expression),
-        optional(
-          seq(
-            ",",
-            field(
-              "message",
-              choice($.template_string, $.triple_string, $.string),
-            ),
-          ),
-        ),
-        ")",
-      ),
-
     // `plot`, `3.0 * x`, `canvas2d { … } with nav(xr)` standing alone
     // as an item — **the spelling of `main = expr`**.
     // Any expression stands here, over as many
@@ -762,8 +750,136 @@ module.exports = grammar({
         field("result", $.type_annotation),
       ),
 
-    // `step { p <- e, … }` declares an unconditional update.
-    step_block: ($) => seq("step", field("body", $.body)),
+    // `step { p <- e, … }` declares an unconditional update, and
+    // `step { match advance(u) { ok(v) { u <- v }, retry { :set c = 1 } } }`
+    // an update whose selected arm commits writes or runs commands.
+    step_block: ($) => seq("step", field("body", $.step_body)),
+
+    // An update block's braces: `<-` writes, which commit together, or
+    // `:=` locals and one step `match`, whose selected arm decides the
+    // update. Which of these a block may hold, and that it holds one
+    // match at most and that last, source normalization states.
+    //
+    // **A step body holds no expression**, so a `match` written there is
+    // always the step's own and never a value's: a pure `match`
+    // stands in a local's or a write's value.
+    step_body: ($) =>
+      seq(
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            choice($.local, $.write, $.step_match),
+            repeat(
+              seq(
+                repeat1(choice(",", $._newline)),
+                choice($.local, $.write, $.step_match),
+              ),
+            ),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
+      ),
+
+    // `match advance(u, dt) { ok(v) { u <- v }, retry { :set cfl = 0.5 } }`
+    // — the match that decides an update. Its scrutinee and arm heads
+    // are a `match` expression's, and each arm's braces hold the
+    // actions the arm takes when selected: locals and writes, or
+    // locals and commands. That every variant has an arm, which arm
+    // commits and which recovers, and that no arm both writes and
+    // runs a command, a later analysis stage states.
+    step_match: ($) =>
+      seq(
+        "match",
+        field("scrutinee", $._expression_header),
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            choice(seq($.step_arm, optional($.step_else)), $.step_else),
+            repeat(
+              seq(
+                repeat1(choice(",", $._newline)),
+                choice(seq($.step_arm, optional($.step_else)), $.step_else),
+              ),
+            ),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
+      ),
+
+    // `ok(v) { u <- v }` and `retry { :set cfl = 1 }` — one variant's
+    // arm of a step match: the head a `match` arm has, and the
+    // braced actions it takes when selected.
+    step_arm: ($) =>
+      seq(
+        field("variant", $.identifier),
+        optional(
+          seq(
+            "(",
+            choice(
+              seq(
+                repeat(choice(",", $._newline)),
+                $.named_sub_pattern,
+                repeat(
+                  seq(repeat1(choice(",", $._newline)), $.named_sub_pattern),
+                ),
+                repeat(choice(",", $._newline)),
+              ),
+              field("pattern", $._pattern),
+            ),
+            ")",
+          ),
+        ),
+        field("body", $.step_actions),
+      ),
+
+    // `else { :exit }` — the step arm taken where no variant's arm stood,
+    // as a `match`'s `else` arm is.
+    step_else: ($) => seq("else", field("body", $.step_actions)),
+
+    // A step arm's braces: `:=` locals, `<-` writes and `:` commands in
+    // source order. **Commands stand only here**, where no value is
+    // read, so a `:` opening an item is a command's and never a
+    // configuration.
+    step_actions: ($) =>
+      seq(
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            choice($.arm_local, $.arm_write, $.command),
+            repeat(
+              seq(
+                repeat1(choice(",", $._newline)),
+                choice($.arm_local, $.arm_write, $.command),
+              ),
+            ),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
+      ),
+
+    // `:set cfl = 0.5` and `:exit` — a session command a step arm runs
+    // when selected: its name, and the parameter and value it assigns
+    // where it assigns one. Which commands an arm may run and what
+    // their arguments mean, a later analysis stage and the session
+    // state; the names are ordinary words.
+    command: ($) =>
+      seq(
+        ":",
+        field("name", $.identifier),
+        optional(
+          seq(
+            field("parameter", $.identifier),
+            "=",
+            field("value", $._expression_unconfigured),
+          ),
+        ),
+      ),
 
     // `fn(x: Real) { gain * x }` — a function expression with the same
     //                  parameters as a named equation and a braced value body.
@@ -1461,7 +1577,7 @@ module.exports = grammar({
     // the tree is the same tree; the precedences are lifted to
     // `2p + 1` so the header's reading wins wherever the two could
     // take the same text.
-    _expression_hole: ($) =>
+    _expression_unconfigured: ($) =>
       prec(
         1,
         choice(
@@ -1489,54 +1605,57 @@ module.exports = grammar({
           $.conditional_expression,
           $.match_expression,
           $.full_range,
-          alias($.binary_expression_hole, $.binary_expression),
-          alias($.unary_expression_hole, $.unary_expression),
-          alias($.periodic_range_hole, $.periodic_range),
-          alias($.range_to_hole, $.range_to),
-          alias($.range_expression_hole, $.range_expression),
-          alias($.range_from_hole, $.range_from),
-          alias($.periodic_expression_hole, $.periodic_expression),
-          alias($.with_expression_hole, $.with_expression),
-          alias($.but_expression_hole, $.but_expression),
-          alias($.absent_expression_hole, $.absent_expression),
-          alias($.index_expression_hole, $.index_expression),
-          alias($.apply_expression_hole, $.apply_expression),
-          alias($.component_expression_hole, $.component_expression),
-          alias($.configure_dot_expression_hole, $.configure_dot_expression),
-          alias($.payload_expression_hole, $.payload_expression),
+          alias($.binary_expression_unconfigured, $.binary_expression),
+          alias($.unary_expression_unconfigured, $.unary_expression),
+          alias($.periodic_range_unconfigured, $.periodic_range),
+          alias($.range_to_unconfigured, $.range_to),
+          alias($.range_expression_unconfigured, $.range_expression),
+          alias($.range_from_unconfigured, $.range_from),
+          alias($.periodic_expression_unconfigured, $.periodic_expression),
+          alias($.with_expression_unconfigured, $.with_expression),
+          alias($.but_expression_unconfigured, $.but_expression),
+          alias($.absent_expression_unconfigured, $.absent_expression),
+          alias($.index_expression_unconfigured, $.index_expression),
+          alias($.apply_expression_unconfigured, $.apply_expression),
+          alias($.component_expression_unconfigured, $.component_expression),
+          alias(
+            $.configure_dot_expression_unconfigured,
+            $.configure_dot_expression,
+          ),
+          alias($.payload_expression_unconfigured, $.payload_expression),
         ),
       ),
 
-    binary_expression_hole: ($) =>
+    binary_expression_unconfigured: ($) =>
       choice(
         prec.left(
           3,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", alias(token(/\|/), "|")),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.left(
           7,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", "or"),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.left(
           9,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", "and"),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.left(
           13,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field(
               "operator",
               choice(
@@ -1548,45 +1667,45 @@ module.exports = grammar({
                 alias(token(/>/), ">"),
               ),
             ),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.right(
           15,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", alias(token(/\?\?/), "??")),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.left(
           17,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", "+"),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.left(
           17,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", alias(token(/<>/), "<>")),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.left(
           17,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", "-"),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.left(
           19,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field(
               "operator",
               choice(
@@ -1596,106 +1715,121 @@ module.exports = grammar({
                 alias(token(/@/), "@"),
               ),
             ),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
         prec.right(
           23,
           seq(
-            field("left", $._expression_hole),
+            field("left", $._expression_unconfigured),
             field("operator", alias(token(/\^/), "^")),
-            field("right", $._expression_hole),
+            field("right", $._expression_unconfigured),
           ),
         ),
       ),
 
-    unary_expression_hole: ($) =>
+    unary_expression_unconfigured: ($) =>
       choice(
         prec.right(
           11,
-          seq(field("operator", "not"), field("operand", $._expression_hole)),
+          seq(
+            field("operator", "not"),
+            field("operand", $._expression_unconfigured),
+          ),
         ),
         prec.right(
           21,
-          seq(field("operator", "-"), field("operand", $._expression_hole)),
+          seq(
+            field("operator", "-"),
+            field("operand", $._expression_unconfigured),
+          ),
         ),
         prec.right(
           21,
-          seq(field("operator", "+"), field("operand", $._expression_hole)),
+          seq(
+            field("operator", "+"),
+            field("operand", $._expression_unconfigured),
+          ),
         ),
       ),
 
-    periodic_range_hole: ($) =>
+    periodic_range_unconfigured: ($) =>
       prec.right(
         7,
         seq(
           field("operator", ".."),
-          field("axis", alias($.range_expression_hole, $.range_expression)),
+          field(
+            "axis",
+            alias($.range_expression_unconfigured, $.range_expression),
+          ),
         ),
       ),
 
-    range_to_hole: ($) =>
+    range_to_unconfigured: ($) =>
       prec.right(
         5,
         seq(
           field("operator", choice("..=", "..")),
-          field("end", $._expression_hole),
+          field("end", $._expression_unconfigured),
         ),
       ),
 
-    range_expression_hole: ($) =>
+    range_expression_unconfigured: ($) =>
       prec.left(
         5,
         seq(
-          field("left", $._expression_hole),
+          field("left", $._expression_unconfigured),
           field("operator", choice("..=", "..")),
-          field("right", $._expression_hole),
+          field("right", $._expression_unconfigured),
         ),
       ),
 
-    range_from_hole: ($) =>
+    range_from_unconfigured: ($) =>
       prec.left(
         5,
         seq(
-          field("start", $._expression_hole),
+          field("start", $._expression_unconfigured),
           field("operator", choice("..=", "..")),
           $._no_operand,
         ),
       ),
 
-    periodic_expression_hole: ($) =>
-      prec.left(5, seq(field("axis", $._expression_hole), "periodic")),
+    periodic_expression_unconfigured: ($) =>
+      prec.left(5, seq(field("axis", $._expression_unconfigured), "periodic")),
 
-    with_expression_hole: ($) =>
+    with_expression_unconfigured: ($) =>
       prec.left(
         25,
         seq(
-          field("target", $._expression_hole),
+          field("target", $._expression_unconfigured),
           "with",
-          field("control", $._expression_hole),
+          field("control", $._expression_unconfigured),
         ),
       ),
 
-    but_expression_hole: ($) =>
+    but_expression_unconfigured: ($) =>
       prec.left(
         25,
         seq(
-          field("target", $._expression_hole),
+          field("target", $._expression_unconfigured),
           "but",
-          field("override", $._expression_hole),
+          field("override", $._expression_unconfigured),
         ),
       ),
 
-    absent_expression_hole: ($) =>
-      prec.left(29, seq(field("value", $._expression_hole), "?")),
+    absent_expression_unconfigured: ($) =>
+      prec.left(29, seq(field("value", $._expression_unconfigured), "?")),
 
-    index_expression_hole: ($) =>
+    index_expression_unconfigured: ($) =>
       prec.left(
         29,
-        seq(field("target", $._expression_hole), field("index", $.subscript)),
+        seq(
+          field("target", $._expression_unconfigured),
+          field("index", $.subscript),
+        ),
       ),
 
-    apply_expression_hole: ($) =>
+    apply_expression_unconfigured: ($) =>
       prec.left(
         29,
         seq(
@@ -1704,42 +1838,48 @@ module.exports = grammar({
             choice(
               $.call_expression,
               $.parenthesized_expression,
-              alias($.apply_expression_hole, $.apply_expression),
+              alias($.apply_expression_unconfigured, $.apply_expression),
             ),
           ),
           field("arguments", $.argument_list),
         ),
       ),
 
-    component_expression_hole: ($) =>
+    component_expression_unconfigured: ($) =>
       prec.right(
         27,
         seq(
           field("key", $.component_key),
           "of",
-          field("value", $._expression_hole),
+          field("value", $._expression_unconfigured),
         ),
       ),
 
-    configure_dot_expression_hole: ($) =>
+    configure_dot_expression_unconfigured: ($) =>
       prec.left(
         29,
         seq(
-          field("target", $._expression_hole),
+          field("target", $._expression_unconfigured),
           field("operator", alias(token(/\./), ".")),
           field("config", $.map),
         ),
       ),
 
-    payload_expression_hole: ($) =>
+    payload_expression_unconfigured: ($) =>
       choice(
         prec.left(
           29,
-          seq(field("target", $._expression_hole), field("body", $.body)),
+          seq(
+            field("target", $._expression_unconfigured),
+            field("body", $.body),
+          ),
         ),
         prec.left(
           29,
-          seq(field("target", $._expression_hole), field("body", $.list)),
+          seq(
+            field("target", $._expression_unconfigured),
+            field("body", $.list),
+          ),
         ),
       ),
 
@@ -2034,7 +2174,7 @@ module.exports = grammar({
     // family beside `match` and `for`. The condition stands in the
     // header's own zone, so the brace after it always opens the
     // consequence and is never a payload on the condition. **Each branch
-    // is a braced body**, holding `:=` locals and requirements beside
+    // is a braced body**, holding `:=` locals beside
     // its one result, and its brace stands on the line the condition
     // or the `else` ends. `else if` chains without further braces,
     // `if a { x } else if b { y } else { z }`. Without the `else` clause
@@ -2479,23 +2619,11 @@ module.exports = grammar({
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice(
-              $.require_statement,
-              $.local,
-              $.state_local,
-              $.write,
-              $._expression,
-            ),
+            choice($.local, $.state_local, $.write, $._expression),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice(
-                  $.require_statement,
-                  $.local,
-                  $.state_local,
-                  $.write,
-                  $._expression,
-                ),
+                choice($.local, $.state_local, $.write, $._expression),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -2554,6 +2682,39 @@ module.exports = grammar({
     // A write names a whole State.
     write: ($) =>
       seq(field("target", $.identifier), "<-", field("value", $._expression)),
+
+    // A local in a step arm, as any local, its value read without a
+    // configuration zone of its own so that a command opening the next
+    // line is the next action.
+    arm_local: ($) =>
+      seq(
+        choice(
+          seq(
+            field("pattern", $.site_pattern),
+            alias(token(/:/), ":"),
+            field("type", $.type_annotation),
+          ),
+          field("pattern", $.bare_list_pattern),
+          seq(
+            field("pattern", $._pattern),
+            optional(
+              seq(alias(token(/:/), ":"), field("type", $.type_annotation)),
+            ),
+          ),
+        ),
+        ":=",
+        field("value", $._expression_unconfigured),
+      ),
+
+    // A write in a step arm, as any write, its value read without a
+    // configuration zone of its own so that a command opening the next
+    // line is the next action.
+    arm_write: ($) =>
+      seq(
+        field("target", $.identifier),
+        "<-",
+        field("value", $._expression_unconfigured),
+      ),
 
     // `fig::panel` — one qualified identifier reaching into a
     // namespace: a used document's, or one the language
@@ -2629,7 +2790,7 @@ module.exports = grammar({
     substitution: ($) =>
       seq(
         token.immediate("{"),
-        field("expr", $._expression_hole),
+        field("expr", $._expression_unconfigured),
         optional(field("spec", $.format_spec)),
         "}",
       ),

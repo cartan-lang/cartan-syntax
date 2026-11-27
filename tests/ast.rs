@@ -119,17 +119,8 @@ fn assert_body_spans(source: &str, body: &Body) {
                 assert_pattern_spans(source, &local.pattern);
                 assert_expr_spans(source, &local.value);
             }
-            BodyItem::Require(require) => assert_require_spans(source, require),
             BodyItem::Result(expr) => assert_expr_spans(source, expr),
         }
-    }
-}
-
-fn assert_require_spans(source: &str, require: &Require) {
-    assert!(source[require.span.start..require.span.end].starts_with("require"));
-    assert_expr_spans(source, &require.condition);
-    if let Some(message) = &require.message {
-        assert_expr_spans(source, message);
     }
 }
 
@@ -2531,8 +2522,8 @@ fn conditional_branches_are_braced_bodies() {
         }
     ));
 
-    // A branch holding locals or requirements is its body.
-    let source = "if a { y := 2\n require(y > 0)\n y } else { 0 }";
+    // A branch holding locals is its body.
+    let source = "if a { y := 2\n z := y + 1\n z } else { 0 }";
     let ExprKind::If { consequence, .. } = expression(source).kind else {
         panic!();
     };
@@ -2541,11 +2532,7 @@ fn conditional_branches_are_braced_bodies() {
     };
     assert!(matches!(
         body.items.as_slice(),
-        [
-            BodyItem::Local(_),
-            BodyItem::Require(_),
-            BodyItem::Result(_)
-        ]
+        [BodyItem::Local(_), BodyItem::Local(_), BodyItem::Result(_)]
     ));
     assert!(source[consequence.span.start..].starts_with('{'));
 
@@ -3611,68 +3598,42 @@ fn repeated_tuple_annotations_on_leading_locals_preserve_nested_types_and_spans(
 }
 
 #[test]
-fn requirements_are_items_and_body_items_but_never_results() {
-    let source = "require(a and b, \"both\")\nf(x) = {\n  require(x > 0, f\"x = {x}\")\n  require(\n    x < 10\n  )\n  x * 2\n}\n";
-    let document = ast::parse_document(source).unwrap_or_else(|errors| panic!("{errors:?}"));
-    let ItemKind::Require(top) = &document.items[0].kind else {
-        panic!("{:?}", document.items[0]);
-    };
-    assert_eq!(
-        &source[top.span.start..top.span.end],
-        "require(a and b, \"both\")"
-    );
-    assert_eq!(
-        &source[top.condition.span.start..top.condition.span.end],
-        "a and b"
-    );
-    assert!(
-        matches!(&top.message, Some(Expr { kind: ExprKind::String(s), .. }) if s.value == "both")
-    );
-    let ItemKind::Function(function) = &document.items[1].kind else {
-        panic!("{:?}", document.items[1]);
-    };
-    let ExprKind::Body(body) = &function.body.kind else {
-        panic!("{:?}", function.body);
-    };
-    let [BodyItem::Require(first), BodyItem::Require(second), BodyItem::Result(_)] =
-        body.items.as_slice()
-    else {
-        panic!("{:?}", body.items);
-    };
-    assert!(matches!(
-        &first.message,
-        Some(Expr {
-            kind: ExprKind::Template(_),
-            ..
-        })
-    ));
-    assert_eq!(
-        &source[second.condition.span.start..second.condition.span.end],
-        "x < 10"
-    );
-    assert!(second.message.is_none());
-    assert_expr_spans(source, &function.body);
-}
-
-#[test]
-fn a_requirement_message_must_be_a_string_literal() {
-    let source = "require(a, 3)";
-    let errors = ast::parse_document(source).unwrap_err();
-    let [Error::Grammar(diagnostic)] = errors.as_slice() else {
-        panic!("{errors:?}")
-    };
+fn require_is_an_ordinary_name_that_asserts_nothing() {
+    // standing alone it is the document's value, which this AST refuses, and
+    // in a body it is one more result
+    let errors = ast::parse_document("require(a and b, \"both\")").unwrap_err();
     assert!(
         matches!(
-            diagnostic.kind,
-            cartan_syntax::DiagnosticKind::Stated {
-                rule: cartan_syntax::Rule::RequireMessage,
-                refused: false,
+            errors.as_slice(),
+            [Error::Form(FormDiagnostic {
+                kind: FormDiagnosticKind::UnsupportedConstruct { kind },
                 ..
-            }
+            })] if kind == "bare_expression"
         ),
-        "{diagnostic:?}"
+        "{errors:?}"
     );
-    assert_eq!(diagnostic.span.start, source.find('3').unwrap());
+    let errors = ast::parse_document("f(x) = {\n  require(x > 0)\n  x * 2\n}").unwrap_err();
+    assert!(
+        matches!(
+            errors.as_slice(),
+            [Error::Form(FormDiagnostic {
+                kind: FormDiagnosticKind::BodyResultCount { found: 2 },
+                ..
+            })]
+        ),
+        "{errors:?}"
+    );
+    // as an expression it is an ordinary call
+    assert!(matches!(
+        expression("require(x > 0)").kind,
+        ExprKind::Call { function: NameRef::Local(name), .. } if name.text == "require"
+    ));
+    // it names a binding or a function as any word does
+    let document = document("require = 3\nrequired(x) = x\nrequire(x) = x + require\n");
+    assert!(matches!(&document.items[0].kind, ItemKind::Binding(_)));
+    assert!(
+        matches!(&document.items[2].kind, ItemKind::Function(function) if function.name.text == "require")
+    );
 }
 
 fn document(source: &str) -> Document {
@@ -3772,10 +3733,6 @@ fn documentation_before_anything_but_a_declaration_is_refused() {
         (
             "state t = 0\n\"\"\"Step.\"\"\"\nstep {\n  t <- t + 1\n}\n",
             Some("step {\n  t <- t + 1\n}"),
-        ),
-        (
-            "x = 1\n\"\"\"Check.\"\"\"\nrequire(x > 0)\n",
-            Some("require(x > 0)"),
         ),
         ("x = 1\n\"\"\"Trailing.\"\"\"\n", None),
         (
@@ -4486,4 +4443,247 @@ fn a_braced_sum_names_no_variant_none() {
         &parsed.items[0].kind,
         ItemKind::Struct(fields) if fields.entries[0].name.text == "None"
     ));
+}
+
+/// The source text a span covers.
+fn spelled(source: &str, span: Span) -> &str {
+    &source[span.start..span.end]
+}
+
+fn step_match(document: &Document) -> (&[Local], &StepMatch) {
+    let [Item {
+        kind:
+            ItemKind::Step(Step {
+                body: StepBody::Match { locals, decision },
+                ..
+            }),
+        ..
+    }] = document.items.as_slice()
+    else {
+        panic!("expected one step match: {:?}", document.items);
+    };
+    (locals, decision)
+}
+
+#[test]
+fn a_step_match_keeps_its_arms_writes_and_commands_located() {
+    // the work item's scalar outcome, as written there
+    let source = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            :set cfl = 1\n        }\n    }\n}\n";
+    let parsed = document(source);
+    let ItemKind::Step(step) = &parsed.items[0].kind else {
+        panic!()
+    };
+    assert!(spelled(source, step.body_span).starts_with("{\n    match"));
+    let (locals, decision) = step_match(&parsed);
+    assert!(locals.is_empty());
+    assert_eq!(
+        spelled(source, decision.span),
+        &source[11..source.len() - 3]
+    );
+    assert!(spelled(source, decision.span).starts_with("match advance(n, cfl)"));
+    assert_eq!(spelled(source, decision.scrutinee.span), "advance(n, cfl)");
+    assert!(decision.otherwise.is_none());
+    let [ok, retry] = decision.arms.as_slice() else {
+        panic!("{:?}", decision.arms)
+    };
+    assert_eq!(ok.variant.text, "ok");
+    assert!(matches!(
+        &ok.payload,
+        Some(Pattern { kind: PatternKind::Name(name), .. }) if name.text == "value"
+    ));
+    assert!(spelled(source, ok.span).starts_with("ok(value) {"));
+    assert!(spelled(source, ok.body_span).starts_with('{'));
+    let [StepAction::Write(first), StepAction::Write(second)] = ok.actions.as_slice() else {
+        panic!("{:?}", ok.actions)
+    };
+    assert_eq!(spelled(source, first.span), "n <- value");
+    assert_eq!(first.target.text, "n");
+    assert_eq!(spelled(source, second.span), "stamp <- n");
+    assert_eq!(retry.variant.text, "retry");
+    assert!(retry.payload.is_none());
+    let [StepAction::Command(command)] = retry.actions.as_slice() else {
+        panic!("{:?}", retry.actions)
+    };
+    assert_eq!(spelled(source, command.span), ":set cfl = 1");
+    assert_eq!(command.name.text, "set");
+    assert_eq!(spelled(source, command.name.span), "set");
+    let argument = command.argument.as_ref().unwrap();
+    assert_eq!(spelled(source, argument.span), "cfl = 1");
+    assert_eq!(argument.parameter.text, "cfl");
+    assert_eq!(spelled(source, argument.value.span), "1");
+    assert_expr_spans(source, &decision.scrutinee);
+
+    // the work item's Array outcome
+    let source = "step {\n    match advance(u, delta) {\n        success(next_u) { u <- next_u }\n        retry { :set delta = 1 }\n    }\n}\n";
+    let parsed = document(source);
+    let (_, decision) = step_match(&parsed);
+    let [success, retry] = decision.arms.as_slice() else {
+        panic!()
+    };
+    assert!(
+        matches!(success.actions.as_slice(), [StepAction::Write(write)] if write.target.text == "u")
+    );
+    assert!(matches!(
+        retry.actions.as_slice(),
+        [StepAction::Command(Command { argument: Some(argument), .. })]
+            if argument.parameter.text == "delta"
+    ));
+}
+
+#[test]
+fn a_mixed_step_arm_keeps_each_action_for_analysis_to_refuse() {
+    // the work item's invalid arm: Syntax keeps both, in order and located
+    let source = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        retry {\n            n <- 0\n            :set cfl = 1\n        }\n    }\n}\n";
+    let parsed = document(source);
+    let (_, decision) = step_match(&parsed);
+    let [StepAction::Write(write), StepAction::Command(command)] =
+        decision.arms[1].actions.as_slice()
+    else {
+        panic!("{:?}", decision.arms[1].actions)
+    };
+    assert_eq!(spelled(source, write.span), "n <- 0");
+    assert_eq!(spelled(source, command.span), ":set cfl = 1");
+}
+
+#[test]
+fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
+    let source = "step {\n  dt := cfl * 2\n  [a, b] := pair\n  match advance(u, dt) {\n    ok(x: p, y: q) {\n      w := p + q\n      u <- w\n    }\n    halt { :exit }\n    else {\n      :set cfl = -0.5\n      :exit\n    }\n  }\n}\n";
+    let parsed = document(source);
+    let (locals, decision) = step_match(&parsed);
+    assert_eq!(locals.len(), 2);
+    assert_eq!(spelled(source, locals[0].span), "dt := cfl * 2");
+    let ok = &decision.arms[0];
+    let Some(Pattern {
+        kind: PatternKind::Components(components),
+        span,
+    }) = &ok.payload
+    else {
+        panic!("{:?}", ok.payload)
+    };
+    assert_eq!(components.len(), 2);
+    assert_eq!(spelled(source, *span), "x: p, y: q");
+    assert!(matches!(
+        ok.actions.as_slice(),
+        [StepAction::Local(_), StepAction::Write(_)]
+    ));
+    assert!(matches!(
+        decision.arms[1].actions.as_slice(),
+        [StepAction::Command(Command { argument: None, .. })]
+    ));
+    let otherwise = decision.otherwise.as_ref().unwrap();
+    assert!(spelled(source, otherwise.span).starts_with("else {"));
+    let [StepAction::Command(set), StepAction::Command(exit)] = otherwise.actions.as_slice() else {
+        panic!("{:?}", otherwise.actions)
+    };
+    assert_eq!(spelled(source, set.span), ":set cfl = -0.5");
+    assert_eq!(spelled(source, exit.span), ":exit");
+    assert_eq!(exit.name.text, "exit");
+}
+
+#[test]
+fn an_unconditional_step_and_a_pure_match_keep_their_forms() {
+    let source = "step {\n  u <- match o { a(x) { x }, b { 0 } }\n  v <- u\n}\n";
+    let parsed = document(source);
+    let ItemKind::Step(Step {
+        body: StepBody::Writes(writes),
+        ..
+    }) = &parsed.items[0].kind
+    else {
+        panic!("{:?}", parsed.items[0])
+    };
+    assert_eq!(writes.len(), 2);
+    assert!(matches!(&writes[0].value.kind, ExprKind::Match(_)));
+    let parsed = document("step {}");
+    assert!(matches!(
+        &parsed.items[0].kind,
+        ItemKind::Step(Step { body: StepBody::Writes(writes), .. }) if writes.is_empty()
+    ));
+    // a configured value in a step arm stands in parentheses, and one
+    // opening a line under a plain write continues it
+    let source = "step { match o { a(x) { u <- (f(x) : fast) }, b { :exit } } }\nstep { u <- f(u)\n  : fast }\n";
+    let parsed = document(source);
+    let ItemKind::Step(Step {
+        body: StepBody::Writes(writes),
+        ..
+    }) = &parsed.items[1].kind
+    else {
+        panic!()
+    };
+    assert!(matches!(&writes[0].value.kind, ExprKind::Configure { .. }));
+}
+
+#[test]
+fn a_step_body_refuses_items_outside_its_two_forms() {
+    for (source, found) in [
+        // a local among plain writes
+        ("step {\n  x := 1\n  u <- x\n}", "x := 1"),
+        // a write beside the step match
+        ("step {\n  u <- 1\n  match o { a { u <- 2 } }\n}", "u <- 1"),
+        // anything after the match
+        ("step {\n  match o { a { u <- 2 } }\n  x := 1\n}", "x := 1"),
+        (
+            "step {\n  match o { a { u <- 2 } }\n  match o { a { u <- 3 } }\n}",
+            "match o { a { u <- 3 } }",
+        ),
+    ] {
+        let errors = ast::parse_document(source).unwrap_err();
+        let [Error::Form(FormDiagnostic {
+            kind: FormDiagnosticKind::UnsupportedConstruct { .. },
+            span,
+        })] = errors.as_slice()
+        else {
+            panic!("{source:?}: {errors:?}")
+        };
+        assert_eq!(spelled(source, *span), found, "{source:?}");
+    }
+    // a command outside a step arm, and a value standing as a step arm's
+    // action, are not the grammar's
+    assert!(matches!(
+        ast::parse_expression(":set c = 1").unwrap_err().as_slice(),
+        [Error::Grammar(_)]
+    ));
+    for source in [
+        "step { :set c = 1 }",
+        "step { match o { a { 1 } } }",
+        "f(x) = { :exit\n x }",
+        "step { match o { a { :set c } } }",
+        "step { match o { a { :set c = } } }",
+    ] {
+        let errors = ast::parse_document(source).unwrap_err();
+        assert!(
+            matches!(errors.as_slice(), [Error::Grammar(_)]),
+            "{source:?}: {errors:?}"
+        );
+    }
+    // the arms' order refusals are a match expression's
+    let source = "step { match o { else { :exit }, a { u <- 1 } } }";
+    let errors = ast::parse_document(source).unwrap_err();
+    assert!(
+        matches!(
+            errors.as_slice(),
+            [Error::Form(FormDiagnostic {
+                kind: FormDiagnosticKind::ArmAfterElse { .. },
+                ..
+            })]
+        ),
+        "{errors:?}"
+    );
+}
+
+#[test]
+fn command_words_are_ordinary_names() {
+    let parsed =
+        document("set = 1\nexit(x) = x\nstep { match o { a { :exit }, b { :set exit = set } } }\n");
+    assert!(matches!(&parsed.items[0].kind, ItemKind::Binding(_)));
+    let ItemKind::Step(Step {
+        body: StepBody::Match { decision, .. },
+        ..
+    }) = &parsed.items[2].kind
+    else {
+        panic!()
+    };
+    let [StepAction::Command(command)] = decision.arms[1].actions.as_slice() else {
+        panic!()
+    };
+    assert_eq!(command.argument.as_ref().unwrap().parameter.text, "exit");
 }
