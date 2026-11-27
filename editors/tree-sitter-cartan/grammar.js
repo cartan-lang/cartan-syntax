@@ -67,6 +67,7 @@ module.exports = grammar({
     [$.kind_member, $._expression],
     [$.kind_member, $._expression, $._pattern],
     [$.kind_member, $.map_sub_pattern],
+    [$.member_type],
   ],
 
   rules: {
@@ -434,10 +435,18 @@ module.exports = grammar({
     // The kind a braced member holds: a type or a function signature,
     // as `type_annotation` writes them, without its absence
     // alternative, which the roster reads as `| None` after the member.
-    // A signature's result keeps its own, `f: Cons -> Real | None`.
+    // A signature keeps its own: `f: Int|None -> Int` takes an argument
+    // that may be absent, and `f: Cons -> Real | None` returns one.
     member_type: ($) =>
       choice(
         $.signature_type,
+        seq(
+          $.fiber_type,
+          alias(token(/\|/), "|"),
+          field("alternative", $.fiber_type),
+          field("arrow", "->"),
+          field("result", $.type_annotation),
+        ),
         seq(
           $.fiber_type,
           optional(

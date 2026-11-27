@@ -935,7 +935,7 @@ impl Reader<'_> {
                     ))
                 });
                 pending = None;
-                if written.is_none() && name.text == "None" {
+                if crate::absence(child, &self.tree.source) {
                     // `| None` after an annotated member is its absence
                     // alternative; a `None` anywhere else is no member
                     let annotated = members.last_mut().filter(|before| {
@@ -980,6 +980,10 @@ impl Reader<'_> {
             }
         }
         if matches!(first, Some((Separator::Bar, _))) {
+            // absence is no variant, whatever payload the name is given
+            if let Some(none) = members.iter().find(|member| member.name.text == "None") {
+                return Err(form_at(none.name.span, FormDiagnosticKind::AbsenceVariant));
+            }
             let variants = members
                 .into_iter()
                 .map(|member| {

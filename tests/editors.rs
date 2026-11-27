@@ -161,6 +161,9 @@ const FIXTURES: &[&str] = &[
     "kind Outcome = {\n  ok: Int\n  | retry\n}",
     "o: {ok: Int | retry} = Outcome(retry)",
     "struct = 3\nmain = struct",
+    "protocol P = {f: Int|None -> Int}",
+    "kind O = {ok: Int|None | retry}",
+    "kind P = {None: Int}",
     "protocol K = Real -> Real",
     "protocol R = (Cons, Cons) -> Cons",
     "protocol P = {gamma: Real, pressure: (Real, Real) -> Real, sound: Cons -> Real}",
@@ -545,6 +548,22 @@ fn kind_is_a_declaration_keyword_and_struct_a_name() {
     let product = "kind Pair = {x: Int, y: Int}\n";
     assert_eq!(highlighted(product, "Pair", 4), ["type"]);
     assert_eq!(highlighted(product, "y:", 1), ["property"]);
+}
+
+#[test]
+fn an_absence_alternative_in_braces_is_a_type_and_a_none_entry_a_property() {
+    assert_eq!(highlighted("x: Int|None = none\n", "None", 4), ["type"]);
+    assert_eq!(highlighted("kind P = {x: Int|None}\n", "None", 4), ["type"]);
+    let sum = "kind O = {ok: Int|None | retry}\n";
+    assert_eq!(highlighted(sum, "None", 4), ["type"]);
+    assert_eq!(highlighted(sum, "retry", 5), ["variant"]);
+    assert_eq!(
+        highlighted("kind P = {None: Int}\n", "None", 4),
+        ["property"]
+    );
+    // a one-argument signature's absent argument is a type's
+    let signature = "protocol P = {f: Int|None -> Int}\n";
+    assert_eq!(highlighted(signature, "None", 4), ["type"]);
 }
 
 #[test]

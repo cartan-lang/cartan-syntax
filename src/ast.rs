@@ -897,7 +897,9 @@ pub enum FormDiagnosticKind {
     UntypedEntry,
     /// `None` written as a member of a braced kind rather than as the absence
     /// alternative of the annotated member before it, as in `{a | None}` or
-    /// `{a: Real | None | None}`; the span is the `None`.
+    /// `{a: Real | None | None}`, or named as a braced Sum's variant with a
+    /// payload, as in `{None: Int | retry}`; the span is the `None`. A struct
+    /// entry may be named `None`.
     AbsenceVariant,
     /// A stated type on a pattern other than a name, discard or positional tuple. The
     /// diagnostic span is the type; `pattern_span` covers the pattern.

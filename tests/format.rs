@@ -325,6 +325,10 @@ fn formats_kind_declarations_and_struct_as_a_name() {
         "kind O = { ok: Int|None | retry }\n",
     );
     formats(
+        "protocol P = {f: Int | None -> Int}\n",
+        "protocol P = { f: Int|None -> Int }\n",
+    );
+    formats(
         "kind O = {\n  ok: Int\n  | retry\n}\n",
         "kind O = {\n    ok: Int\n    | retry\n}\n",
     );

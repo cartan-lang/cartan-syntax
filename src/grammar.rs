@@ -716,6 +716,11 @@ fn build() -> Grammar {
             vec!["kind_member".into(), "_expression".into()],
             vec!["kind_member".into(), "_expression".into(), "_pattern".into()],
             vec!["kind_member".into(), "map_sub_pattern".into()],
+            // a bar after a braced member's type opens a one-argument
+            // signature's absent argument, `f: Int|None -> Int`, or the next
+            // member, and the arrow after the alternative, or its absence,
+            // is what decides; only one reading survives it
+            vec!["member_type".into()],
         ],
         brackets: vec![
             ("(".into(), ")".into()),
@@ -1130,9 +1135,20 @@ fn build() -> Grammar {
                 "The kind a braced member holds: a type or a function signature,\n\
                  as `type_annotation` writes them, without its absence\n\
                  alternative, which the roster reads as `| None` after the member.\n\
-                 A signature's result keeps its own, `f: Cons -> Real | None`.",
+                 A signature keeps its own: `f: Int|None -> Int` takes an argument\n\
+                 that may be absent, and `f: Cons -> Real | None` returns one.",
                 choice(vec![
                     sym("signature_type"),
+                    // the arrow after the alternative is what tells the
+                    // bar of a one-argument signature's absent argument
+                    // from the bar between two members
+                    seq(vec![
+                        sym("fiber_type"),
+                        bar(),
+                        field("alternative", sym("fiber_type")),
+                        field("arrow", "->"),
+                        field("result", sym("type_annotation")),
+                    ]),
                     seq(vec![
                         sym("fiber_type"),
                         optional(seq(vec![

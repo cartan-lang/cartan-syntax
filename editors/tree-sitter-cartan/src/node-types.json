@@ -6689,6 +6689,16 @@
     "type": "member_type",
     "named": true,
     "fields": {
+      "alternative": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "fiber_type",
+            "named": true
+          }
+        ]
+      },
       "arrow": {
         "multiple": false,
         "required": false,

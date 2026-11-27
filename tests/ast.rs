@@ -4431,3 +4431,59 @@ fn a_braced_roster_states_one_form() {
         AnnotationKind::Optional { .. }
     ));
 }
+
+/// A one-argument signature in braces keeps an argument that may be absent:
+/// the arrow after `| None` makes it the argument's alternative rather than a
+/// bar between members.
+#[test]
+fn a_braced_signature_takes_an_optional_argument() {
+    let source = "protocol P = {f: Int|None -> Int, g: (Int|None) -> Int}";
+    let parsed = document(source);
+    let ItemKind::Protocol(protocol) = &parsed.items[0].kind else {
+        panic!("{:?}", parsed.items[0]);
+    };
+    let AnnotationKind::Struct(entries) = &protocol.annotation.kind else {
+        panic!("{protocol:?}");
+    };
+    for entry in entries {
+        let AnnotationKind::Signature(signature) = &entry.annotation.kind else {
+            panic!("{entry:?}");
+        };
+        let [argument] = signature.arguments.as_slice() else {
+            panic!("{signature:?}");
+        };
+        assert!(
+            matches!(&argument.kind, AnnotationKind::Optional { value, .. }
+                if matches!(&value.kind, AnnotationKind::Named(NameRef::Local(int)) if int.text == "Int")),
+            "{argument:?}"
+        );
+        assert_eq!(&source[argument.span.start..argument.span.end], "Int|None");
+        assert!(matches!(
+            &signature.result.kind,
+            AnnotationKind::Named(NameRef::Local(int)) if int.text == "Int"
+        ));
+    }
+    // the result keeps its own alternative, and a Sum's optional payload its
+    let parsed = document("protocol P = {f: Real -> Int|None}\nkind T = {v: Int|None | retry}");
+    assert!(matches!(&parsed.items[1].kind, ItemKind::SumKind(sum) if sum.variants.len() == 2));
+}
+
+/// Absence is no variant of a braced Sum, with a payload or without, and a
+/// struct's entry may still be named `None`.
+#[test]
+fn a_braced_sum_names_no_variant_none() {
+    for source in [
+        "kind O = {None: Int | retry}",
+        "kind O = {retry | None: Int}",
+        "g(o: {ok: Int | None: Real}) = 1",
+    ] {
+        let (kind, span) = form_error(source);
+        assert_eq!(kind, FormDiagnosticKind::AbsenceVariant, "{source}");
+        assert_eq!(&source[span.start..span.end], "None", "{source}");
+    }
+    let parsed = document("kind P = {None: Int}");
+    assert!(matches!(
+        &parsed.items[0].kind,
+        ItemKind::Struct(fields) if fields.entries[0].name.text == "None"
+    ));
+}

@@ -54,7 +54,13 @@
   type: (_))
 (kind_member
   !type
-  name: (identifier) @variant)
+  name: (identifier) @variant
+  (#not-eq? @variant "None"))
+; a bare `None` is the absence alternative of the member before it
+(kind_member
+  !type
+  name: (identifier) @type
+  (#eq? @type "None"))
 (map_entry
   key: (identifier) @property)
 

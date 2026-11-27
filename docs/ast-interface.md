@@ -279,12 +279,15 @@ but not a signature, which is `SignatureOutsideParameter` at
 `SignaturePosition::SumPayload`. `struct` is an ordinary name.
 
 A brace roster is one run of members, `name` or `name: T`, and separators; a
-member's own type takes no alternative. Source normalization reads it in
+member's own type takes no alternative, except before a one-argument
+signature's arrow, as in `f: Int|None -> Int`. Source normalization reads it in
 order. A bare `None` after a bar and an annotated member is that member's
 absence alternative, `T|None` as an annotation writes it, never a variant, so
 `{y: Real | None}` is a struct whose entry may be absent and
 `{ok: Int | None | retry}` a braced Sum whose `ok` payload may be. Any other
-bare `None` is `FormDiagnosticKind::AbsenceVariant` spanning it. Then a roster
+bare `None` is `FormDiagnosticKind::AbsenceVariant` spanning it, and so is a
+braced Sum's variant named `None` with a payload; a struct's entry may be named
+`None`. Then a roster
 separated only by `|` is a braced Sum, and one separated by `,` or newlines, or
 holding a single member, is a struct. Writing both is `MixedSeparators`,
 spanning the first separator of the second kind. A struct's entry written bare

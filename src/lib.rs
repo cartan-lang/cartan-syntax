@@ -56,6 +56,18 @@ impl SyntaxTree {
     }
 }
 
+/// Whether `node` is a braced kind's bare `None` member, which is never a
+/// member: it is the absence alternative of the annotated member before it,
+/// or refused where it follows none. `None` is a name like any other, so this
+/// is the one place its spelling decides that reading.
+pub(crate) fn absence(node: &Node, source: &str) -> bool {
+    node.kind == "kind_member"
+        && node.child("type").is_none()
+        && node
+            .child("name")
+            .is_some_and(|name| name.text(source) == "None")
+}
+
 /// Parse a complete document against the shared source-file grammar.
 pub fn parse_document(source: &str) -> SyntaxTree {
     parse(source, "source_file")

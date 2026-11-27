@@ -138,3 +138,41 @@ fn function_heads_and_annotation_names_keep_their_syntax_context() {
         assert_eq!(names, expected, "{text}");
     }
 }
+
+/// In braces `| None` is an absence alternative, colored as the type it is
+/// in any other annotation; a member named `None` stays a name.
+#[test]
+fn an_absence_alternative_in_braces_is_a_type() {
+    use HighlightClass::*;
+    for (text, expected) in [
+        (
+            "x: Int|None = none",
+            vec![("x", Name), ("Int", Type), ("None", Type)],
+        ),
+        (
+            "kind P = {x: Int|None}",
+            vec![("P", Name), ("x", Name), ("Int", Type), ("None", Type)],
+        ),
+        (
+            "kind O = {ok: Int|None | retry}",
+            vec![
+                ("O", Name),
+                ("ok", Name),
+                ("Int", Type),
+                ("None", Type),
+                ("retry", Name),
+            ],
+        ),
+        (
+            "kind P = {None: Int}",
+            vec![("P", Name), ("None", Name), ("Int", Type)],
+        ),
+    ] {
+        let names: Vec<_> = highlight(text)
+            .iter()
+            .filter(|h| matches!(h.class, Name | Function | Type))
+            .map(|h| (&text[h.span.start..h.span.end], h.class))
+            .collect();
+        assert_eq!(names, expected, "{text}");
+    }
+}

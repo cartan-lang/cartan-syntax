@@ -113,7 +113,11 @@ impl Spacing {
             "{" => Self::OpenBrace,
             "}" => Self::CloseBrace,
             "+" | "-" if parent.kind == "unary_expression" => Self::Prefix,
-            "|" if parent.kind == "type_annotation" || absence(node, parent, source) => Self::Tight,
+            "|" if matches!(parent.kind.as_str(), "type_annotation" | "member_type")
+                || absence(node, parent, source) =>
+            {
+                Self::Tight
+            }
             "^" if parent.kind == "binary_expression" => Self::Tight,
             ":" if node.field.as_deref() == Some("operator") => Self::Plain,
             ":" | "," | ";" | "?" => Self::Suffix,
@@ -175,13 +179,7 @@ fn absence(bar: &Node, parent: &Node, source: &str) -> bool {
             .skip_while(|child| !std::ptr::eq(*child, bar))
             .skip(1)
             .find(|child| !child.extra && child.kind != "\n")
-            .is_some_and(|member| {
-                member.kind == "kind_member"
-                    && member.child("type").is_none()
-                    && member
-                        .child("name")
-                        .is_some_and(|name| name.text(source) == "None")
-            })
+            .is_some_and(|member| crate::absence(member, source))
 }
 
 /// One written token, comment or newline, in source order.

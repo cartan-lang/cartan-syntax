@@ -1320,6 +1320,51 @@
               "name": "fiber_type"
             },
             {
+              "type": "ALIAS",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "\\|"
+                }
+              },
+              "named": false,
+              "value": "|"
+            },
+            {
+              "type": "FIELD",
+              "name": "alternative",
+              "content": {
+                "type": "SYMBOL",
+                "name": "fiber_type"
+              }
+            },
+            {
+              "type": "FIELD",
+              "name": "arrow",
+              "content": {
+                "type": "STRING",
+                "value": "->"
+              }
+            },
+            {
+              "type": "FIELD",
+              "name": "result",
+              "content": {
+                "type": "SYMBOL",
+                "name": "type_annotation"
+              }
+            }
+          ]
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "fiber_type"
+            },
+            {
               "type": "CHOICE",
               "members": [
                 {
@@ -9896,6 +9941,9 @@
     [
       "kind_member",
       "map_sub_pattern"
+    ],
+    [
+      "member_type"
     ]
   ],
   "precedences": [],

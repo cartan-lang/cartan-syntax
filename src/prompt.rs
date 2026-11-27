@@ -164,13 +164,16 @@ pub fn highlight(text: &str) -> Vec<Highlight> {
     // entry or a named constructor argument. Recovery preserves good items
     // beside an unfinished one; its lexical colors remain in place.
     if text.contains(':') {
-        type_names(&parse_document(text).root, &mut highlights);
+        type_names(&parse_document(text).root, text, &mut highlights);
     }
     highlights
 }
 
-fn type_names(node: &crate::Node, highlights: &mut [Highlight]) {
-    if node.kind == "fiber_type" {
+/// Color as types the names a written type states: a type's own name, and
+/// in braces the `None` of an absence alternative, which the roster holds as
+/// a bare member.
+fn type_names(node: &crate::Node, text: &str, highlights: &mut [Highlight]) {
+    if node.kind == "fiber_type" || crate::absence(node, text) {
         if let Some(name) = node.child("name") {
             let start = highlights.partition_point(|h| h.span.end <= name.start);
             for h in highlights[start..]
@@ -184,7 +187,7 @@ fn type_names(node: &crate::Node, highlights: &mut [Highlight]) {
         }
     }
     for child in &node.children {
-        type_names(child, highlights);
+        type_names(child, text, highlights);
     }
 }
 
