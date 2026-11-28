@@ -63,6 +63,8 @@ pub enum ItemKind {
     Protocol(Protocol),
     Function(Function),
     Step(Step),
+    Init(Init),
+    Run(Run),
 }
 
 /// A written import, without path lookup, name binding or export resolution.
@@ -382,10 +384,11 @@ pub enum StepAction {
     Command(Command),
 }
 
-/// `:set cfl = 0.5` or `:exit`: a session command a step arm runs when
-/// selected. Syntax states its written structure; which commands an arm may
-/// run and what their arguments mean, analysis and the session state. The span
-/// runs from the `:` through the argument.
+/// `:set cfl = 0.5`, `:zones size(u)` or `:exit`: a session command a step
+/// arm runs when selected, or a `run` block supplies as a default. Syntax
+/// states its written structure; which commands stand where and what their
+/// arguments mean, analysis and the session state. The span runs from the `:`
+/// through the argument.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Command {
@@ -394,14 +397,49 @@ pub struct Command {
     pub span: Span,
 }
 
-/// `cfl = 0.5`: a command's parameter and the value it is given, as written;
-/// the span runs from the parameter through the value.
+/// What a command is given, as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct CommandArgument {
-    pub parameter: Name,
-    pub value: Expr,
-    pub span: Span,
+pub enum CommandArgument {
+    /// `cfl = 0.5`: a parameter and the value it is given; the span runs from
+    /// the parameter through the value.
+    Assign {
+        parameter: Name,
+        value: Expr,
+        span: Span,
+    },
+    /// `size(u)`: one value, read with no configuration zone of its own.
+    Value(Expr),
+}
+
+/// `init { … }`: a run's construction, its items in source order. `body_span`
+/// covers the braces.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Init {
+    pub items: Vec<InitItem>,
+    pub body_span: Span,
+}
+
+/// One item of an `init` block. What a calculation may read, which States it
+/// writes and that each State has one initial value, analysis states.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub enum InitItem {
+    /// `param n = 100`: a Param the run is constructed from, written as a
+    /// top-level Param is; its `kind` is [`BindingKind::Parameter`].
+    Param(Binding),
+    Local(Local),
+    Write(Write),
+}
+
+/// `run { … }`: the session commands a run takes as its defaults, in source
+/// order. `body_span` covers the braces.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Run {
+    pub commands: Vec<Command>,
+    pub body_span: Span,
 }
 
 /// `u <- e`: a write names a whole State.

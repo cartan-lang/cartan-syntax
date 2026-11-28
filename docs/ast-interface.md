@@ -509,10 +509,12 @@ selected, in source order:
 
 - `StepAction::Local(Local)`: a `:=` local, read as any local.
 - `StepAction::Write(Write)`: a `<-` write.
-- `StepAction::Command(Command { name, argument, span })`: `:name`, or
-  `:name parameter = value` with `CommandArgument { parameter, value, span }`.
-  The command's span runs from the `:` through its argument, and the
-  argument's from the parameter through the value.
+- `StepAction::Command(Command { name, argument, span })`: `:name`;
+  `:name parameter = value` with `CommandArgument::Assign { parameter, value,
+  span }`; or `:name value` with `CommandArgument::Value(value)`. A name
+  followed by `=` is a parameter, and anything else is the one value. The
+  command's span runs from the `:` through its argument, and an assignment's
+  from the parameter through the value.
 
 ```cartan
 step {
@@ -563,6 +565,51 @@ command word and states no command's meaning. Which variant has an arm, which
 arm commits and which recovers, an arm both writing and running a command,
 which commands exist, their arguments' types, a condition's type and the
 write targets are analysis checks; each is located by the spans above.
+
+## Init and run blocks
+
+`init { … }` is `ItemKind::Init(Init { items, body_span })`, a run's
+construction, `body_span` covering the braces. Its items keep source order,
+and Syntax imposes none:
+
+- `InitItem::Param(Binding)`: a `param` declaration written as a top-level
+  Param is, `kind` being `BindingKind::Parameter`.
+- `InitItem::Local(Local)`: a `:=` local.
+- `InitItem::Write(Write)`: a `<-` write.
+
+A `state` declared inside the block is an unsupported construct. A block with no
+brace after `init` is the grammar diagnostic `Rule::InitBody`. Several `init`
+blocks are each an item; that a document holds one, what its calculations may
+read, which Params and States it names and that it gives each State one
+initial value are analysis checks.
+
+`run { … }` is `ItemKind::Run(Run { commands, body_span })`: commands only, in
+source order, read as a step arm's are, so `run { :zones size(cons) }` holds one
+command given one value. A block with no brace after `run` is `Rule::RunBody`.
+Which commands a `run` block may hold and what they mean, analysis and the
+session state.
+
+```cartan
+init {
+    param n  = 100
+    param ic = IC(Steady)
+    initial := initial_cons(n, ic)
+    cons <- initial
+}
+
+run {
+    :zones size(cons)
+}
+```
+
+A typed choice such as an initial condition is an ordinary Sum value: `IC(Steady)`
+is a named head applied to a bare name, `ExprKind::Call` until name resolution,
+and `IC(Shock: 2.0)` is `ExprKind::Construct`. `IC::Steady` is a qualified name,
+not a constructor. `init` and `run` are reserved words, as `step` is; a
+namespace body holds neither block, as it holds no `step`.
+
+Neither block may carry documentation: a documentation string before one is
+`MisplacedDocumentation`, as before a `step`.
 
 ## Maps and configurables
 

@@ -222,6 +222,11 @@ const FIXTURES: &[&str] = &[
     "step { if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else { u <- advance(u) } }",
     "step {\n  dt := cfl * 2\n  if done(u) {\n    :exit\n  }\n  else if f(u) { u <- 1 }\n  else {\n    w := advance(u, dt)\n    u <- w\n  }\n}",
     "step { if c { u <- if d { 1 } else { 2 } } else { :exit } }",
+    "init { param n = 100, param ic = IC(Steady), x := f(n, ic), u <- x }",
+    "init {\n  param n: Int = 100\n  initial := initial_cons(n)\n  cons <- initial\n}",
+    "run { :zones size(cons) }",
+    "run {\n  :zones size(cons) + 1\n  :zones off\n}",
+    "step { match o { a { :zones size(u)\n :exit }, b { :set c = 1 } } }",
     // a colon opening a line is a command's only where one may stand
     "x = f(a)\n  : style",
     "x = {\n  a := f(1)\n    : fast\n  a\n}",

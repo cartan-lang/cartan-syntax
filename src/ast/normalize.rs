@@ -60,9 +60,10 @@ pub(super) fn document(
                         | ItemKind::Struct(_)
                         | ItemKind::SumKind(_)
                         | ItemKind::Protocol(_) => item.prose = Some(written),
-                        ItemKind::Use(_) | ItemKind::Step(_) => {
-                            errors.push(misplaced(written, Some(item.span)))
-                        }
+                        ItemKind::Use(_)
+                        | ItemKind::Step(_)
+                        | ItemKind::Init(_)
+                        | ItemKind::Run(_) => errors.push(misplaced(written, Some(item.span))),
                     }
                 }
                 items.push(item);
@@ -566,33 +567,7 @@ impl Reader<'_> {
                 })
             }
             "binding" | "pattern_binding" | "port_declaration" => {
-                shape(
-                    node,
-                    &["name", "pattern", "type", "kind", "value", "lock"],
-                    &[],
-                )?;
-                let pattern = self.typed_pattern(
-                    node.child("pattern")
-                        .or_else(|| node.child("name"))
-                        .ok_or_else(|| unsupported(node))?,
-                    node.child("type"),
-                )?;
-                let kind = match node.child("kind").map(|kind| self.text(kind)) {
-                    None => BindingKind::Ordinary,
-                    Some("param") => BindingKind::Parameter,
-                    Some("state") => BindingKind::State,
-                    _ => return Err(unsupported(node)),
-                };
-                let annotation = self.optional_annotation(node, SignaturePosition::Binding)?;
-                let value = self.expr(field(node, "value")?)?;
-                let lock = node.child("lock").map(|lock| self.lock(lock)).transpose()?;
-                ItemKind::Binding(Binding {
-                    kind,
-                    pattern,
-                    annotation,
-                    value,
-                    lock,
-                })
+                ItemKind::Binding(self.binding(node)?)
             }
             "fiber_declaration" if node.child("variant").is_some() => {
                 shape(node, &["name", "variant"], &[])?;
@@ -643,6 +618,28 @@ impl Reader<'_> {
                     body_span: span(body),
                 })
             }
+            "init_block" => {
+                shape(node, &["body"], &[])?;
+                let body = field(node, "body")?;
+                ItemKind::Init(Init {
+                    items: self.init_items(body)?,
+                    body_span: span(body),
+                })
+            }
+            "run_block" => {
+                shape(node, &["body"], &[])?;
+                let body = field(node, "body")?;
+                let commands = children(body)
+                    .map(|item| match item.kind.as_str() {
+                        "command" => self.command(item),
+                        _ => Err(unsupported(item)),
+                    })
+                    .collect::<Result<_>>()?;
+                ItemKind::Run(Run {
+                    commands,
+                    body_span: span(body),
+                })
+            }
             _ => return Err(unsupported(node)),
         };
         Ok(Item {
@@ -663,6 +660,56 @@ impl Reader<'_> {
                 .map_or_else(String::new, |content| text::prose(self.text(content))),
             span: span(node),
         })
+    }
+
+    /// A binding, a top-level pattern or a `param` or `state` declaration.
+    fn binding(&self, node: &Node) -> Result<Binding> {
+        shape(
+            node,
+            &["name", "pattern", "type", "kind", "value", "lock"],
+            &[],
+        )?;
+        let pattern = self.typed_pattern(
+            node.child("pattern")
+                .or_else(|| node.child("name"))
+                .ok_or_else(|| unsupported(node))?,
+            node.child("type"),
+        )?;
+        let kind = match node.child("kind").map(|kind| self.text(kind)) {
+            None => BindingKind::Ordinary,
+            Some("param") => BindingKind::Parameter,
+            Some("state") => BindingKind::State,
+            _ => return Err(unsupported(node)),
+        };
+        let annotation = self.optional_annotation(node, SignaturePosition::Binding)?;
+        let value = self.expr(field(node, "value")?)?;
+        let lock = node.child("lock").map(|lock| self.lock(lock)).transpose()?;
+        Ok(Binding {
+            kind,
+            pattern,
+            annotation,
+            value,
+            lock,
+        })
+    }
+
+    /// An `init` block's items in source order: `param` declarations, locals
+    /// and writes. A `state` declared there is not part of the block.
+    fn init_items(&self, body: &Node) -> Result<Vec<InitItem>> {
+        if body.kind != "init_body" {
+            return Err(unsupported(body));
+        }
+        children(body)
+            .map(|item| match item.kind.as_str() {
+                "port_declaration" => match self.binding(item)? {
+                    param if param.kind == BindingKind::Parameter => Ok(InitItem::Param(param)),
+                    _ => Err(unsupported(item)),
+                },
+                "local" => self.local(item).map(InitItem::Local),
+                "write" => self.write(item).map(InitItem::Write),
+                _ => Err(unsupported(item)),
+            })
+            .collect()
     }
 
     /// An update block's items: writes alone, one unconditional update; or
@@ -834,11 +881,17 @@ impl Reader<'_> {
             .collect()
     }
 
-    /// `:name` or `:name parameter = value`. The span starts at the `:`.
+    /// `:name`, `:name parameter = value` or `:name value`. The span starts
+    /// at the `:`.
     fn command(&self, node: &Node) -> Result<Command> {
-        shape(node, &["name", "parameter", "value"], &[])?;
-        let argument = match (node.child("parameter"), node.child("value")) {
-            (Some(parameter), Some(value)) => Some(CommandArgument {
+        shape(node, &["name", "parameter", "value", "argument"], &[])?;
+        let written = (
+            node.child("parameter"),
+            node.child("value"),
+            node.child("argument"),
+        );
+        let argument = match written {
+            (Some(parameter), Some(value), None) => Some(CommandArgument::Assign {
                 parameter: self.name(parameter)?,
                 value: self.expr(value)?,
                 span: Span {
@@ -846,7 +899,8 @@ impl Reader<'_> {
                     end: value.end,
                 },
             }),
-            (None, None) => None,
+            (None, None, Some(value)) => Some(CommandArgument::Value(self.expr(value)?)),
+            (None, None, None) => None,
             _ => return Err(unsupported(node)),
         };
         Ok(Command {

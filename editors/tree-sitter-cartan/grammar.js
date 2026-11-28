@@ -102,6 +102,8 @@ module.exports = grammar({
         $.kind_declaration,
         $.protocol_declaration,
         $.step_block,
+        $.init_block,
+        $.run_block,
         $.bare_expression,
         $.pattern_binding,
         $.function_definition,
@@ -756,6 +758,57 @@ module.exports = grammar({
     // update whose chosen arm commits writes or runs commands.
     step_block: ($) => seq("step", field("body", $.step_body)),
 
+    // `init { param n = 100 … cons <- initial }` — a run's
+    // construction: the Params a run is made from, written as
+    // top-level Params are, `:=` locals and the `<-` writes that give
+    // States their initial values. What its calculations may read,
+    // that a document holds one, and that it gives each State one
+    // initial value, a later analysis stage states.
+    init_block: ($) => seq("init", field("body", $.init_body)),
+
+    // An `init` block's braces: `param` declarations, `:=` locals and
+    // `<-` writes in source order. A `state` declared here is not part
+    // of the block, which source normalization states.
+    init_body: ($) =>
+      seq(
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            choice($.port_declaration, $.local, $.write),
+            repeat(
+              seq(
+                repeat1(choice(",", $._newline)),
+                choice($.port_declaration, $.local, $.write),
+              ),
+            ),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
+      ),
+
+    // `run { :zones size(cons) }` — the configuration a document
+    // supplies a run: session commands a fresh or restored run takes
+    // as its defaults. Which commands stand here and what they mean,
+    // a later analysis stage and the session state.
+    run_block: ($) => seq("run", field("body", $.run_body)),
+
+    // A `run` block's braces: commands in source order.
+    run_body: ($) =>
+      seq(
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            $.command,
+            repeat(seq(repeat1(choice(",", $._newline)), $.command)),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
+      ),
+
     // An update block's braces: `<-` writes, which commit together, or
     // `:=` locals and one step `match` or step `if`, whose chosen arm
     // decides the update. Which of these a block may hold, and that it
@@ -882,20 +935,25 @@ module.exports = grammar({
         "}",
       ),
 
-    // `:set cfl = 0.5` and `:exit` — a session command a step arm runs
-    // when selected: its name, and the parameter and value it assigns
-    // where it assigns one. Which commands an arm may run and what
-    // their arguments mean, a later analysis stage and the session
-    // state; the names are ordinary words.
+    // `:set cfl = 0.5`, `:zones size(u)` and `:exit` — a session
+    // command a step arm runs when selected or a `run` block supplies:
+    // its name, and the parameter and value it assigns or the one value
+    // it is given. A name followed by `=` is a parameter; anything else
+    // is the value. Which commands stand where and what their arguments
+    // mean, a later analysis stage and the session state; the names are
+    // ordinary words.
     command: ($) =>
       seq(
         ":",
         field("name", $.identifier),
         optional(
-          seq(
-            field("parameter", $.identifier),
-            "=",
-            field("value", $._expression_unconfigured),
+          choice(
+            seq(
+              field("parameter", $.identifier),
+              "=",
+              field("value", $._expression_unconfigured),
+            ),
+            field("argument", $._expression_unconfigured),
           ),
         ),
       ),

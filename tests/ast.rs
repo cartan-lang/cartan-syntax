@@ -4507,10 +4507,17 @@ fn a_step_match_keeps_its_arms_writes_and_commands_located() {
     assert_eq!(spelled(source, command.span), ":set cfl = 1");
     assert_eq!(command.name.text, "set");
     assert_eq!(spelled(source, command.name.span), "set");
-    let argument = command.argument.as_ref().unwrap();
-    assert_eq!(spelled(source, argument.span), "cfl = 1");
-    assert_eq!(argument.parameter.text, "cfl");
-    assert_eq!(spelled(source, argument.value.span), "1");
+    let Some(CommandArgument::Assign {
+        parameter,
+        value,
+        span,
+    }) = &command.argument
+    else {
+        panic!("{:?}", command.argument)
+    };
+    assert_eq!(spelled(source, *span), "cfl = 1");
+    assert_eq!(parameter.text, "cfl");
+    assert_eq!(spelled(source, value.span), "1");
     assert_expr_spans(source, &decision.scrutinee);
 
     // the work item's Array outcome
@@ -4525,8 +4532,10 @@ fn a_step_match_keeps_its_arms_writes_and_commands_located() {
     );
     assert!(matches!(
         retry.actions.as_slice(),
-        [StepAction::Command(Command { argument: Some(argument), .. })]
-            if argument.parameter.text == "delta"
+        [StepAction::Command(Command {
+            argument: Some(CommandArgument::Assign { parameter, .. }),
+            ..
+        })] if parameter.text == "delta"
     ));
 }
 
@@ -4762,7 +4771,6 @@ fn a_step_body_refuses_items_outside_its_forms() {
         "step { :set c = 1 }",
         "step { match o { a { 1 } } }",
         "f(x) = { :exit\n x }",
-        "step { match o { a { :set c } } }",
         "step { match o { a { :set c = } } }",
         "step { if c { 1 } else { :exit } }",
         "x = if c { :exit } else { 0 }",
@@ -4788,6 +4796,161 @@ fn a_step_body_refuses_items_outside_its_forms() {
     );
 }
 
+/// The document's items of one kind, in source order.
+fn inits(document: &Document) -> Vec<&Init> {
+    document
+        .items
+        .iter()
+        .filter_map(|item| match &item.kind {
+            ItemKind::Init(init) => Some(init),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn an_init_block_keeps_its_params_locals_and_writes_in_order() {
+    let source = "state cons = 0\ninit {\n    param n = 100\n    param ic: IC = IC(Steady)\n    initial := initial_cons(n, ic)\n    cons <- initial\n}\n";
+    let parsed = document(source);
+    let [init] = inits(&parsed)[..] else {
+        panic!("{:?}", parsed.items)
+    };
+    assert!(spelled(source, init.body_span).starts_with("{\n    param n"));
+    let [InitItem::Param(n), InitItem::Param(ic), InitItem::Local(local), InitItem::Write(write)] =
+        init.items.as_slice()
+    else {
+        panic!("{:?}", init.items)
+    };
+    assert_eq!(n.kind, BindingKind::Parameter);
+    assert!(matches!(&n.pattern.kind, PatternKind::Name(name) if name.text == "n"));
+    assert_eq!(spelled(source, n.value.span), "100");
+    assert!(n.lock.is_none());
+    // the typed initial-condition choice is the existing unit-variant
+    // constructor: a named head applied to a bare name stays a call
+    assert!(ic.annotation.is_some());
+    assert!(matches!(
+        &ic.value.kind,
+        ExprKind::Call { arguments, .. } if spelled(source, arguments[0].span) == "Steady"
+    ));
+    assert_eq!(
+        spelled(source, local.span),
+        "initial := initial_cons(n, ic)"
+    );
+    assert_eq!(write.target.text, "cons");
+    assert_eq!(spelled(source, write.span), "cons <- initial");
+    // a payload variant is the constructor with its component
+    let parsed = document("init { param ic = IC(Shock: 2.0) }");
+    let [InitItem::Param(ic)] = inits(&parsed)[0].items.as_slice() else {
+        panic!()
+    };
+    assert!(matches!(&ic.value.kind, ExprKind::Construct { .. }));
+}
+
+#[test]
+fn a_run_block_keeps_its_commands_in_order() {
+    let source = "run {\n    :zones size(cons)\n    :zones off\n}\n";
+    let parsed = document(source);
+    let [Item {
+        kind: ItemKind::Run(run),
+        ..
+    }] = parsed.items.as_slice()
+    else {
+        panic!("{:?}", parsed.items)
+    };
+    assert!(spelled(source, run.body_span).starts_with('{'));
+    let [first, second] = run.commands.as_slice() else {
+        panic!("{:?}", run.commands)
+    };
+    assert_eq!(first.name.text, "zones");
+    assert!(matches!(
+        &first.argument,
+        Some(CommandArgument::Value(value)) if spelled(source, value.span) == "size(cons)"
+    ));
+    assert!(matches!(
+        &second.argument,
+        Some(CommandArgument::Value(Expr { kind: ExprKind::Name(name), .. })) if name.text == "off"
+    ));
+    let parsed = document("run {}");
+    assert!(matches!(&parsed.items[0].kind, ItemKind::Run(run) if run.commands.is_empty()));
+}
+
+#[test]
+fn init_and_run_blocks_refuse_what_they_do_not_hold() {
+    // a State is declared at the top level, not constructed in place
+    let source = "init {\n    param n = 1\n    state x = n\n}";
+    let errors = ast::parse_document(source).unwrap_err();
+    let [Error::Form(FormDiagnostic {
+        kind: FormDiagnosticKind::UnsupportedConstruct { .. },
+        span,
+    })] = errors.as_slice()
+    else {
+        panic!("{errors:?}")
+    };
+    assert_eq!(spelled(source, *span), "state x = n");
+    for source in [
+        "init { :exit }",
+        "init { 1 + 2 }",
+        "run { u <- 1 }",
+        "run { x := 1 }",
+        "init = 3",
+        "run(x) = x",
+    ] {
+        let errors = ast::parse_document(source).unwrap_err();
+        assert!(
+            matches!(errors.as_slice(), [Error::Grammar(_), ..]),
+            "{source:?}: {errors:?}"
+        );
+    }
+    // that a document holds one init block, analysis states
+    let parsed = document("init { param a = 1 }\ninit { param b = 2 }");
+    assert_eq!(inits(&parsed).len(), 2);
+    // documentation stands before a declaration, not a block
+    for source in [
+        "\"\"\"Make it.\"\"\"\ninit {}",
+        "\"\"\"Run it.\"\"\"\nrun {}",
+    ] {
+        let errors = ast::parse_document(&format!("x = 1\n{source}")).unwrap_err();
+        assert!(
+            matches!(
+                errors.as_slice(),
+                [Error::Form(FormDiagnostic {
+                    kind: FormDiagnosticKind::MisplacedDocumentation { .. },
+                    ..
+                })]
+            ),
+            "{source:?}: {errors:?}"
+        );
+    }
+}
+
+/// A command is given a parameter and its value, one value or nothing;
+/// which commands take which, analysis states.
+#[test]
+fn a_command_is_given_an_assignment_or_one_value() {
+    let source = "step { match o { a { :set c }, b { :zones size(u) + 1\n:exit } } }";
+    let parsed = document(source);
+    let (_, decision) = step_match(&parsed);
+    let [StepAction::Command(set)] = decision.arms[0].actions.as_slice() else {
+        panic!("{:?}", decision.arms[0].actions)
+    };
+    assert!(matches!(
+        &set.argument,
+        Some(CommandArgument::Value(Expr { kind: ExprKind::Name(name), .. })) if name.text == "c"
+    ));
+    let [StepAction::Command(zones), StepAction::Command(exit)] =
+        decision.arms[1].actions.as_slice()
+    else {
+        panic!("{:?}", decision.arms[1].actions)
+    };
+    let Some(CommandArgument::Value(value)) = &zones.argument else {
+        panic!("{:?}", zones.argument)
+    };
+    assert_eq!(spelled(source, value.span), "size(u) + 1");
+    assert_eq!(spelled(source, zones.span), ":zones size(u) + 1");
+    assert_expr_spans(source, value);
+    assert!(exit.argument.is_none());
+}
+
 #[test]
 fn command_words_are_ordinary_names() {
     let parsed =
@@ -4803,5 +4966,8 @@ fn command_words_are_ordinary_names() {
     let [StepAction::Command(command)] = decision.arms[1].actions.as_slice() else {
         panic!()
     };
-    assert_eq!(command.argument.as_ref().unwrap().parameter.text, "exit");
+    assert!(matches!(
+        &command.argument,
+        Some(CommandArgument::Assign { parameter, .. }) if parameter.text == "exit"
+    ));
 }

@@ -816,6 +816,8 @@ fn build() -> Grammar {
                     sym("kind_declaration"),
                     sym("protocol_declaration"),
                     sym("step_block"),
+                    sym("init_block"),
+                    sym("run_block"),
                     // the bare expression stands above the three items
                     // whose heads it shares because each of those states
                     // a sentence at its `=` rather than failing back to a
@@ -1011,6 +1013,8 @@ fn build() -> Grammar {
                             PARAM.into(),
                             "state".into(),
                             "step".into(),
+                            "init".into(),
+                            "run".into(),
                         ]),
                         Stated::NamespaceItem.label(),
                     ),
@@ -1513,6 +1517,52 @@ fn build() -> Grammar {
                 ]),
             ),
             def(
+                "init_block",
+                "`init { param n = 100 … cons <- initial }` — a run's\n\
+                 construction: the Params a run is made from, written as\n\
+                 top-level Params are, `:=` locals and the `<-` writes that give\n\
+                 States their initial values. What its calculations may read,\n\
+                 that a document holds one, and that it gives each State one\n\
+                 initial value, a later analysis stage states.",
+                seq(vec![
+                    "init".into(),
+                    nl(),
+                    expecting(field("body", sym("init_body")), Stated::InitBody.label()),
+                ]),
+            ),
+            def(
+                "init_body",
+                "An `init` block's braces: `param` declarations, `:=` locals and\n\
+                 `<-` writes in source order. A `state` declared here is not part\n\
+                 of the block, which source normalization states.",
+                seq(vec![
+                    "{".into(),
+                    items(choice(vec![
+                        sym("port_declaration"),
+                        sym("local"),
+                        sym("write"),
+                    ])),
+                    "}".into(),
+                ]),
+            ),
+            def(
+                "run_block",
+                "`run { :zones size(cons) }` — the configuration a document\n\
+                 supplies a run: session commands a fresh or restored run takes\n\
+                 as its defaults. Which commands stand here and what they mean,\n\
+                 a later analysis stage and the session state.",
+                seq(vec![
+                    "run".into(),
+                    nl(),
+                    expecting(field("body", sym("run_body")), Stated::RunBody.label()),
+                ]),
+            ),
+            def(
+                "run_body",
+                "A `run` block's braces: commands in source order.",
+                seq(vec!["{".into(), items(sym("command")), "}".into()]),
+            ),
+            def(
                 "step_body",
                 "An update block's braces: `<-` writes, which commit together, or\n\
                  `:=` locals and one step `match` or step `if`, whose chosen arm\n\
@@ -1621,19 +1671,24 @@ fn build() -> Grammar {
             ),
             def(
                 "command",
-                "`:set cfl = 0.5` and `:exit` — a session command a step arm runs\n\
-                 when selected: its name, and the parameter and value it assigns\n\
-                 where it assigns one. Which commands an arm may run and what\n\
-                 their arguments mean, a later analysis stage and the session\n\
-                 state; the names are ordinary words.",
+                "`:set cfl = 0.5`, `:zones size(u)` and `:exit` — a session\n\
+                 command a step arm runs when selected or a `run` block supplies:\n\
+                 its name, and the parameter and value it assigns or the one value\n\
+                 it is given. A name followed by `=` is a parameter; anything else\n\
+                 is the value. Which commands stand where and what their arguments\n\
+                 mean, a later analysis stage and the session state; the names are\n\
+                 ordinary words.",
                 seq(vec![
                     ":".into(),
                     field("name", sym("identifier")),
-                    optional(seq(vec![
-                        field("parameter", sym("identifier")),
-                        "=".into(),
-                        nl(),
-                        field("value", unconfigured()),
+                    optional(choice(vec![
+                        seq(vec![
+                            field("parameter", sym("identifier")),
+                            "=".into(),
+                            nl(),
+                            field("value", unconfigured()),
+                        ]),
+                        field("argument", unconfigured()),
                     ])),
                 ]),
             ),
