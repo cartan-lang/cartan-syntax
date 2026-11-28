@@ -181,6 +181,11 @@ fn init_and_run_blocks_format_as_step_blocks_do() {
         "run{:zones   size( cons )+1}",
         "run { :zones size(cons) + 1 }",
     );
+    // a State may declare its type alone, before or without a lock
+    formats(
+        "state iter:Int=0\nstate cons:Array<Conserved,1>\nstate held:Real(locked when running)\n",
+        "state iter: Int = 0\nstate cons: Array<Conserved, 1>\nstate held: Real (locked when running)\n",
+    );
 }
 
 #[test]

@@ -54,6 +54,7 @@ pub(super) fn document(
                 if let Some(written) = pending.take() {
                     match item.kind {
                         ItemKind::Binding(_)
+                        | ItemKind::State(_)
                         | ItemKind::Function(_)
                         | ItemKind::Fiber(_)
                         | ItemKind::Sum(_)
@@ -566,6 +567,7 @@ impl Reader<'_> {
                     alias,
                 })
             }
+            "port_declaration" if self.declares_state(node) => ItemKind::State(self.state(node)?),
             "binding" | "pattern_binding" | "port_declaration" => {
                 ItemKind::Binding(self.binding(node)?)
             }
@@ -662,13 +664,29 @@ impl Reader<'_> {
         })
     }
 
-    /// A binding, a top-level pattern or a `param` or `state` declaration.
+    /// Whether a port declaration declares a State.
+    fn declares_state(&self, node: &Node) -> bool {
+        node.child("kind")
+            .is_some_and(|kind| self.text(kind) == "state")
+    }
+
+    /// A `state` declaration: its name, stated type, default and lock clause.
+    fn state(&self, node: &Node) -> Result<StateDeclaration> {
+        shape(node, &["name", "type", "kind", "value", "lock"], &[])?;
+        Ok(StateDeclaration {
+            name: self.name(field(node, "name")?)?,
+            annotation: self.optional_annotation(node, SignaturePosition::Binding)?,
+            default: node
+                .child("value")
+                .map(|value| self.expr(value))
+                .transpose()?,
+            lock: node.child("lock").map(|lock| self.lock(lock)).transpose()?,
+        })
+    }
+
+    /// A binding, a top-level pattern or a `param` declaration.
     fn binding(&self, node: &Node) -> Result<Binding> {
-        shape(
-            node,
-            &["name", "pattern", "type", "kind", "value", "lock"],
-            &[],
-        )?;
+        shape(node, &["name", "pattern", "type", "kind", "value"], &[])?;
         let pattern = self.typed_pattern(
             node.child("pattern")
                 .or_else(|| node.child("name"))
@@ -678,18 +696,15 @@ impl Reader<'_> {
         let kind = match node.child("kind").map(|kind| self.text(kind)) {
             None => BindingKind::Ordinary,
             Some("param") => BindingKind::Parameter,
-            Some("state") => BindingKind::State,
             _ => return Err(unsupported(node)),
         };
         let annotation = self.optional_annotation(node, SignaturePosition::Binding)?;
         let value = self.expr(field(node, "value")?)?;
-        let lock = node.child("lock").map(|lock| self.lock(lock)).transpose()?;
         Ok(Binding {
             kind,
             pattern,
             annotation,
             value,
-            lock,
         })
     }
 
@@ -701,10 +716,8 @@ impl Reader<'_> {
         }
         children(body)
             .map(|item| match item.kind.as_str() {
-                "port_declaration" => match self.binding(item)? {
-                    param if param.kind == BindingKind::Parameter => Ok(InitItem::Param(param)),
-                    _ => Err(unsupported(item)),
-                },
+                "port_declaration" if self.declares_state(item) => Err(unsupported(item)),
+                "port_declaration" => self.binding(item).map(InitItem::Param),
                 "local" => self.local(item).map(InitItem::Local),
                 "write" => self.write(item).map(InitItem::Write),
                 _ => Err(unsupported(item)),

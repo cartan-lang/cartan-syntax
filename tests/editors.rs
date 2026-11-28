@@ -225,6 +225,9 @@ const FIXTURES: &[&str] = &[
     "init { param n = 100, param ic = IC(Steady), x := f(n, ic), u <- x }",
     "init {\n  param n: Int = 100\n  initial := initial_cons(n)\n  cons <- initial\n}",
     "run { :zones size(cons) }",
+    "state cons: Array<Conserved, 1>",
+    "state held: Real (locked when running)",
+    "state iter: Int = 0\nstate cons: Array<Real, 1>\ninit { cons <- f(iter) }",
     "run {\n  :zones size(cons) + 1\n  :zones off\n}",
     "step { match o { a { :zones size(u)\n :exit }, b { :set c = 1 } } }",
     // a colon opening a line is a command's only where one may stand

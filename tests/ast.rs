@@ -3872,6 +3872,64 @@ fn a_comment_may_end_the_text_with_or_without_a_newline() {
     );
 }
 
+/// A State declares a type, a default or both; one without a default has its
+/// initial value written in an `init` block, which analysis checks.
+#[test]
+fn a_state_declares_a_type_a_default_or_both() {
+    let source = "state iter: Int = 0\nstate cons: Array<Conserved, 1>\nstate t = 0.5\nstate held: Real (locked when running)\n";
+    let parsed = document(source);
+    let states: Vec<_> = parsed
+        .items
+        .iter()
+        .map(|item| match &item.kind {
+            ItemKind::State(state) => (
+                state.name.text.as_str(),
+                state
+                    .annotation
+                    .as_ref()
+                    .map(|annotation| spelled(source, annotation.span)),
+                state
+                    .default
+                    .as_ref()
+                    .map(|default| spelled(source, default.span)),
+                state.lock.is_some(),
+            ),
+            _ => panic!("{item:?}"),
+        })
+        .collect();
+    assert_eq!(
+        states,
+        [
+            ("iter", Some("Int"), Some("0"), false),
+            ("cons", Some("Array<Conserved, 1>"), None, false),
+            ("t", None, Some("0.5"), false),
+            ("held", Some("Real"), None, true),
+        ]
+    );
+    assert_eq!(
+        spelled(source, parsed.items[1].span),
+        "state cons: Array<Conserved, 1>"
+    );
+    // a State stating neither a type nor a default is not written
+    let errors = ast::parse_document("state x").unwrap_err();
+    assert!(
+        matches!(
+            errors.as_slice(),
+            [Error::Grammar(cartan_syntax::Diagnostic {
+                kind: cartan_syntax::DiagnosticKind::Stated {
+                    rule: cartan_syntax::Rule::PortValue,
+                    ..
+                },
+                ..
+            })]
+        ),
+        "{errors:?}"
+    );
+    // a State carries documentation, as a binding does
+    let parsed = document("x = 1\n\"\"\"The mesh.\"\"\"\nstate cons: Array<Real, 1>");
+    assert_eq!(parsed.items[1].prose.as_ref().unwrap().text, "The mesh.");
+}
+
 /// A State's lock clause is carried with its condition rather than refused or
 /// dropped, and its condition is normalized as any other expression.
 #[test]
@@ -3884,39 +3942,28 @@ fn a_state_carries_its_lock_clause_and_condition() {
     let locks: Vec<_> = document
         .items
         .iter()
-        .map(|item| {
-            let ItemKind::Binding(binding) = &item.kind else {
-                panic!("{item:?}")
-            };
-            if let Some(lock) = &binding.lock {
-                // The item covers the clause; the initial value does not.
+        .map(|item| match &item.kind {
+            ItemKind::State(state) => {
+                let lock = state.lock.as_ref().unwrap();
+                // The item covers the clause; the default does not.
                 assert_eq!(item.span.end, lock.span.end);
-                assert!(binding.value.span.end < lock.span.start);
+                assert!(state.default.as_ref().unwrap().span.end < lock.span.start);
+                Some((text(lock.span), text(lock.condition.span)))
             }
-            (
-                binding.kind,
-                binding
-                    .lock
-                    .as_ref()
-                    .map(|lock| (text(lock.span), text(lock.condition.span))),
-            )
+            // A Param is a binding, which has no lock.
+            ItemKind::Binding(binding) if binding.kind == BindingKind::Parameter => None,
+            _ => panic!("{item:?}"),
         })
         .collect();
     assert_eq!(
         locks,
         [
-            (
-                BindingKind::State,
-                Some(("(locked when cons != none)", "cons != none"))
-            ),
-            (
-                BindingKind::State,
-                Some(("(locked when\n  running)", "running"))
-            ),
-            (BindingKind::Parameter, None),
+            Some(("(locked when cons != none)", "cons != none")),
+            Some(("(locked when\n  running)", "running")),
+            None,
         ]
     );
-    let ItemKind::Binding(Binding {
+    let ItemKind::State(StateDeclaration {
         lock: Some(lock), ..
     }) = &document.items[0].kind
     else {
@@ -3975,7 +4022,7 @@ fn a_lock_clause_breaks_only_inside_its_parentheses() {
         "state s = 0 (locked when\n  c)",
     ] {
         let document = document(source);
-        let ItemKind::Binding(Binding {
+        let ItemKind::State(StateDeclaration {
             lock: Some(lock), ..
         }) = &document.items[0].kind
         else {
@@ -4824,7 +4871,6 @@ fn an_init_block_keeps_its_params_locals_and_writes_in_order() {
     assert_eq!(n.kind, BindingKind::Parameter);
     assert!(matches!(&n.pattern.kind, PatternKind::Name(name) if name.text == "n"));
     assert_eq!(spelled(source, n.value.span), "100");
-    assert!(n.lock.is_none());
     // the typed initial-condition choice is the existing unit-variant
     // constructor: a named head applied to a bare name stays a call
     assert!(ic.annotation.is_some());

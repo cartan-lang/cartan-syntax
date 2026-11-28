@@ -52,6 +52,7 @@ fn selection_resolves_one_root_item_by_written_name_or_whole_update_block() {
     };
     assert_eq!(source("main"), "main = n");
     assert_eq!(source("n"), "param n = 4");
+    assert_eq!(source("u"), "state u = 0");
     assert_eq!(source("b"), "[a, b] = [1, 2]");
     assert_eq!(source("f"), "f(x) = x");
     assert_eq!(source("update"), "step {\n  u <- u + 1\n  v <- u\n}");

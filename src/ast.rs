@@ -56,6 +56,7 @@ pub struct Item {
 pub enum ItemKind {
     Use(Use),
     Binding(Binding),
+    State(StateDeclaration),
     Fiber(Fiber),
     Sum(Sum),
     Struct(Struct),
@@ -128,9 +129,10 @@ pub enum Imports {
 pub enum BindingKind {
     Ordinary,
     Parameter,
-    State,
 }
 
+/// `name = e`, `[a, b] = e` or `param n = e`: a binding or a Param, always
+/// with its value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Binding {
@@ -138,8 +140,19 @@ pub struct Binding {
     pub pattern: Pattern,
     pub annotation: Option<Annotation>,
     pub value: Expr,
-    /// The lock clause written after a `state` declaration's initial value;
-    /// always absent on any other binding.
+}
+
+/// `state name: T = e (locked when c)`: a State, its stated type, its default
+/// and its lock clause. A State declares a type, a default or both; one
+/// declared without a default has its initial value written in an `init`
+/// block. That a default is closed, and that each State has exactly one
+/// initial value, analysis states.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct StateDeclaration {
+    pub name: Name,
+    pub annotation: Option<Annotation>,
+    pub default: Option<Expr>,
     pub lock: Option<Lock>,
 }
 

@@ -272,13 +272,16 @@ module.exports = grammar({
         $.binding,
       ),
 
-    // `param name = expr` / `state name = expr` — every port holds an
-    // initial (axiom A2). A `param` belongs to the text and a `state`
-    // to the run. A port states an optional fiber after `:`,
-    // `state x: Vector<Real, 2>|None = vec(0, 0)`, and the initial is
-    // held to it.
+    // `param name = expr` / `state name: T = expr` — a `param` belongs
+    // to the text and always holds its value; a `state` belongs to the
+    // run. A port states an optional fiber after `:`,
+    // `state x: Vector<Real, 2>|None = vec(0, 0)`, and its value is
+    // held to it. **A `state` that states its fiber may leave its
+    // default out**, `state cons: Array<Conserved, 1>`, and an `init`
+    // block writes its initial value; one stating neither is not
+    // written.
     //
-    // **A parenthetical after the initial states when the state is
+    // **A parenthetical after the declaration states when the state is
     // locked**: `state res: Int = 100 (locked when
     // physics != none)`. It belongs to a `state`: a `param` is fixed
     // over a run, so a lock has nothing to guard there.
@@ -294,22 +297,27 @@ module.exports = grammar({
         seq(
           field("kind", "state"),
           field("name", $.identifier),
-          optional(seq(":", field("type", $.type_annotation))),
-          "=",
-          field("value", $._expression),
+          choice(
+            seq(
+              ":",
+              field("type", $.type_annotation),
+              optional(seq("=", field("value", $._expression))),
+            ),
+            seq("=", field("value", $._expression)),
+          ),
           optional(field("lock", $.lock_clause)),
         ),
       ),
 
     // `(locked when physics != none)` — the parenthetical a `state`
-    // writes after its initial to state the condition under which it
-    // is locked. The condition is an ordinary Bool
+    // writes after its declaration to state the condition under which
+    // it is locked. The condition is an ordinary Bool
     // expression of the document, elaborated into the graph like any
     // other and read live, so a lock states itself at the declaration
     // rather than being inferred from what a run did.
     //
     // **Inside its parens the clause breaks where it likes**, as any
-    // bracketed run does. The `(` stands on the initial's line: a line
+    // bracketed run does. The `(` stands on the declaration's line: a line
     // opening with `(` begins an item, since a paren can begin an
     // expression and so never continues the line above.
     lock_clause: ($) =>

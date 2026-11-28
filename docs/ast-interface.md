@@ -62,7 +62,7 @@ The source constructs are:
 
 | Area | Supported source representation |
 | --- | --- |
-| Items | Imports, ordinary and `param` bindings, `state` declarations and their lock clauses, fiber declarations, `kind` declarations of structs and braced Sums, function equations and `step` update blocks; documentation strings on the document and on declarations. |
+| Items | Imports, ordinary and `param` bindings, `state` declarations with an optional default and their lock clauses, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks, and `init` and `run` blocks; documentation strings on the document and on declarations. |
 | Functions | Named equations and `fn` expressions share ordered parameters with patterns and optional value or function-signature annotations. |
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
@@ -100,18 +100,29 @@ Comprehensions retain their pattern, collection and
 body. Reductions retain accumulator, seed, driver pattern, collection and body.
 Support beyond the listed forms and interfaces below is not implied.
 
-A `param` or `state` declaration is a `Binding` of kind `Parameter` or `State`.
-The lock clause written after a `state` declaration's initial value,
-`state cons = initial (locked when running)`, is
-`Binding.lock: Some(Lock { condition, span })`: the condition is an ordinary
-expression with its own span, normalized and refused like any other, and the
-clause span covers the parentheses. The grammar admits at most one clause, on a
-`state` declaration only, always with `when` and a condition; `(locked)` and
-`(locked when)` are the grammar diagnostic `Rule::LockCondition`. The clause may
-break anywhere inside its parentheses, but its `(` stands on the initial value's
-line: a line opening with `(` begins a new item, since a parenthesis can begin
-an expression. A Param and an ordinary binding have no lock. Syntax states no locking semantics: what a lock forbids
-belongs to analysis.
+A `param` declaration is a `Binding` of kind `Parameter`, and a binding
+always holds its value. A `state` declaration is
+`ItemKind::State(StateDeclaration { name, annotation, default, lock })`: it
+states a type, a default or both, `state iter: Int = 0`,
+`state cons: Array<Conserved, 1>` or `state t = 0.5`. One stating neither is the
+grammar diagnostic `Rule::PortValue`, as a Param without its value is. A State
+declared without a default has its initial value written in an
+[`init` block](#init-and-run-blocks); that a default is closed, and that each
+State has exactly one initial value, analysis checks.
+
+The lock clause written after a `state` declaration,
+`state cons = initial (locked when running)` or
+`state held: Real (locked when running)`, is
+`StateDeclaration.lock: Some(Lock { condition, span })`: the condition is an
+ordinary expression with its own span, normalized and refused like any other,
+and the clause span covers the parentheses. The grammar admits at most one
+clause, on a `state` declaration only, always with `when` and a condition;
+`(locked)` and `(locked when)` are the grammar diagnostic `Rule::LockCondition`.
+The clause may break anywhere inside its parentheses, but its `(` stands on the
+declaration's line: a line opening with `(` begins a new item, since a
+parenthesis can begin an expression. A Param and an ordinary binding have no
+lock. Syntax states no locking semantics: what a lock forbids belongs to
+analysis.
 
 ## Imports and qualified names
 
@@ -192,8 +203,8 @@ matter:
 - The document's first item, when it is a documentation string, is
   `Document.prose`, whatever follows it.
 - Any other documentation string is `Item.prose` of the item after it, which
-  must be a binding (`param`, `state` and pattern bindings included), function,
-  fiber, sum, struct or braced Sum item. The item's own span excludes its
+  must be a binding (`param` and pattern bindings included), `state`,
+  function, fiber, sum, struct or braced Sum item. The item's own span excludes its
   documentation.
 - Before a `use` line, a `step` block or another documentation string, or at the end of the document, it is refused with
   `FormDiagnosticKind::MisplacedDocumentation { next_span }`, spanning the
@@ -832,10 +843,10 @@ keyword. `Display` writes `name` or `update:N`, and the default is `main`.
 `selection::select(&Document, &Selector)` returns the one top-level item of the
 root document that the selector names, reading written syntax only:
 
-- A binding name matches a top-level binding whose pattern binds it (ordinary,
-  `param` or `state`, including a name inside a pattern) or a function equation
-  of that name. Imports, type declarations and update blocks bind no
-  selectable name. Several matches are
+- A binding name matches a top-level binding whose pattern binds it (ordinary
+  or `param`, including a name inside a pattern), a `state` of that name or a
+  function equation of that name. Imports, type declarations and update,
+  `init` and `run` blocks bind no selectable name. Several matches are
   `SelectionError::AmbiguousBinding` with each candidate's span; none is
   `UnknownBinding` with the names that are written, in source order.
 - `update:N` selects the entire Nth top-level `step` block in source order,

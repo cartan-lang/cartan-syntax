@@ -1029,43 +1029,57 @@ fn build() -> Grammar {
             ),
             def(
                 "port_declaration",
-                "`param name = expr` / `state name = expr` — every port holds an\n\
-                 initial (axiom A2). A `param` belongs to the text and a `state`\n\
-                 to the run. A port states an optional fiber after `:`,\n\
-                 `state x: Vector<Real, 2>|None = vec(0, 0)`, and the initial is\n\
-                 held to it.\n\
+                "`param name = expr` / `state name: T = expr` — a `param` belongs\n\
+                 to the text and always holds its value; a `state` belongs to the\n\
+                 run. A port states an optional fiber after `:`,\n\
+                 `state x: Vector<Real, 2>|None = vec(0, 0)`, and its value is\n\
+                 held to it. **A `state` that states its fiber may leave its\n\
+                 default out**, `state cons: Array<Conserved, 1>`, and an `init`\n\
+                 block writes its initial value; one stating neither is not\n\
+                 written.\n\
                  \n\
-                 **A parenthetical after the initial states when the state is\n\
+                 **A parenthetical after the declaration states when the state is\n\
                  locked**: `state res: Int = 100 (locked when\n\
                  physics != none)`. It belongs to a `state`: a `param` is fixed\n\
                  over a run, so a lock has nothing to guard there.",
                 {
-                    let port = |kind: &str| {
+                    let typed = || optional(seq(vec![":".into(), field("type", sym("type_annotation"))]));
+                    let value = || {
                         vec![
-                            field("kind", kind),
-                            field("name", sym("identifier")),
-                            optional(seq(vec![":".into(), field("type", sym("type_annotation"))])),
                             expecting("=", Stated::PortValue.label()),
                             nl(),
                             field("value", expr()),
                         ]
                     };
-                    let mut state = port("state");
-                    state.push(optional(field("lock", sym("lock_clause"))));
-                    choice(vec![seq(port(PARAM)), seq(state)])
+                    let mut param = vec![field("kind", PARAM), field("name", sym("identifier")), typed()];
+                    param.extend(value());
+                    let state = seq(vec![
+                        field("kind", "state"),
+                        field("name", sym("identifier")),
+                        choice(vec![
+                            seq(vec![
+                                ":".into(),
+                                field("type", sym("type_annotation")),
+                                optional(seq(vec!["=".into(), nl(), field("value", expr())])),
+                            ]),
+                            seq(value()),
+                        ]),
+                        optional(field("lock", sym("lock_clause"))),
+                    ]);
+                    choice(vec![seq(param), state])
                 },
             ),
             def(
                 "lock_clause",
                 "`(locked when physics != none)` — the parenthetical a `state`\n\
-                 writes after its initial to state the condition under which it\n\
-                 is locked. The condition is an ordinary Bool\n\
+                 writes after its declaration to state the condition under which\n\
+                 it is locked. The condition is an ordinary Bool\n\
                  expression of the document, elaborated into the graph like any\n\
                  other and read live, so a lock states itself at the declaration\n\
                  rather than being inferred from what a run did.\n\
                  \n\
                  **Inside its parens the clause breaks where it likes**, as any\n\
-                 bracketed run does. The `(` stands on the initial's line: a line\n\
+                 bracketed run does. The `(` stands on the declaration's line: a line\n\
                  opening with `(` begins an item, since a paren can begin an\n\
                  expression and so never continues the line above.",
                 seq(vec![
