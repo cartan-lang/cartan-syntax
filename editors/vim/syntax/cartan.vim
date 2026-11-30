@@ -11,7 +11,7 @@ if exists("b:current_syntax")
   finish
 endif
 
-syn keyword cartanKeyword and as but each else fiber fn fold for if in init kind match namespace not of or param periodic protocol reduce run state step tap texture use while with
+syn keyword cartanKeyword and as but each else fiber fn fold for if in kind match namespace not of or param periodic protocol reduce run state step tap texture use while with
 syn keyword cartanConstant false none true
 
 syn match cartanOperator ,\v\.\.\=|\!\=|\-\>|\.\.|\/\/|\:\:|\:\=|\<\-|\<\=|\<\>|\=\=|\=\>|\>\=|\?\?|\#|\*|\+|\-|\.|\/|\:|\;|\<|\=|\>|\?|\@|\^|\|,

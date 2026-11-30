@@ -6092,45 +6092,6 @@
     }
   },
   {
-    "type": "init_block",
-    "named": true,
-    "fields": {
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "init_body",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "init_body",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "local",
-          "named": true
-        },
-        {
-          "type": "port_declaration",
-          "named": true
-        },
-        {
-          "type": "write",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "kind_declaration",
     "named": true,
     "fields": {
@@ -8649,7 +8610,7 @@
       },
       "value": {
         "multiple": false,
-        "required": false,
+        "required": true,
         "types": [
           {
             "type": "absent_expression",
@@ -10115,10 +10076,6 @@
         },
         {
           "type": "function_definition",
-          "named": true
-        },
-        {
-          "type": "init_block",
           "named": true
         },
         {
@@ -12665,10 +12622,6 @@
   },
   {
     "type": "in",
-    "named": false
-  },
-  {
-    "type": "init",
     "named": false
   },
   {

@@ -172,19 +172,22 @@ fn a_step_if_keeps_its_branches_and_aligns_its_else_lines() {
 }
 
 #[test]
-fn init_and_run_blocks_format_as_step_blocks_do() {
+fn a_run_block_formats_as_a_step_block_does() {
     formats(
-        "init{\nparam n=100\nparam ic=IC(Steady)\ninitial:=initial_cons(n,ic)\ncons<-initial\n}\nrun{\n:zones size(cons)\n}\n",
-        "init {\n    param n  = 100\n    param ic = IC(Steady)\n    initial := initial_cons(n, ic)\n    cons <- initial\n}\nrun {\n    :zones size(cons)\n}\n",
+        "run{\n:zones size(cons)\n}\n",
+        "run {\n    :zones size(cons)\n}\n",
     );
     formats(
         "run{:zones   size( cons )+1}",
         "run { :zones size(cons) + 1 }",
     );
-    // a State may declare its type alone
+}
+
+#[test]
+fn a_state_initializer_block_formats_as_a_body_does() {
     formats(
-        "state iter:Int=0\nstate cons:Array<Conserved,1>\n",
-        "state iter: Int = 0\nstate cons: Array<Conserved, 1>\n",
+        "state cons:Array<Real,1>={\nm:=2*n\nfor i in 0..m{0.0}\n}\n",
+        "state cons: Array<Real, 1> = {\n    m := 2 * n\n    for i in 0..m { 0.0 }\n}\n",
     );
 }
 

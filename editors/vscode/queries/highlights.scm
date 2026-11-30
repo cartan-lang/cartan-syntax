@@ -12,7 +12,6 @@
   "for"
   "if"
   "in"
-  "init"
   "kind"
   "match"
   "namespace"

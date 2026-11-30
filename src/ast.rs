@@ -64,7 +64,6 @@ pub enum ItemKind {
     Protocol(Protocol),
     Function(Function),
     Step(Step),
-    Init(Init),
     Run(Run),
 }
 
@@ -142,16 +141,15 @@ pub struct Binding {
     pub value: Expr,
 }
 
-/// `state name: T = e`: a State, its stated type and its default. A State
-/// declares a type, a default or both; one declared without a default has its
-/// initial value written in an `init` block. That a default is closed, and
-/// that each State has exactly one initial value, analysis states.
+/// `state name: T = e`: a State, its optional stated type and its
+/// initializer, which may be a braced body. What an initializer may read,
+/// analysis states.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct StateDeclaration {
     pub name: Name,
     pub annotation: Option<Annotation>,
-    pub default: Option<Expr>,
+    pub initializer: Expr,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -411,27 +409,6 @@ pub enum CommandArgument {
     },
     /// `size(u)`: one value, read with no configuration zone of its own.
     Value(Expr),
-}
-
-/// `init { … }`: a run's construction, its items in source order. `body_span`
-/// covers the braces.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Init {
-    pub items: Vec<InitItem>,
-    pub body_span: Span,
-}
-
-/// One item of an `init` block. What a calculation may read, which States it
-/// writes and that each State has one initial value, analysis states.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub enum InitItem {
-    /// `param n = 100`: a Param the run is constructed from, written as a
-    /// top-level Param is; its `kind` is [`BindingKind::Parameter`].
-    Param(Binding),
-    Local(Local),
-    Write(Write),
 }
 
 /// `run { … }`: the session commands a run takes as its defaults, in source

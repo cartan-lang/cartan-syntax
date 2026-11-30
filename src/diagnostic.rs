@@ -180,8 +180,6 @@ pub enum Rule {
     AnnotationAlternative,
     /// An update block with no braced writes.
     UpdateBody,
-    /// An `init` block with no braces after its keyword.
-    InitBody,
     /// A `run` block with no braces after its keyword.
     RunBody,
     /// A conditional's branch with no braced body after its condition or
@@ -244,7 +242,6 @@ impl Rule {
         Rule::FunctionBody,
         Rule::AnnotationAlternative,
         Rule::UpdateBody,
-        Rule::InitBody,
         Rule::RunBody,
         Rule::IfBody,
         Rule::PrimedCall,
@@ -313,7 +310,6 @@ impl Rule {
             | Rule::PatternValue
             | Rule::AnnotationAlternative
             | Rule::UpdateBody
-            | Rule::InitBody
             | Rule::RunBody
             | Rule::FoldIn
             | Rule::MatchArms

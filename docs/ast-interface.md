@@ -62,7 +62,7 @@ The source constructs are:
 
 | Area | Supported source representation |
 | --- | --- |
-| Items | Imports, ordinary and `param` bindings, `state` declarations with an optional default, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks, and `init` and `run` blocks; documentation strings on the document and on declarations. |
+| Items | Imports, ordinary and `param` bindings, `state` declarations, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks and `run` blocks; documentation strings on the document and on declarations. |
 | Functions | Named equations and `fn` expressions share ordered parameters with patterns and optional value or function-signature annotations. |
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
@@ -102,13 +102,21 @@ Support beyond the listed forms and interfaces below is not implied.
 
 A `param` declaration is a `Binding` of kind `Parameter`, and a binding
 always holds its value. A `state` declaration is
-`ItemKind::State(StateDeclaration { name, annotation, default })`: it
-states a type, a default or both, `state iter: Int = 0`,
-`state cons: Array<Conserved, 1>` or `state t = 0.5`. One stating neither is the
-grammar diagnostic `Rule::PortValue`, as a Param without its value is. A State
-declared without a default has its initial value written in an
-[`init` block](#init-and-run-blocks); that a default is closed, and that each
-State has exactly one initial value, analysis checks.
+`ItemKind::State(StateDeclaration { name, annotation, initializer })`: an
+optional type and the initializer after `=`, `state iter: Int = 0` or
+`state t = 0.5`. The initializer may be a braced body, which is
+`ExprKind::Body`:
+
+```cartan
+state cells = {
+    m := 2 * n
+    for i in 0..m { i }
+}
+```
+
+A State without `=` and its initializer, `state cons: Array<Real, 1>`, is the
+grammar diagnostic `Rule::PortValue`, as a Param without its value is. What
+an initializer may read is an analysis check.
 
 ## Imports and qualified names
 
@@ -563,49 +571,22 @@ arm commits and which recovers, an arm both writing and running a command,
 which commands exist, their arguments' types, a condition's type and the
 write targets are analysis checks; each is located by the spans above.
 
-## Init and run blocks
+## Run blocks
 
-`init { … }` is `ItemKind::Init(Init { items, body_span })`, a run's
-construction, `body_span` covering the braces. Its items keep source order,
-and Syntax imposes none:
-
-- `InitItem::Param(Binding)`: a `param` declaration written as a top-level
-  Param is, `kind` being `BindingKind::Parameter`.
-- `InitItem::Local(Local)`: a `:=` local.
-- `InitItem::Write(Write)`: a `<-` write.
-
-A `state` declared inside the block is an unsupported construct. A block with no
-brace after `init` is the grammar diagnostic `Rule::InitBody`. Several `init`
-blocks are each an item; that a document holds one, what its calculations may
-read, which Params and States it names and that it gives each State one
-initial value are analysis checks.
-
-`run { … }` is `ItemKind::Run(Run { commands, body_span })`: commands only, in
-source order, read as a step arm's are, so `run { :zones size(cons) }` holds one
-command given one value. A block with no brace after `run` is `Rule::RunBody`.
-Which commands a `run` block may hold and what they mean, analysis and the
-session state.
+`run { … }` is `ItemKind::Run(Run { commands, body_span })`, `body_span`
+covering the braces: commands only, in source order, read as a step arm's are,
+so `run { :zones size(cons) }` holds one command given one value. A block with
+no brace after `run` is `Rule::RunBody`. Which commands a `run` block may hold
+and what they mean, analysis and the session state.
 
 ```cartan
-init {
-    param n  = 100
-    param ic = IC(Steady)
-    initial := initial_cons(n, ic)
-    cons <- initial
-}
-
 run {
     :zones size(cons)
 }
 ```
 
-A typed choice such as an initial condition is an ordinary Sum value: `IC(Steady)`
-is a named head applied to a bare name, `ExprKind::Call` until name resolution,
-and `IC(Shock: 2.0)` is `ExprKind::Construct`. `IC::Steady` is a qualified name,
-not a constructor. `init` and `run` are reserved words, as `step` is; a
-namespace body holds neither block, as it holds no `step`.
-
-Neither block may carry documentation: a documentation string before one is
+`run` is a reserved word, as `step` is; a namespace body holds no `run`
+block, as it holds no `step`. A documentation string before a `run` block is
 `MisplacedDocumentation`, as before a `step`.
 
 ## Maps and configurables
@@ -831,8 +812,8 @@ root document that the selector names, reading written syntax only:
 
 - A binding name matches a top-level binding whose pattern binds it (ordinary
   or `param`, including a name inside a pattern), a `state` of that name or a
-  function equation of that name. Imports, type declarations and update,
-  `init` and `run` blocks bind no selectable name. Several matches are
+  function equation of that name. Imports, type declarations, update blocks
+  and `run` blocks bind no selectable name. Several matches are
   `SelectionError::AmbiguousBinding` with each candidate's span; none is
   `UnknownBinding` with the names that are written, in source order.
 - `update:N` selects the entire Nth top-level `step` block in source order,

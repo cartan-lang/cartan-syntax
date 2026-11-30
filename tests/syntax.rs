@@ -399,11 +399,7 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
     assert_spans(&tree);
 
     // a namespace body holds no block, as it holds no `step`
-    for block in [
-        "step { u <- 1 }",
-        "init { param n = 1 }",
-        "run { :zones 1 }",
-    ] {
+    for block in ["step { u <- 1 }", "run { :zones 1 }"] {
         let tree = parse_document(&format!("namespace a() {{ {block} }}"));
         assert!(
             matches!(
@@ -421,17 +417,22 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
             tree.diagnostics
         );
     }
-    for (source, rule) in [("init x", Rule::InitBody), ("run :zones 1", Rule::RunBody)] {
-        let tree = parse_document(source);
-        let [diagnostic, ..] = tree.diagnostics.as_slice() else {
-            panic!("{source}: {:?}", tree.diagnostics);
-        };
-        assert!(
-            matches!(diagnostic.kind, DiagnosticKind::Stated { rule: stated, refused: false, .. } if stated == rule),
-            "{source}: {diagnostic:?}"
-        );
-        assert_spans(&tree);
-    }
+    let tree = parse_document("run :zones 1");
+    let [diagnostic, ..] = tree.diagnostics.as_slice() else {
+        panic!("{:?}", tree.diagnostics);
+    };
+    assert!(
+        matches!(
+            diagnostic.kind,
+            DiagnosticKind::Stated {
+                rule: Rule::RunBody,
+                refused: false,
+                ..
+            }
+        ),
+        "{diagnostic:?}"
+    );
+    assert_spans(&tree);
 
     let tree = parse_document("param n =");
     assert!(tree.has_errors());

@@ -61,10 +61,9 @@ pub(super) fn document(
                         | ItemKind::Struct(_)
                         | ItemKind::SumKind(_)
                         | ItemKind::Protocol(_) => item.prose = Some(written),
-                        ItemKind::Use(_)
-                        | ItemKind::Step(_)
-                        | ItemKind::Init(_)
-                        | ItemKind::Run(_) => errors.push(misplaced(written, Some(item.span))),
+                        ItemKind::Use(_) | ItemKind::Step(_) | ItemKind::Run(_) => {
+                            errors.push(misplaced(written, Some(item.span)))
+                        }
                     }
                 }
                 items.push(item);
@@ -610,14 +609,6 @@ impl Reader<'_> {
                     body_span: span(body),
                 })
             }
-            "init_block" => {
-                shape(node, &["body"], &[])?;
-                let body = field(node, "body")?;
-                ItemKind::Init(Init {
-                    items: self.init_items(body)?,
-                    body_span: span(body),
-                })
-            }
             "run_block" => {
                 shape(node, &["body"], &[])?;
                 let body = field(node, "body")?;
@@ -660,16 +651,13 @@ impl Reader<'_> {
             .is_some_and(|kind| self.text(kind) == "state")
     }
 
-    /// A `state` declaration: its name, stated type and default.
+    /// A `state` declaration: its name, stated type and initializer.
     fn state(&self, node: &Node) -> Result<StateDeclaration> {
         shape(node, &["name", "type", "kind", "value"], &[])?;
         Ok(StateDeclaration {
             name: self.name(field(node, "name")?)?,
             annotation: self.optional_annotation(node, SignaturePosition::Binding)?,
-            default: node
-                .child("value")
-                .map(|value| self.expr(value))
-                .transpose()?,
+            initializer: self.expr(field(node, "value")?)?,
         })
     }
 
@@ -695,23 +683,6 @@ impl Reader<'_> {
             annotation,
             value,
         })
-    }
-
-    /// An `init` block's items in source order: `param` declarations, locals
-    /// and writes. A `state` declared there is not part of the block.
-    fn init_items(&self, body: &Node) -> Result<Vec<InitItem>> {
-        if body.kind != "init_body" {
-            return Err(unsupported(body));
-        }
-        children(body)
-            .map(|item| match item.kind.as_str() {
-                "port_declaration" if self.declares_state(item) => Err(unsupported(item)),
-                "port_declaration" => self.binding(item).map(InitItem::Param),
-                "local" => self.local(item).map(InitItem::Local),
-                "write" => self.write(item).map(InitItem::Write),
-                _ => Err(unsupported(item)),
-            })
-            .collect()
     }
 
     /// An update block's items: writes alone, one unconditional update; or

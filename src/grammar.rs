@@ -816,7 +816,6 @@ fn build() -> Grammar {
                     sym("kind_declaration"),
                     sym("protocol_declaration"),
                     sym("step_block"),
-                    sym("init_block"),
                     sym("run_block"),
                     // the bare expression stands above the three items
                     // whose heads it shares because each of those states
@@ -1013,7 +1012,6 @@ fn build() -> Grammar {
                             PARAM.into(),
                             "state".into(),
                             "step".into(),
-                            "init".into(),
                             "run".into(),
                         ]),
                         Stated::NamespaceItem.label(),
@@ -1030,37 +1028,24 @@ fn build() -> Grammar {
             def(
                 "port_declaration",
                 "`param name = expr` / `state name: T = expr` — a `param` belongs\n\
-                 to the text and always holds its value; a `state` belongs to the\n\
-                 run. A port states an optional fiber after `:`,\n\
+                 to the text and its value is its default; a `state` belongs to\n\
+                 the run and its value is its initializer, which may be a braced\n\
+                 body. A port states an optional fiber after `:`,\n\
                  `state x: Vector<Real, 2>|None = vec(0, 0)`, and its value is\n\
-                 held to it. **A `state` that states its fiber may leave its\n\
-                 default out**, `state cons: Array<Conserved, 1>`, and an `init`\n\
-                 block writes its initial value; one stating neither is not\n\
-                 written.",
+                 held to it. What a default or an initializer may read, analysis\n\
+                 states.",
                 {
-                    let typed = || optional(seq(vec![":".into(), field("type", sym("type_annotation"))]));
-                    let value = || {
+                    let port = |kind: &str| {
                         vec![
+                            field("kind", kind),
+                            field("name", sym("identifier")),
+                            optional(seq(vec![":".into(), field("type", sym("type_annotation"))])),
                             expecting("=", Stated::PortValue.label()),
                             nl(),
                             field("value", expr()),
                         ]
                     };
-                    let mut param = vec![field("kind", PARAM), field("name", sym("identifier")), typed()];
-                    param.extend(value());
-                    let state = seq(vec![
-                        field("kind", "state"),
-                        field("name", sym("identifier")),
-                        choice(vec![
-                            seq(vec![
-                                ":".into(),
-                                field("type", sym("type_annotation")),
-                                optional(seq(vec!["=".into(), nl(), field("value", expr())])),
-                            ]),
-                            seq(value()),
-                        ]),
-                    ]);
-                    choice(vec![seq(param), state])
+                    choice(vec![seq(port(PARAM)), seq(port("state"))])
                 },
             ),
             def(
@@ -1491,35 +1476,6 @@ fn build() -> Grammar {
                     "step".into(),
                     nl(),
                     expecting(field("body", sym("step_body")), Stated::UpdateBody.label()),
-                ]),
-            ),
-            def(
-                "init_block",
-                "`init { param n = 100 … cons <- initial }` — a run's\n\
-                 construction: the Params a run is made from, written as\n\
-                 top-level Params are, `:=` locals and the `<-` writes that give\n\
-                 States their initial values. What its calculations may read,\n\
-                 that a document holds one, and that it gives each State one\n\
-                 initial value, a later analysis stage states.",
-                seq(vec![
-                    "init".into(),
-                    nl(),
-                    expecting(field("body", sym("init_body")), Stated::InitBody.label()),
-                ]),
-            ),
-            def(
-                "init_body",
-                "An `init` block's braces: `param` declarations, `:=` locals and\n\
-                 `<-` writes in source order. A `state` declared here is not part\n\
-                 of the block, which source normalization states.",
-                seq(vec![
-                    "{".into(),
-                    items(choice(vec![
-                        sym("port_declaration"),
-                        sym("local"),
-                        sym("write"),
-                    ])),
-                    "}".into(),
                 ]),
             ),
             def(
@@ -2550,7 +2506,7 @@ fn build() -> Grammar {
             ),
             def(
                 "state_local",
-                "`state name := init` — a local transient port, declared inside a\n\
+                "`state name := expr` — a local transient port, declared inside a\n\
                  block or a function body. It states an\n\
                  optional fiber after `:` as every other binding site does\n\
                 .",

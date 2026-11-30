@@ -102,7 +102,6 @@ module.exports = grammar({
         $.kind_declaration,
         $.protocol_declaration,
         $.step_block,
-        $.init_block,
         $.run_block,
         $.bare_expression,
         $.pattern_binding,
@@ -273,13 +272,12 @@ module.exports = grammar({
       ),
 
     // `param name = expr` / `state name: T = expr` — a `param` belongs
-    // to the text and always holds its value; a `state` belongs to the
-    // run. A port states an optional fiber after `:`,
+    // to the text and its value is its default; a `state` belongs to
+    // the run and its value is its initializer, which may be a braced
+    // body. A port states an optional fiber after `:`,
     // `state x: Vector<Real, 2>|None = vec(0, 0)`, and its value is
-    // held to it. **A `state` that states its fiber may leave its
-    // default out**, `state cons: Array<Conserved, 1>`, and an `init`
-    // block writes its initial value; one stating neither is not
-    // written.
+    // held to it. What a default or an initializer may read, analysis
+    // states.
     port_declaration: ($) =>
       choice(
         seq(
@@ -292,14 +290,9 @@ module.exports = grammar({
         seq(
           field("kind", "state"),
           field("name", $.identifier),
-          choice(
-            seq(
-              ":",
-              field("type", $.type_annotation),
-              optional(seq("=", field("value", $._expression))),
-            ),
-            seq("=", field("value", $._expression)),
-          ),
+          optional(seq(":", field("type", $.type_annotation))),
+          "=",
+          field("value", $._expression),
         ),
       ),
 
@@ -745,36 +738,6 @@ module.exports = grammar({
     // or `step { if done(u) { :exit } else { u <- advance(u) } }` an
     // update whose chosen arm commits writes or runs commands.
     step_block: ($) => seq("step", field("body", $.step_body)),
-
-    // `init { param n = 100 … cons <- initial }` — a run's
-    // construction: the Params a run is made from, written as
-    // top-level Params are, `:=` locals and the `<-` writes that give
-    // States their initial values. What its calculations may read,
-    // that a document holds one, and that it gives each State one
-    // initial value, a later analysis stage states.
-    init_block: ($) => seq("init", field("body", $.init_body)),
-
-    // An `init` block's braces: `param` declarations, `:=` locals and
-    // `<-` writes in source order. A `state` declared here is not part
-    // of the block, which source normalization states.
-    init_body: ($) =>
-      seq(
-        "{",
-        repeat(choice(",", $._newline)),
-        optional(
-          seq(
-            choice($.port_declaration, $.local, $.write),
-            repeat(
-              seq(
-                repeat1(choice(",", $._newline)),
-                choice($.port_declaration, $.local, $.write),
-              ),
-            ),
-            repeat(choice(",", $._newline)),
-          ),
-        ),
-        "}",
-      ),
 
     // `run { :zones size(cons) }` — the configuration a document
     // supplies a run: session commands a fresh or restored run takes
@@ -2729,7 +2692,7 @@ module.exports = grammar({
         field("value", $._expression),
       ),
 
-    // `state name := init` — a local transient port, declared inside a
+    // `state name := expr` — a local transient port, declared inside a
     // block or a function body. It states an
     // optional fiber after `:` as every other binding site does
     // .

@@ -3872,11 +3872,10 @@ fn a_comment_may_end_the_text_with_or_without_a_newline() {
     );
 }
 
-/// A State declares a type, a default or both; one without a default has its
-/// initial value written in an `init` block, which analysis checks.
+/// A State states an optional type and always its initializer.
 #[test]
-fn a_state_declares_a_type_a_default_or_both() {
-    let source = "state iter: Int = 0\nstate cons: Array<Conserved, 1>\nstate t = 0.5\n";
+fn a_state_states_an_optional_type_and_its_initializer() {
+    let source = "state iter: Int = 0\nstate t = 0.5\n";
     let parsed = document(source);
     let states: Vec<_> = parsed
         .items
@@ -3888,44 +3887,75 @@ fn a_state_declares_a_type_a_default_or_both() {
                     .annotation
                     .as_ref()
                     .map(|annotation| spelled(source, annotation.span)),
-                state
-                    .default
-                    .as_ref()
-                    .map(|default| spelled(source, default.span)),
+                spelled(source, state.initializer.span),
             ),
             _ => panic!("{item:?}"),
         })
         .collect();
-    assert_eq!(
-        states,
-        [
-            ("iter", Some("Int"), Some("0")),
-            ("cons", Some("Array<Conserved, 1>"), None),
-            ("t", None, Some("0.5")),
-        ]
-    );
-    assert_eq!(
-        spelled(source, parsed.items[1].span),
-        "state cons: Array<Conserved, 1>"
-    );
-    // a State stating neither a type nor a default is not written
-    let errors = ast::parse_document("state x").unwrap_err();
-    assert!(
-        matches!(
-            errors.as_slice(),
-            [Error::Grammar(cartan_syntax::Diagnostic {
-                kind: cartan_syntax::DiagnosticKind::Stated {
+    assert_eq!(states, [("iter", Some("Int"), "0"), ("t", None, "0.5")]);
+    assert_eq!(spelled(source, parsed.items[0].span), "state iter: Int = 0");
+    // a State carries documentation, as a binding does
+    let parsed = document("x = 1\n\"\"\"The mesh.\"\"\"\nstate cons: Array<Real, 1> = mesh(x)");
+    assert_eq!(parsed.items[1].prose.as_ref().unwrap().text, "The mesh.");
+}
+
+/// A State without `=` and its initializer is the grammar diagnostic a Param
+/// without its value is, whether or not it states a type.
+#[test]
+fn a_state_without_an_initializer_is_refused() {
+    for source in ["state cons: Array<Conserved, 1>", "state x", "param n: Int"] {
+        let errors = ast::parse_document(source).unwrap_err();
+        let [Error::Grammar(cartan_syntax::Diagnostic {
+            kind:
+                cartan_syntax::DiagnosticKind::Stated {
                     rule: cartan_syntax::Rule::PortValue,
+                    fields,
                     ..
                 },
-                ..
-            })]
-        ),
-        "{errors:?}"
-    );
-    // a State carries documentation, as a binding does
-    let parsed = document("x = 1\n\"\"\"The mesh.\"\"\"\nstate cons: Array<Real, 1>");
-    assert_eq!(parsed.items[1].prose.as_ref().unwrap().text, "The mesh.");
+            ..
+        })] = errors.as_slice()
+        else {
+            panic!("{source:?}: {errors:?}")
+        };
+        let written = |name: &str| {
+            fields
+                .iter()
+                .find(|field| field.name == name)
+                .map(|field| spelled(source, field.span))
+        };
+        let (kind, name) = source.split_once(' ').unwrap();
+        let name = name.split(':').next().unwrap();
+        assert_eq!(
+            (written("kind"), written("name")),
+            (Some(kind), Some(name)),
+            "{source:?}"
+        );
+    }
+}
+
+/// A State's initializer may be a braced body of locals and one result,
+/// whose span is the initializer's.
+#[test]
+fn a_state_initializer_may_be_a_block() {
+    let source =
+        "param n = 4\nstate cells: Array<Int, 1> = {\n    m := 2 * n\n    for i in 0..m { i }\n}\n";
+    let parsed = document(source);
+    let ItemKind::State(state) = &parsed.items[1].kind else {
+        panic!("{:?}", parsed.items)
+    };
+    assert_eq!(state.name.text, "cells");
+    let ExprKind::Body(body) = &state.initializer.kind else {
+        panic!("{:?}", state.initializer)
+    };
+    assert_eq!(body.span, state.initializer.span);
+    assert!(spelled(source, body.span).starts_with("{\n    m := 2 * n"));
+    assert!(spelled(source, body.span).ends_with('}'));
+    let [BodyItem::Local(local), BodyItem::Result(result)] = body.items.as_slice() else {
+        panic!("{:?}", body.items)
+    };
+    assert_eq!(spelled(source, local.span), "m := 2 * n");
+    assert!(matches!(result.kind, ExprKind::For(_)));
+    assert_eq!(parsed.items[1].span.end, source.len() - 1);
 }
 
 /// A line opening with `(` begins an item: a paren can begin an
@@ -4735,55 +4765,6 @@ fn a_step_body_refuses_items_outside_its_forms() {
     );
 }
 
-/// The document's items of one kind, in source order.
-fn inits(document: &Document) -> Vec<&Init> {
-    document
-        .items
-        .iter()
-        .filter_map(|item| match &item.kind {
-            ItemKind::Init(init) => Some(init),
-            _ => None,
-        })
-        .collect()
-}
-
-#[test]
-fn an_init_block_keeps_its_params_locals_and_writes_in_order() {
-    let source = "state cons = 0\ninit {\n    param n = 100\n    param ic: IC = IC(Steady)\n    initial := initial_cons(n, ic)\n    cons <- initial\n}\n";
-    let parsed = document(source);
-    let [init] = inits(&parsed)[..] else {
-        panic!("{:?}", parsed.items)
-    };
-    assert!(spelled(source, init.body_span).starts_with("{\n    param n"));
-    let [InitItem::Param(n), InitItem::Param(ic), InitItem::Local(local), InitItem::Write(write)] =
-        init.items.as_slice()
-    else {
-        panic!("{:?}", init.items)
-    };
-    assert_eq!(n.kind, BindingKind::Parameter);
-    assert!(matches!(&n.pattern.kind, PatternKind::Name(name) if name.text == "n"));
-    assert_eq!(spelled(source, n.value.span), "100");
-    // the typed initial-condition choice is the existing unit-variant
-    // constructor: a named head applied to a bare name stays a call
-    assert!(ic.annotation.is_some());
-    assert!(matches!(
-        &ic.value.kind,
-        ExprKind::Call { arguments, .. } if spelled(source, arguments[0].span) == "Steady"
-    ));
-    assert_eq!(
-        spelled(source, local.span),
-        "initial := initial_cons(n, ic)"
-    );
-    assert_eq!(write.target.text, "cons");
-    assert_eq!(spelled(source, write.span), "cons <- initial");
-    // a payload variant is the constructor with its component
-    let parsed = document("init { param ic = IC(Shock: 2.0) }");
-    let [InitItem::Param(ic)] = inits(&parsed)[0].items.as_slice() else {
-        panic!()
-    };
-    assert!(matches!(&ic.value.kind, ExprKind::Construct { .. }));
-}
-
 #[test]
 fn a_run_block_keeps_its_commands_in_order() {
     let source = "run {\n    :zones size(cons)\n    :zones off\n}\n";
@@ -4813,52 +4794,26 @@ fn a_run_block_keeps_its_commands_in_order() {
 }
 
 #[test]
-fn init_and_run_blocks_refuse_what_they_do_not_hold() {
-    // a State is declared at the top level, not constructed in place
-    let source = "init {\n    param n = 1\n    state x = n\n}";
-    let errors = ast::parse_document(source).unwrap_err();
-    let [Error::Form(FormDiagnostic {
-        kind: FormDiagnosticKind::UnsupportedConstruct { .. },
-        span,
-    })] = errors.as_slice()
-    else {
-        panic!("{errors:?}")
-    };
-    assert_eq!(spelled(source, *span), "state x = n");
-    for source in [
-        "init { :exit }",
-        "init { 1 + 2 }",
-        "run { u <- 1 }",
-        "run { x := 1 }",
-        "init = 3",
-        "run(x) = x",
-    ] {
+fn a_run_block_refuses_what_it_does_not_hold() {
+    for source in ["run { u <- 1 }", "run { x := 1 }", "run = 3", "run(x) = x"] {
         let errors = ast::parse_document(source).unwrap_err();
         assert!(
             matches!(errors.as_slice(), [Error::Grammar(_), ..]),
             "{source:?}: {errors:?}"
         );
     }
-    // that a document holds one init block, analysis states
-    let parsed = document("init { param a = 1 }\ninit { param b = 2 }");
-    assert_eq!(inits(&parsed).len(), 2);
     // documentation stands before a declaration, not a block
-    for source in [
-        "\"\"\"Make it.\"\"\"\ninit {}",
-        "\"\"\"Run it.\"\"\"\nrun {}",
-    ] {
-        let errors = ast::parse_document(&format!("x = 1\n{source}")).unwrap_err();
-        assert!(
-            matches!(
-                errors.as_slice(),
-                [Error::Form(FormDiagnostic {
-                    kind: FormDiagnosticKind::MisplacedDocumentation { .. },
-                    ..
-                })]
-            ),
-            "{source:?}: {errors:?}"
-        );
-    }
+    let errors = ast::parse_document("x = 1\n\"\"\"Run it.\"\"\"\nrun {}").unwrap_err();
+    assert!(
+        matches!(
+            errors.as_slice(),
+            [Error::Form(FormDiagnostic {
+                kind: FormDiagnosticKind::MisplacedDocumentation { .. },
+                ..
+            })]
+        ),
+        "{errors:?}"
+    );
 }
 
 /// A command is given a parameter and its value, one value or nothing;

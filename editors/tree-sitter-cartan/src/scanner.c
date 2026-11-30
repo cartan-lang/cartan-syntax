@@ -47,7 +47,6 @@ static const char *const KEYWORDS[] = {
   "for",
   "if",
   "in",
-  "init",
   "kind",
   "match",
   "namespace",
@@ -305,11 +304,11 @@ static int continuation_at(TSLexer *lexer) {
     switch (read_word(lexer)) {
       case 5:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_0 : NO_CONTINUATION;
-      case 20:
+      case 19:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       case 1:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
-      case 33:
+      case 32:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_4 : NO_CONTINUATION;
       case 3:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
@@ -369,14 +368,14 @@ static bool begins_expression(Next next) {
     case 9:
     case 10:
     case 11:
-    case 15:
+    case 14:
+    case 16:
     case 17:
-    case 18:
-    case 22:
-    case 24:
+    case 21:
+    case 23:
+    case 27:
     case 28:
     case 29:
-    case 30:
       return true;
     case 0:
       return true;
@@ -409,9 +408,9 @@ static bool continues_expression(Next next) {
     switch (next.keyword) {
     case 1:
     case 3:
-    case 20:
-    case 22:
-    case 33:
+    case 19:
+    case 21:
+    case 32:
       return true;
     case 0:
       return false;
