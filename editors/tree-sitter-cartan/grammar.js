@@ -280,11 +280,6 @@ module.exports = grammar({
     // default out**, `state cons: Array<Conserved, 1>`, and an `init`
     // block writes its initial value; one stating neither is not
     // written.
-    //
-    // **A parenthetical after the declaration states when the state is
-    // locked**: `state res: Int = 100 (locked when
-    // physics != none)`. It belongs to a `state`: a `param` is fixed
-    // over a run, so a lock has nothing to guard there.
     port_declaration: ($) =>
       choice(
         seq(
@@ -305,23 +300,8 @@ module.exports = grammar({
             ),
             seq("=", field("value", $._expression)),
           ),
-          optional(field("lock", $.lock_clause)),
         ),
       ),
-
-    // `(locked when physics != none)` — the parenthetical a `state`
-    // writes after its declaration to state the condition under which
-    // it is locked. The condition is an ordinary Bool
-    // expression of the document, elaborated into the graph like any
-    // other and read live, so a lock states itself at the declaration
-    // rather than being inferred from what a run did.
-    //
-    // **Inside its parens the clause breaks where it likes**, as any
-    // bracketed run does. The `(` stands on the declaration's line: a line
-    // opening with `(` begins an item, since a paren can begin an
-    // expression and so never continues the line above.
-    lock_clause: ($) =>
-      seq("(", "locked", "when", field("condition", $._expression), ")"),
 
     // `fiber Cons = (D: Real, S: Vector<Real, 2>, tau: Real)` and
     // `fiber Shape = (A: Real | B: Vector<Real, 3>)` — a fiber
@@ -2013,7 +1993,6 @@ module.exports = grammar({
             field("function", "periodic"),
             field("arguments", $.argument_list),
           ),
-          seq(field("function", "locked"), field("arguments", $.argument_list)),
           prec.dynamic(
             2,
             seq(

@@ -142,28 +142,16 @@ pub struct Binding {
     pub value: Expr,
 }
 
-/// `state name: T = e (locked when c)`: a State, its stated type, its default
-/// and its lock clause. A State declares a type, a default or both; one
-/// declared without a default has its initial value written in an `init`
-/// block. That a default is closed, and that each State has exactly one
-/// initial value, analysis states.
+/// `state name: T = e`: a State, its stated type and its default. A State
+/// declares a type, a default or both; one declared without a default has its
+/// initial value written in an `init` block. That a default is closed, and
+/// that each State has exactly one initial value, analysis states.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct StateDeclaration {
     pub name: Name,
     pub annotation: Option<Annotation>,
     pub default: Option<Expr>,
-    pub lock: Option<Lock>,
-}
-
-/// `(locked when condition)`: the condition, an ordinary expression, under
-/// which a State is locked. Syntax states no locking semantics. `span` covers
-/// the parentheses.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Lock {
-    pub condition: Box<Expr>,
-    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

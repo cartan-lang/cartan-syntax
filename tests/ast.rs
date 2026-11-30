@@ -3876,7 +3876,7 @@ fn a_comment_may_end_the_text_with_or_without_a_newline() {
 /// initial value written in an `init` block, which analysis checks.
 #[test]
 fn a_state_declares_a_type_a_default_or_both() {
-    let source = "state iter: Int = 0\nstate cons: Array<Conserved, 1>\nstate t = 0.5\nstate held: Real (locked when running)\n";
+    let source = "state iter: Int = 0\nstate cons: Array<Conserved, 1>\nstate t = 0.5\n";
     let parsed = document(source);
     let states: Vec<_> = parsed
         .items
@@ -3892,7 +3892,6 @@ fn a_state_declares_a_type_a_default_or_both() {
                     .default
                     .as_ref()
                     .map(|default| spelled(source, default.span)),
-                state.lock.is_some(),
             ),
             _ => panic!("{item:?}"),
         })
@@ -3900,10 +3899,9 @@ fn a_state_declares_a_type_a_default_or_both() {
     assert_eq!(
         states,
         [
-            ("iter", Some("Int"), Some("0"), false),
-            ("cons", Some("Array<Conserved, 1>"), None, false),
-            ("t", None, Some("0.5"), false),
-            ("held", Some("Real"), None, true),
+            ("iter", Some("Int"), Some("0")),
+            ("cons", Some("Array<Conserved, 1>"), None),
+            ("t", None, Some("0.5")),
         ]
     );
     assert_eq!(
@@ -3930,117 +3928,11 @@ fn a_state_declares_a_type_a_default_or_both() {
     assert_eq!(parsed.items[1].prose.as_ref().unwrap().text, "The mesh.");
 }
 
-/// A State's lock clause is carried with its condition rather than refused or
-/// dropped, and its condition is normalized as any other expression.
+/// A line opening with `(` begins an item: a paren can begin an
+/// expression, so it never continues the line above as a call.
 #[test]
-fn a_state_carries_its_lock_clause_and_condition() {
-    let source = "state nj = 200 (locked when cons != none)\n\
-                  state time: Real|None = none (locked when\n  running)\n\
-                  param n = 1\n";
-    let document = document(source);
-    let text = |span: Span| &source[span.start..span.end];
-    let locks: Vec<_> = document
-        .items
-        .iter()
-        .map(|item| match &item.kind {
-            ItemKind::State(state) => {
-                let lock = state.lock.as_ref().unwrap();
-                // The item covers the clause; the default does not.
-                assert_eq!(item.span.end, lock.span.end);
-                assert!(state.default.as_ref().unwrap().span.end < lock.span.start);
-                Some((text(lock.span), text(lock.condition.span)))
-            }
-            // A Param is a binding, which has no lock.
-            ItemKind::Binding(binding) if binding.kind == BindingKind::Parameter => None,
-            _ => panic!("{item:?}"),
-        })
-        .collect();
-    assert_eq!(
-        locks,
-        [
-            Some(("(locked when cons != none)", "cons != none")),
-            Some(("(locked when\n  running)", "running")),
-            None,
-        ]
-    );
-    let ItemKind::State(StateDeclaration {
-        lock: Some(lock), ..
-    }) = &document.items[0].kind
-    else {
-        panic!()
-    };
-    assert!(matches!(
-        lock.condition.kind,
-        ExprKind::Binary {
-            operator: BinaryOperator::NotEqual,
-            ..
-        }
-    ));
-    // A malformed condition is the condition's own form diagnostic.
-    let source = "state n = 1 (locked when 1 < 2 < 3)";
-    let errors = ast::parse_document(source).unwrap_err();
-    let [Error::Form(FormDiagnostic {
-        kind: FormDiagnosticKind::ComparisonChain,
-        span,
-    })] = errors.as_slice()
-    else {
-        panic!("{errors:?}")
-    };
-    assert_eq!(&source[span.start..span.end], "1 < 2 < 3");
-    // A clause without `when` and a condition never reaches the tree.
-    for (source, at) in [
-        ("state n = 1 (locked)", 19),
-        ("state n = 1 (locked when)", 24),
-    ] {
-        let errors = ast::parse_document(source).unwrap_err();
-        assert!(
-            matches!(
-                errors.as_slice(),
-                [Error::Grammar(cartan_syntax::Diagnostic {
-                    kind: cartan_syntax::DiagnosticKind::Stated {
-                        rule: cartan_syntax::Rule::LockCondition,
-                        ..
-                    },
-                    span: Span { start, .. },
-                    ..
-                })] if *start == at
-            ),
-            "{source:?}: {errors:?}"
-        );
-    }
-}
-
-/// The lock clause breaks anywhere inside its parentheses, as a bracketed run
-/// does, but its `(` stays on the initial's line: a line opening with `(`
-/// begins an item, so a parenthesized item after a declaration stays one.
-#[test]
-fn a_lock_clause_breaks_only_inside_its_parentheses() {
-    for source in [
-        "state s = 0 (\n  locked when c\n)",
-        "state s = 0 (locked when c\n)",
-        "state s = 0 (locked\n  when c)",
-        "state s = 0 (locked when\n  c)",
-    ] {
-        let document = document(source);
-        let ItemKind::State(StateDeclaration {
-            lock: Some(lock), ..
-        }) = &document.items[0].kind
-        else {
-            panic!("{source:?}: {document:?}")
-        };
-        assert!(source[lock.span.start..].starts_with('('), "{source:?}");
-        assert_eq!(lock.span.end, source.len(), "{source:?}");
-        assert_eq!(
-            &source[lock.condition.span.start..lock.condition.span.end],
-            "c"
-        );
-    }
-    let errors = ast::parse_document("state s = 0\n  (locked when c)").unwrap_err();
-    assert!(
-        matches!(errors.as_slice(), [Error::Grammar(_)]),
-        "{errors:?}"
-    );
-    let source = "state s = f\n(a)";
+fn a_line_opening_with_a_paren_begins_an_item() {
+    let source = "x = f\n(a)";
     let errors = ast::parse_document(source).unwrap_err();
     let [Error::Form(FormDiagnostic {
         kind: FormDiagnosticKind::UnsupportedConstruct { kind },

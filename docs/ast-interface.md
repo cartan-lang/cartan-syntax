@@ -62,7 +62,7 @@ The source constructs are:
 
 | Area | Supported source representation |
 | --- | --- |
-| Items | Imports, ordinary and `param` bindings, `state` declarations with an optional default and their lock clauses, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks, and `init` and `run` blocks; documentation strings on the document and on declarations. |
+| Items | Imports, ordinary and `param` bindings, `state` declarations with an optional default, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks, and `init` and `run` blocks; documentation strings on the document and on declarations. |
 | Functions | Named equations and `fn` expressions share ordered parameters with patterns and optional value or function-signature annotations. |
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
@@ -102,27 +102,13 @@ Support beyond the listed forms and interfaces below is not implied.
 
 A `param` declaration is a `Binding` of kind `Parameter`, and a binding
 always holds its value. A `state` declaration is
-`ItemKind::State(StateDeclaration { name, annotation, default, lock })`: it
+`ItemKind::State(StateDeclaration { name, annotation, default })`: it
 states a type, a default or both, `state iter: Int = 0`,
 `state cons: Array<Conserved, 1>` or `state t = 0.5`. One stating neither is the
 grammar diagnostic `Rule::PortValue`, as a Param without its value is. A State
 declared without a default has its initial value written in an
 [`init` block](#init-and-run-blocks); that a default is closed, and that each
 State has exactly one initial value, analysis checks.
-
-The lock clause written after a `state` declaration,
-`state cons = initial (locked when running)` or
-`state held: Real (locked when running)`, is
-`StateDeclaration.lock: Some(Lock { condition, span })`: the condition is an
-ordinary expression with its own span, normalized and refused like any other,
-and the clause span covers the parentheses. The grammar admits at most one
-clause, on a `state` declaration only, always with `when` and a condition;
-`(locked)` and `(locked when)` are the grammar diagnostic `Rule::LockCondition`.
-The clause may break anywhere inside its parentheses, but its `(` stands on the
-declaration's line: a line opening with `(` begins a new item, since a
-parenthesis can begin an expression. A Param and an ordinary binding have no
-lock. Syntax states no locking semantics: what a lock forbids belongs to
-analysis.
 
 ## Imports and qualified names
 

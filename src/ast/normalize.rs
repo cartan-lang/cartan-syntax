@@ -531,16 +531,6 @@ impl Reader<'_> {
             .transpose()
     }
 
-    /// `(locked when condition)`; the grammar states a clause without `when`
-    /// and a condition, so a `lock_clause` always holds both.
-    fn lock(&self, node: &Node) -> Result<Lock> {
-        shape(node, &["condition"], &[])?;
-        Ok(Lock {
-            condition: Box::new(self.expr(field(node, "condition")?)?),
-            span: span(node),
-        })
-    }
-
     fn item(&self, node: &Node) -> Result<Item> {
         let kind = match node.kind.as_str() {
             "use_declaration" => {
@@ -670,9 +660,9 @@ impl Reader<'_> {
             .is_some_and(|kind| self.text(kind) == "state")
     }
 
-    /// A `state` declaration: its name, stated type, default and lock clause.
+    /// A `state` declaration: its name, stated type and default.
     fn state(&self, node: &Node) -> Result<StateDeclaration> {
-        shape(node, &["name", "type", "kind", "value", "lock"], &[])?;
+        shape(node, &["name", "type", "kind", "value"], &[])?;
         Ok(StateDeclaration {
             name: self.name(field(node, "name")?)?,
             annotation: self.optional_annotation(node, SignaturePosition::Binding)?,
@@ -680,7 +670,6 @@ impl Reader<'_> {
                 .child("value")
                 .map(|value| self.expr(value))
                 .transpose()?,
-            lock: node.child("lock").map(|lock| self.lock(lock)).transpose()?,
         })
     }
 

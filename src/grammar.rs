@@ -47,7 +47,7 @@
 use std::sync::OnceLock;
 
 use crate::diagnostic::{Comprehension, Rule as Stated};
-use crate::lexer::{LOCKED, NAMESPACE, PARAM, PERIODIC, WHEN};
+use crate::lexer::{NAMESPACE, PARAM, PERIODIC};
 use treegram::pattern::{self as p, Pat};
 use treegram::*;
 
@@ -1036,12 +1036,7 @@ fn build() -> Grammar {
                  held to it. **A `state` that states its fiber may leave its\n\
                  default out**, `state cons: Array<Conserved, 1>`, and an `init`\n\
                  block writes its initial value; one stating neither is not\n\
-                 written.\n\
-                 \n\
-                 **A parenthetical after the declaration states when the state is\n\
-                 locked**: `state res: Int = 100 (locked when\n\
-                 physics != none)`. It belongs to a `state`: a `param` is fixed\n\
-                 over a run, so a lock has nothing to guard there.",
+                 written.",
                 {
                     let typed = || optional(seq(vec![":".into(), field("type", sym("type_annotation"))]));
                     let value = || {
@@ -1064,41 +1059,9 @@ fn build() -> Grammar {
                             ]),
                             seq(value()),
                         ]),
-                        optional(field("lock", sym("lock_clause"))),
                     ]);
                     choice(vec![seq(param), state])
                 },
-            ),
-            def(
-                "lock_clause",
-                "`(locked when physics != none)` — the parenthetical a `state`\n\
-                 writes after its declaration to state the condition under which\n\
-                 it is locked. The condition is an ordinary Bool\n\
-                 expression of the document, elaborated into the graph like any\n\
-                 other and read live, so a lock states itself at the declaration\n\
-                 rather than being inferred from what a run did.\n\
-                 \n\
-                 **Inside its parens the clause breaks where it likes**, as any\n\
-                 bracketed run does. The `(` stands on the declaration's line: a line\n\
-                 opening with `(` begins an item, since a paren can begin an\n\
-                 expression and so never continues the line above.",
-                seq(vec![
-                    "(".into(),
-                    nl(),
-                    LOCKED.into(),
-                    nl(),
-                    expecting(
-                        WHEN,
-                        Stated::LockCondition.label(),
-                    ),
-                    nl(),
-                    expecting(
-                        field("condition", expr()),
-                        Stated::LockCondition.label(),
-                    ),
-                    nl(),
-                    ")".into(),
-                ]),
             ),
             def(
                 "fiber_declaration",
@@ -1914,16 +1877,6 @@ fn build() -> Grammar {
                         // head's own text as it does for a name.
                         seq(vec![
                             field("function", Rule::from(PERIODIC)),
-                            field("arguments", sym("argument_list")),
-                        ]),
-                        // **the lock's word heads its own reader**
-                        //: `locked` is reserved, so the
-                        // parenthetical's word and a name never collide,
-                        // and the reader `locked(p)` reads the word as
-                        // the head it is, the call arm taking the head's
-                        // own text as it does for a name.
-                        seq(vec![
-                            field("function", Rule::from(LOCKED)),
                             field("arguments", sym("argument_list")),
                         ]),
                         prec_dynamic(

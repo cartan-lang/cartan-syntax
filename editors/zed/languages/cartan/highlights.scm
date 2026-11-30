@@ -14,7 +14,6 @@
   "in"
   "init"
   "kind"
-  "locked"
   "match"
   "namespace"
   "not"
@@ -30,7 +29,6 @@
   "tap"
   "texture"
   "use"
-  "when"
   "while"
   "with"
 ] @keyword

@@ -160,8 +160,6 @@ pub enum Rule {
     NamespaceItem,
     /// A port with no `=` and initial value.
     PortValue,
-    /// A lock clause with no `when` and condition.
-    LockCondition,
     /// A fiber declaration declaring no components or variants.
     FiberDeclares,
     /// A kind declaration with no name.
@@ -236,7 +234,6 @@ impl Rule {
         Rule::HoleFiber,
         Rule::NamespaceItem,
         Rule::PortValue,
-        Rule::LockCondition,
         Rule::FiberDeclares,
         Rule::KindName,
         Rule::KindEquals,
@@ -313,7 +310,6 @@ impl Rule {
             | Rule::MixedSeparators
             | Rule::ComprehensionIn(_)
             | Rule::NamespaceItem
-            | Rule::LockCondition
             | Rule::PatternValue
             | Rule::AnnotationAlternative
             | Rule::UpdateBody

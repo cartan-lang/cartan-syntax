@@ -22,7 +22,7 @@ pub mod prompt;
 pub mod selection;
 
 pub use diagnostic::{Comprehension, Diagnostic, DiagnosticKind, Field, Rule, Span, Unclosed};
-pub use lexer::{KEYWORDS, LOCKED, NAMESPACE, PARAM, PERIODIC, WHEN};
+pub use lexer::{KEYWORDS, NAMESPACE, PARAM, PERIODIC};
 pub use treegram::Node;
 
 /// **The deepest a syntax tree may nest**: the nodes on the longest path from
