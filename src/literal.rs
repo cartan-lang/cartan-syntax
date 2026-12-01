@@ -89,15 +89,26 @@ pub enum AssignmentError {
 pub fn parse_literal(text: &str, width: RealWidth) -> Result<Literal, LiteralError> {
     let expr = ast::parse_expression(text).map_err(LiteralError::Syntax)?;
     let span = expr.span;
+    let number = |digits: &str, negative| {
+        let written = || text[span.start..span.end].into();
+        signed_number(digits, negative, width).map_err(|error| match error {
+            NumberError::IntRange => LiteralError::IntRange {
+                written: written(),
+                span,
+            },
+            NumberError::RealRange => LiteralError::RealRange {
+                written: written(),
+                span,
+            },
+        })
+    };
     match expr.kind {
-        ExprKind::Number(written) => literal_number(&written, false, width, span),
+        ExprKind::Number(written) => number(&written, false),
         ExprKind::Unary {
             operator: operator @ (UnaryOperator::Negate | UnaryOperator::Plus),
             operand,
         } => match &operand.kind {
-            ExprKind::Number(written) => {
-                literal_number(written, operator == UnaryOperator::Negate, width, span)
-            }
+            ExprKind::Number(written) => number(written, operator == UnaryOperator::Negate),
             _ => Err(LiteralError::NotLiteral { span }),
         },
         ExprKind::Bool(value) => Ok(Literal::Bool(value)),
@@ -192,22 +203,4 @@ pub fn signed_number(
         .and_then(|value| i32::try_from(value).ok())
         .map(Literal::Int)
         .ok_or(NumberError::IntRange)
-}
-
-fn literal_number(
-    written: &str,
-    negative: bool,
-    width: RealWidth,
-    span: Span,
-) -> Result<Literal, LiteralError> {
-    signed_number(written, negative, width).map_err(|error| match error {
-        NumberError::IntRange => LiteralError::IntRange {
-            written: written.into(),
-            span,
-        },
-        NumberError::RealRange => LiteralError::RealRange {
-            written: written.into(),
-            span,
-        },
-    })
 }

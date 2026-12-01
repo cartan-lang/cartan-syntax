@@ -74,13 +74,18 @@ fn assignments_name_a_param_and_index_the_whole_text() {
         );
     }
     let Err(AssignmentError::Value {
-        error: LiteralError::RealRange { span, .. },
+        error: LiteralError::RealRange { written, span },
         ..
-    }) = parse_assignment("dt=1e99", F32)
+    }) = parse_assignment("dt=-1e99", F32)
     else {
         panic!()
     };
-    assert_eq!((span.start, span.end), (3, 7));
+    assert_eq!(written, "-1e99");
+    assert_eq!((span.start, span.end), (3, 8));
+    assert!(matches!(
+        parse_literal("-2147483649", F32),
+        Err(LiteralError::IntRange { written, .. }) if written == "-2147483649"
+    ));
 }
 
 #[test]
