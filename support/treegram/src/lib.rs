@@ -71,5 +71,5 @@ pub use rule::*;
 pub use scanner::scanner;
 pub use sublime::sublime;
 pub use textmate::textmate;
-pub use tree::{line_of, Diag, Field, Node, Said};
+pub use tree::{Diag, Field, Node, Said};
 pub use vim::{ftdetect, vim};

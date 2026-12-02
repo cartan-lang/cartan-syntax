@@ -371,10 +371,6 @@ pub fn prec(n: i32, r: impl Into<Rule>) -> Rule {
     Rule::Prec(n, Box::new(r.into()))
 }
 
-pub fn prec_left(n: i32, r: impl Into<Rule>) -> Rule {
-    Rule::PrecLeft(n, Box::new(r.into()))
-}
-
 pub fn prec_right(n: i32, r: impl Into<Rule>) -> Rule {
     Rule::PrecRight(n, Box::new(r.into()))
 }

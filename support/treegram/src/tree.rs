@@ -176,8 +176,3 @@ impl Diag {
         }
     }
 }
-
-/// The 1-based line a byte position stands on.
-pub fn line_of(src: &str, pos: usize) -> usize {
-    src[..pos.min(src.len())].matches('\n').count() + 1
-}

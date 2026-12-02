@@ -272,49 +272,4 @@ impl Rule {
     pub fn of(label: Label) -> Option<Rule> {
         Rule::ALL.get(label.0 as usize).copied()
     }
-
-    /// **The fields the rule's diagnostic reads**, by the grammar's
-    /// field names, `found` being the text standing where it fired.
-    pub fn reads(self) -> &'static [&'static str] {
-        match self {
-            Rule::ItemEnd
-            | Rule::UseHead
-            | Rule::UseImports
-            | Rule::UseAlias
-            | Rule::WithHoles
-            | Rule::NamespaceName
-            | Rule::KindName
-            | Rule::IfBody
-            | Rule::StepElse
-            | Rule::ConfigAtom
-            | Rule::TemplateClose => &["found"],
-            Rule::HoleArgument
-            | Rule::NamespaceHoles
-            | Rule::NamespaceBrace
-            | Rule::HoleFiber
-            | Rule::FiberDeclares
-            | Rule::KindEquals
-            | Rule::KindRoster
-            | Rule::ComponentType
-            | Rule::StateLocal => &["name"],
-            Rule::PortValue => &["name", "kind"],
-            Rule::BindingValue | Rule::FunctionBody => &["name", "found"],
-            Rule::PrimedCall => &["function"],
-            Rule::FoldSeed => &["keyword"],
-            Rule::FoldBody => &["keyword", "found"],
-            Rule::ArmBody => &["variant"],
-            Rule::ComprehensionBody
-            | Rule::MixedSeparators
-            | Rule::ComprehensionIn(_)
-            | Rule::NamespaceItem
-            | Rule::PatternValue
-            | Rule::AnnotationAlternative
-            | Rule::UpdateBody
-            | Rule::RunBody
-            | Rule::FoldIn
-            | Rule::MatchArms
-            | Rule::TapBody
-            | Rule::TemplateHole => &[],
-        }
-    }
 }
