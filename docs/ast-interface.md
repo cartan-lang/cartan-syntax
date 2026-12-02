@@ -791,12 +791,8 @@ same under a written sign, failing with `NumberError::IntRange` or `RealRange`.
 The compiler converts source numbers through them, so source and `--set` values
 agree at each width.
 
-`literal::parse_assignment(text, width)` splits `NAME=VALUE` at the first `=`. The name
-must be a word that is not a reserved word. Errors are `MissingEquals`,
-`InvalidName` and `Value`, whose literal-error spans index the whole assignment
-text, so a consumer can show the value in place. Whether a value specializes code or
-is passed at run time, and checking it against a param's declared type, belong
-to the consumer.
+Whether a value specializes code or is passed at run time, and checking it
+against a param's declared type, belong to the consumer.
 
 ## Selecting one item
 

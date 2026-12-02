@@ -10,9 +10,7 @@
 //! literals; tagged templates and every other expression are not.
 
 use crate::ast::{self, ExprKind, UnaryOperator};
-use crate::grammar::grammar;
-use crate::{Span, KEYWORDS};
-use treegram::{Body, Rule};
+use crate::Span;
 
 /// The binary width a Real spelling is converted to. It names a conversion
 /// only: which width a run uses, and where, is the caller's to decide.
@@ -65,26 +63,6 @@ pub enum LiteralError {
     RealRange { written: String, span: Span },
 }
 
-/// One `NAME=VALUE` assignment.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Assignment {
-    pub name: String,
-    pub value: Literal,
-}
-
-/// Why text is not one `NAME=VALUE` assignment.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum AssignmentError {
-    /// No `=` separates a name from a value.
-    MissingEquals { written: String },
-    /// The text before the first `=` is not a name: empty, not a word, or a
-    /// reserved word.
-    InvalidName { name: String },
-    /// The value is not a literal. Its spans index the whole assignment text,
-    /// so a renderer can show the value in place.
-    Value { name: String, error: LiteralError },
-}
-
 /// Parse `text` as exactly one literal, a Real at `width`.
 pub fn parse_literal(text: &str, width: RealWidth) -> Result<Literal, LiteralError> {
     let expr = ast::parse_expression(text).map_err(LiteralError::Syntax)?;
@@ -116,39 +94,6 @@ pub fn parse_literal(text: &str, width: RealWidth) -> Result<Literal, LiteralErr
         ExprKind::None => Ok(Literal::None),
         _ => Err(LiteralError::NotLiteral { span }),
     }
-}
-
-/// Parse `text` as `NAME=VALUE`, splitting at the first `=`, a Real value at
-/// `width`.
-pub fn parse_assignment(text: &str, width: RealWidth) -> Result<Assignment, AssignmentError> {
-    let Some(equals) = text.find('=') else {
-        return Err(AssignmentError::MissingEquals {
-            written: text.into(),
-        });
-    };
-    let name = &text[..equals];
-    if !is_name(name) {
-        return Err(AssignmentError::InvalidName { name: name.into() });
-    }
-    // Blank the name and `=` so value spans index the whole assignment.
-    let value = format!("{}{}", " ".repeat(equals + 1), &text[equals + 1..]);
-    parse_literal(&value, width)
-        .map(|value| Assignment {
-            name: name.into(),
-            value,
-        })
-        .map_err(|error| AssignmentError::Value {
-            name: name.into(),
-            error,
-        })
-}
-
-fn is_name(text: &str) -> bool {
-    let word = match grammar().def("identifier").map(|def| &def.body) {
-        Some(Body::Rule(Rule::Pat(word))) => word,
-        _ => unreachable!("the grammar's words are the identifier pattern"),
-    };
-    !text.is_empty() && word.longest(text, 0) == Some(text.len()) && !KEYWORDS.contains(&text)
 }
 
 /// Why a number spelling has no value at the Int width or the Real width

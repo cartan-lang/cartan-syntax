@@ -1,6 +1,5 @@
 use cartan_syntax::literal::{
-    number, parse_assignment, parse_literal, signed_number, AssignmentError, Literal, LiteralError,
-    NumberError, Real, RealWidth,
+    number, parse_literal, signed_number, Literal, LiteralError, NumberError, Real, RealWidth,
 };
 
 const F32: RealWidth = RealWidth::F32;
@@ -43,49 +42,14 @@ fn literals_parse_as_source_spells_them() {
             "{text:?}"
         );
     }
-    let Err(LiteralError::Syntax(errors)) = parse_literal("1 +", F32) else {
-        panic!()
-    };
-    assert!(matches!(&errors[0], cartan_syntax::ast::Error::Grammar(d) if d.incomplete));
-}
-
-#[test]
-fn assignments_name_a_param_and_index_the_whole_text() {
-    assert_eq!(
-        parse_assignment("dt=1e-4", F32),
-        Ok(cartan_syntax::literal::Assignment {
-            name: "dt".into(),
-            value: real32(1e-4),
-        })
-    );
-    assert_eq!(
-        parse_assignment("label=\"a=b\"", F32).unwrap().value,
-        Literal::String("a=b".into())
-    );
-    assert!(matches!(
-        parse_assignment("nx", F32),
-        Err(AssignmentError::MissingEquals { .. })
-    ));
-    for name in ["", "if", "2x"] {
-        let text = format!("{name}=1");
-        assert!(
-            matches!(parse_assignment(&text, F32), Err(AssignmentError::InvalidName { name: n }) if n == name),
-            "{text:?}"
-        );
-    }
-    let Err(AssignmentError::Value {
-        error: LiteralError::RealRange { written, span },
-        ..
-    }) = parse_assignment("dt=-1e99", F32)
-    else {
-        panic!()
-    };
-    assert_eq!(written, "-1e99");
-    assert_eq!((span.start, span.end), (3, 8));
     assert!(matches!(
         parse_literal("-2147483649", F32),
         Err(LiteralError::IntRange { written, .. }) if written == "-2147483649"
     ));
+    let Err(LiteralError::Syntax(errors)) = parse_literal("1 +", F32) else {
+        panic!()
+    };
+    assert!(matches!(&errors[0], cartan_syntax::ast::Error::Grammar(d) if d.incomplete));
 }
 
 #[test]
