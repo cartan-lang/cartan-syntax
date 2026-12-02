@@ -66,7 +66,7 @@ pub use lexical::Lexical;
 pub use parse::{parse, Parse};
 pub use pattern::{Dialect, Pat};
 pub use print::{print, print_json};
-pub use query::{NodeType, QueryProblem, Roster};
+pub use query::{NodeType, Roster};
 pub use rule::*;
 pub use scanner::scanner;
 pub use sublime::sublime;

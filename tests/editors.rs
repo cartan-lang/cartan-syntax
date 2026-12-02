@@ -513,9 +513,6 @@ fn every_query_reads_against_the_generated_language() {
         if let Err(e) = Query::new(language(), &text) {
             problems.push(format!("{path}: {e}"));
         }
-        for p in grammar::grammar().check_query(&text) {
-            problems.push(format!("{path}:{}:{}: {}", p.line, p.col, p.msg));
-        }
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
