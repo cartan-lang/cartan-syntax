@@ -38,10 +38,6 @@ pub struct Roster {
     pub anonymous: BTreeSet<String>,
     /// One entry per named node type.
     pub nodes: BTreeMap<String, NodeType>,
-    /// Every field name the grammar states anywhere.
-    pub fields: BTreeSet<String>,
-    /// The named extras, which stand under every node.
-    pub extras: BTreeSet<String>,
 }
 
 // ---- the roster ---------------------------------------------------------
@@ -123,20 +119,12 @@ impl Grammar {
             }
         }
         for n in r.nodes.values() {
-            for (f, types) in &n.fields {
+            for types in n.fields.values() {
                 r.anonymous.extend(types.iter().cloned());
-                r.fields.insert(f.clone());
             }
             r.anonymous.extend(n.children.iter().cloned());
         }
         r.anonymous.retain(|t| !r.named.contains(t));
-        for e in &self.extras {
-            if let Rule::Sym(n) = e {
-                if !is_hidden(n) {
-                    r.extras.insert(n.clone());
-                }
-            }
-        }
         r
     }
 
