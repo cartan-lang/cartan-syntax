@@ -144,11 +144,11 @@ fn braced_branches_and_arms_keep_their_lines() {
 #[test]
 fn a_step_match_keeps_its_arms_commands_and_lines() {
     // the work item's scalar outcome is already formatted
-    let scalar = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            :set cfl = 1\n        }\n    }\n}\n";
+    let scalar = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            cfl <- 1\n        }\n    }\n}\n";
     formats(scalar, scalar);
     formats(
-        "step{match o{ok (v){n<-v},retry{:set cfl=-1\n:exit}}}",
-        "step { match o { ok(v) { n <- v }, retry { :set cfl = -1\n    :exit } } }",
+        "step{match o{ok (v){n<-v},retry{:zones size(u)+1\n:exit}}}",
+        "step { match o { ok(v) { n <- v }, retry { :zones size(u) + 1\n    :exit } } }",
     );
     formats(
         "step {\ndt:=cfl*2\nmatch f(u,dt){\nok(x:p){u<-p}\nelse {:exit}\n}\n}",
@@ -158,16 +158,16 @@ fn a_step_match_keeps_its_arms_commands_and_lines() {
 
 #[test]
 fn a_step_if_keeps_its_branches_and_aligns_its_else_lines() {
-    let written = "step {\n    if done(u) {\n        :exit\n    } else if stalled(u) {\n        :set cfl = 0.5\n    } else {\n        u <- advance(u)\n    }\n}\n";
+    let written = "step {\n    if done(u) {\n        :exit\n    } else if stalled(u) {\n        cfl <- 0.5\n    } else {\n        u <- advance(u)\n    }\n}\n";
     formats(written, written);
     formats(
-        "step{if done(u){:exit}else if stalled(u){:set cfl=0.5}else{u<-advance(u)}}",
-        "step { if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else { u <- advance(u) } }",
+        "step{if done(u){:exit}else if stalled(u){cfl<-0.5}else{u<-advance(u)}}",
+        "step { if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else { u <- advance(u) } }",
     );
     // an `else` opening a line aligns with its `if`, as a conditional's does
     formats(
-        "step {\n  dt:=cfl*2\n  if done(u) { :exit }\n      else if stalled(u,dt) { :set cfl=0.5 }\n  else {\nw:=advance(u,dt)\nu<-w\n}\n}\n",
-        "step {\n    dt := cfl * 2\n    if done(u) { :exit }\n    else if stalled(u, dt) { :set cfl = 0.5 }\n    else {\n        w := advance(u, dt)\n        u <- w\n    }\n}\n",
+        "step {\n  dt:=cfl*2\n  if done(u) { :exit }\n      else if stalled(u,dt) { cfl<-0.5 }\n  else {\nw:=advance(u,dt)\nu<-w\n}\n}\n",
+        "step {\n    dt := cfl * 2\n    if done(u) { :exit }\n    else if stalled(u, dt) { cfl <- 0.5 }\n    else {\n        w := advance(u, dt)\n        u <- w\n    }\n}\n",
     );
 }
 
@@ -198,8 +198,8 @@ fn an_else_arm_keeps_its_newline_separator() {
         "y = match s {\n    elsewhere { 1 }\n    else{ 9 }\n}",
     );
     formats(
-        "step{\r\nmatch s{\r\n ok(v){u<-v}\r\n\r\nelse{:set cfl=1}\r\n}\r\n}\r\n",
-        "step {\r\n    match s {\r\n        ok(v) { u <- v }\r\n\r\n        else{ :set cfl = 1 }\r\n    }\r\n}\r\n",
+        "step{\r\nmatch s{\r\n ok(v){u<-v}\r\n\r\nelse{cfl<-1}\r\n}\r\n}\r\n",
+        "step {\r\n    match s {\r\n        ok(v) { u <- v }\r\n\r\n        else{ cfl <- 1 }\r\n    }\r\n}\r\n",
     );
 }
 

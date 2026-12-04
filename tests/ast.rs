@@ -4495,7 +4495,7 @@ fn step_match(document: &Document) -> (&[Local], &StepMatch) {
 #[test]
 fn a_step_match_keeps_its_arms_writes_and_commands_located() {
     // the work item's scalar outcome, as written there
-    let source = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            :set cfl = 1\n        }\n    }\n}\n";
+    let source = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            :exit\n        }\n    }\n}\n";
     let parsed = document(source);
     let ItemKind::Step(step) = &parsed.items[0].kind else {
         panic!()
@@ -4531,24 +4531,14 @@ fn a_step_match_keeps_its_arms_writes_and_commands_located() {
     let [StepAction::Command(command)] = retry.actions.as_slice() else {
         panic!("{:?}", retry.actions)
     };
-    assert_eq!(spelled(source, command.span), ":set cfl = 1");
-    assert_eq!(command.name.text, "set");
-    assert_eq!(spelled(source, command.name.span), "set");
-    let Some(CommandArgument::Assign {
-        parameter,
-        value,
-        span,
-    }) = &command.argument
-    else {
-        panic!("{:?}", command.argument)
-    };
-    assert_eq!(spelled(source, *span), "cfl = 1");
-    assert_eq!(parameter.text, "cfl");
-    assert_eq!(spelled(source, value.span), "1");
+    assert_eq!(spelled(source, command.span), ":exit");
+    assert_eq!(command.name.text, "exit");
+    assert_eq!(spelled(source, command.name.span), "exit");
+    assert!(command.argument.is_none());
     assert_expr_spans(source, &decision.scrutinee);
 
     // the work item's Array outcome
-    let source = "step {\n    match advance(u, delta) {\n        success(next_u) { u <- next_u }\n        retry { :set delta = 1 }\n    }\n}\n";
+    let source = "step {\n    match advance(u, delta) {\n        success(next_u) { u <- next_u }\n        retry { delta <- 1 }\n    }\n}\n";
     let parsed = document(source);
     let (_, decision) = step_match(&parsed);
     let [success, retry] = decision.arms.as_slice() else {
@@ -4557,19 +4547,15 @@ fn a_step_match_keeps_its_arms_writes_and_commands_located() {
     assert!(
         matches!(success.actions.as_slice(), [StepAction::Write(write)] if write.target.text == "u")
     );
-    assert!(matches!(
-        retry.actions.as_slice(),
-        [StepAction::Command(Command {
-            argument: Some(CommandArgument::Assign { parameter, .. }),
-            ..
-        })] if parameter.text == "delta"
-    ));
+    assert!(
+        matches!(retry.actions.as_slice(), [StepAction::Write(write)] if write.target.text == "delta")
+    );
 }
 
 #[test]
 fn a_mixed_step_arm_keeps_each_action_for_analysis_to_refuse() {
     // the work item's invalid arm: Syntax keeps both, in order and located
-    let source = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        retry {\n            n <- 0\n            :set cfl = 1\n        }\n    }\n}\n";
+    let source = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        retry {\n            n <- 0\n            :exit\n        }\n    }\n}\n";
     let parsed = document(source);
     let (_, decision) = step_match(&parsed);
     let [StepAction::Write(write), StepAction::Command(command)] =
@@ -4578,12 +4564,12 @@ fn a_mixed_step_arm_keeps_each_action_for_analysis_to_refuse() {
         panic!("{:?}", decision.arms[1].actions)
     };
     assert_eq!(spelled(source, write.span), "n <- 0");
-    assert_eq!(spelled(source, command.span), ":set cfl = 1");
+    assert_eq!(spelled(source, command.span), ":exit");
 }
 
 #[test]
 fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
-    let source = "step {\n  dt := cfl * 2\n  [a, b] := pair\n  match advance(u, dt) {\n    ok(x: p, y: q) {\n      w := p + q\n      u <- w\n    }\n    halt { :exit }\n    else {\n      :set cfl = -0.5\n      :exit\n    }\n  }\n}\n";
+    let source = "step {\n  dt := cfl * 2\n  [a, b] := pair\n  match advance(u, dt) {\n    ok(x: p, y: q) {\n      w := p + q\n      u <- w\n    }\n    halt { :exit }\n    else {\n      :zones size(u)\n      :exit\n    }\n  }\n}\n";
     let parsed = document(source);
     let (locals, decision) = step_match(&parsed);
     assert_eq!(locals.len(), 2);
@@ -4608,10 +4594,11 @@ fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
     ));
     let otherwise = decision.otherwise.as_ref().unwrap();
     assert!(spelled(source, otherwise.span).starts_with("else {"));
-    let [StepAction::Command(set), StepAction::Command(exit)] = otherwise.actions.as_slice() else {
+    let [StepAction::Command(zones), StepAction::Command(exit)] = otherwise.actions.as_slice()
+    else {
         panic!("{:?}", otherwise.actions)
     };
-    assert_eq!(spelled(source, set.span), ":set cfl = -0.5");
+    assert_eq!(spelled(source, zones.span), ":zones size(u)");
     assert_eq!(spelled(source, exit.span), ":exit");
     assert_eq!(exit.name.text, "exit");
 }
@@ -4638,7 +4625,7 @@ fn step_if(document: &Document) -> (&[Local], &[StepIfArm], &StepElse) {
 
 #[test]
 fn a_step_if_keeps_its_branches_in_source_order_and_its_else() {
-    let source = "step {\n  dt := cfl * 2\n  if done(u) {\n    :exit\n  } else if stalled(u, dt) {\n    :set cfl = 0.5\n  }\n  else {\n    w := advance(u, dt)\n    u <- w\n  }\n}\n";
+    let source = "step {\n  dt := cfl * 2\n  if done(u) {\n    :exit\n  } else if stalled(u, dt) {\n    cfl <- 0.5\n  }\n  else {\n    w := advance(u, dt)\n    u <- w\n  }\n}\n";
     let parsed = document(source);
     let (locals, branches, otherwise) = step_if(&parsed);
     let [local] = locals else {
@@ -4659,12 +4646,12 @@ fn a_step_if_keeps_its_branches_in_source_order_and_its_else() {
     assert_eq!(spelled(source, stalled.condition.span), "stalled(u, dt)");
     assert_eq!(
         spelled(source, stalled.span),
-        "else if stalled(u, dt) {\n    :set cfl = 0.5\n  }"
+        "else if stalled(u, dt) {\n    cfl <- 0.5\n  }"
     );
-    let [StepAction::Command(set)] = stalled.actions.as_slice() else {
+    let [StepAction::Write(write)] = stalled.actions.as_slice() else {
         panic!("{:?}", stalled.actions)
     };
-    assert_eq!(spelled(source, set.span), ":set cfl = 0.5");
+    assert_eq!(spelled(source, write.span), "cfl <- 0.5");
     // an `else` opening its own line runs from the word, not the newline
     assert_eq!(
         spelled(source, otherwise.span),
@@ -4788,17 +4775,17 @@ fn a_step_body_refuses_items_outside_its_forms() {
         };
         assert_eq!(spelled(source, *span), found, "{source:?}");
     }
-    // a command outside a step arm, and a value standing as a step arm's
-    // action, are not the grammar's
+    // a command outside a step arm, a value standing as a step arm's
+    // action, and a command given a name and a value are not the grammar's
     assert!(matches!(
-        ast::parse_expression(":set c = 1").unwrap_err().as_slice(),
+        ast::parse_expression(":zones c").unwrap_err().as_slice(),
         [Error::Grammar(_)]
     ));
     for source in [
-        "step { :set c = 1 }",
+        "step { :exit }",
         "step { match o { a { 1 } } }",
         "f(x) = { :exit\n x }",
-        "step { match o { a { :set c = } } }",
+        "step { match o { a { :zones c = 1 } } }",
         "step { if c { 1 } else { :exit } }",
         "x = if c { :exit } else { 0 }",
     ] {
@@ -4841,11 +4828,11 @@ fn a_run_block_keeps_its_commands_in_order() {
     assert_eq!(first.name.text, "zones");
     assert!(matches!(
         &first.argument,
-        Some(CommandArgument::Value(value)) if spelled(source, value.span) == "size(cons)"
+        Some(value) if spelled(source, value.span) == "size(cons)"
     ));
     assert!(matches!(
         &second.argument,
-        Some(CommandArgument::Value(Expr { kind: ExprKind::Name(name), .. })) if name.text == "off"
+        Some(Expr { kind: ExprKind::Name(name), .. }) if name.text == "off"
     ));
     let parsed = document("run {}");
     assert!(matches!(&parsed.items[0].kind, ItemKind::Run(run) if run.commands.is_empty()));
@@ -4874,26 +4861,26 @@ fn a_run_block_refuses_what_it_does_not_hold() {
     );
 }
 
-/// A command is given a parameter and its value, one value or nothing;
-/// which commands take which, analysis states.
+/// A command is given one value or nothing; which commands take which,
+/// analysis states.
 #[test]
-fn a_command_is_given_an_assignment_or_one_value() {
-    let source = "step { match o { a { :set c }, b { :zones size(u) + 1\n:exit } } }";
+fn a_command_is_given_one_value_or_nothing() {
+    let source = "step { match o { a { :zones c }, b { :zones size(u) + 1\n:exit } } }";
     let parsed = document(source);
     let (_, decision) = step_match(&parsed);
-    let [StepAction::Command(set)] = decision.arms[0].actions.as_slice() else {
+    let [StepAction::Command(named)] = decision.arms[0].actions.as_slice() else {
         panic!("{:?}", decision.arms[0].actions)
     };
     assert!(matches!(
-        &set.argument,
-        Some(CommandArgument::Value(Expr { kind: ExprKind::Name(name), .. })) if name.text == "c"
+        &named.argument,
+        Some(Expr { kind: ExprKind::Name(name), .. }) if name.text == "c"
     ));
     let [StepAction::Command(zones), StepAction::Command(exit)] =
         decision.arms[1].actions.as_slice()
     else {
         panic!("{:?}", decision.arms[1].actions)
     };
-    let Some(CommandArgument::Value(value)) = &zones.argument else {
+    let Some(value) = &zones.argument else {
         panic!("{:?}", zones.argument)
     };
     assert_eq!(spelled(source, value.span), "size(u) + 1");
@@ -4904,8 +4891,9 @@ fn a_command_is_given_an_assignment_or_one_value() {
 
 #[test]
 fn command_words_are_ordinary_names() {
-    let parsed =
-        document("set = 1\nexit(x) = x\nstep { match o { a { :exit }, b { :set exit = set } } }\n");
+    let parsed = document(
+        "zones = 1\nexit(x) = x\nstep { match o { a { :exit }, b { :zones exit(zones) } } }\n",
+    );
     assert!(matches!(&parsed.items[0].kind, ItemKind::Binding(_)));
     let ItemKind::Step(Step {
         body: StepBody::Match { decision, .. },
@@ -4919,6 +4907,7 @@ fn command_words_are_ordinary_names() {
     };
     assert!(matches!(
         &command.argument,
-        Some(CommandArgument::Assign { parameter, .. }) if parameter.text == "exit"
+        Some(Expr { kind: ExprKind::Call { function: NameRef::Local(name), .. }, .. })
+            if name.text == "exit"
     ));
 }

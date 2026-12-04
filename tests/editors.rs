@@ -214,20 +214,20 @@ const FIXTURES: &[&str] = &[
     "step { u <- u + 1 }",
     "step {}",
     // a step match: arms holding writes, locals and commands
-    "step {\n  match advance(n, cfl) {\n    ok(value) {\n      n <- value\n      stamp <- n\n    }\n    retry {\n      :set cfl = 1\n    }\n  }\n}",
-    "step { match advance(u, d) { success(next) { u <- next }, retry { :set d = 1 } } }",
+    "step {\n  match advance(n, cfl) {\n    ok(value) {\n      n <- value\n      stamp <- n\n    }\n    retry {\n      cfl <- 1\n    }\n  }\n}",
+    "step { match advance(u, d) { success(next) { u <- next }, retry { :exit } } }",
     "step {\n  dt := cfl * 2\n  match f(u, dt) {\n    ok(v) {\n      w := v + 1\n      u <- w\n    }\n    else { :exit }\n  }\n}",
     "step {\n  match s {\n    ok { u <- 1 }\n    else{ :exit }\n  }\n}",
-    "step { match o { a(x: p, y: q) { u <- p }, b { :set c = -1\n :exit } } }",
-    "step { match o { a { u <- (f(u) : fast) }, b {\n u <- 0\n :set c = 1\n} } }",
+    "step { match o { a(x: p, y: q) { u <- p }, b { c <- -1\n :exit } } }",
+    "step { match o { a { u <- (f(u) : fast) }, b {\n u <- 0\n :exit\n} } }",
     "step { u <- match o { a(x) { x }, b { 0 } } }",
-    "step { if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else { u <- advance(u) } }",
+    "step { if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else { u <- advance(u) } }",
     "step {\n  dt := cfl * 2\n  if done(u) {\n    :exit\n  }\n  else if f(u) { u <- 1 }\n  else {\n    w := advance(u, dt)\n    u <- w\n  }\n}",
     "step { if c { u <- if d { 1 } else { 2 } } else { :exit } }",
     "run { :zones size(cons) }",
     "state cons: Array<Real, 1> = {\n  m := 2 * n\n  for i in 0..m { 0.0 }\n}",
     "run {\n  :zones size(cons) + 1\n  :zones off\n}",
-    "step { match o { a { :zones size(u)\n :exit }, b { :set c = 1 } } }",
+    "step { match o { a { :zones size(u)\n :exit }, b { :zones 1 } } }",
     // a colon opening a line is a command's only where one may stand
     "x = f(a)\n  : style",
     "x = {\n  a := f(1)\n    : fast\n  a\n}",
@@ -592,12 +592,11 @@ fn a_constructor_pattern_names_its_fiber_as_a_type() {
 }
 
 #[test]
-fn a_step_arm_colors_its_variant_command_and_parameter() {
-    let text = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        retry {\n            n <- 0\n            :set cfl = 1\n        }\n    }\n}\n";
+fn a_step_arm_colors_its_variant_and_command() {
+    let text = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        retry {\n            :exit\n        }\n    }\n}\n";
     assert_eq!(highlighted(text, "ok(", 2), ["variant"]);
     assert_eq!(highlighted(text, "retry", 5), ["variant"]);
-    assert_eq!(highlighted(text, "set", 3), ["function"]);
-    assert_eq!(highlighted(text, "cfl = 1", 3), ["variable.special"]);
+    assert_eq!(highlighted(text, "exit", 4), ["function"]);
 }
 
 #[test]

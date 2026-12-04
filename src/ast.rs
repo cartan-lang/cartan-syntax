@@ -339,8 +339,8 @@ pub struct StepIfArm {
 }
 
 /// `match s { A(x) { … }, B { … }, else { … } }` closing an update block. Arms
-/// keep source order and duplicates; graph owns roster coverage, which arm
-/// commits and which recovers, and arm effects.
+/// keep source order and duplicates; graph owns roster coverage and arm
+/// effects.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct StepMatch {
@@ -383,32 +383,18 @@ pub enum StepAction {
     Command(Command),
 }
 
-/// `:set cfl = 0.5`, `:zones size(u)` or `:exit`: a session command a step
-/// arm runs when selected, or a `run` block supplies as a default. Syntax
-/// states its written structure; which commands stand where and what their
-/// arguments mean, analysis and the session state. The span runs from the `:`
-/// through the argument.
+/// `:zones size(u)` or `:exit`: a session command a step arm runs when
+/// selected, or a `run` block supplies as a default, with the one value it
+/// is given, read with no configuration zone of its own. Syntax states its
+/// written structure; which commands stand where and what their arguments
+/// mean, analysis and the session state. The span runs from the `:` through
+/// the argument.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Command {
     pub name: Name,
-    pub argument: Option<CommandArgument>,
+    pub argument: Option<Expr>,
     pub span: Span,
-}
-
-/// What a command is given, as written.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub enum CommandArgument {
-    /// `cfl = 0.5`: a parameter and the value it is given; the span runs from
-    /// the parameter through the value.
-    Assign {
-        parameter: Name,
-        value: Expr,
-        span: Span,
-    },
-    /// `size(u)`: one value, read with no configuration zone of its own.
-    Value(Expr),
 }
 
 /// `run { … }`: the session commands a run takes as its defaults, in source

@@ -14,14 +14,15 @@ fn prompt_text_is_complete_waiting_or_invalid() {
         ("step { x <- 1 }", Complete),
         ("step {\n  match o {\n    ok(v) { x <- v }\n", Incomplete),
         (
-            "step {\n  match o {\n    retry {\n      :set c =",
+            "step {\n  match o {\n    retry {\n      :zones c +",
             Incomplete,
         ),
         (
-            "step { match o { ok(v) { x <- v }, retry { :set c = 1 } } }",
+            "step { match o { ok(v) { x <- v }, retry { :exit } } }",
             Complete,
         ),
-        ("step { match o { retry { :set c 1 } } }", Invalid),
+        ("step { match o { retry { :zones c 1 } } }", Invalid),
+        ("step { match o { retry { :zones c = 1 } } }", Invalid),
         ("x = for i in ..0..10 { i }", Complete),
         ("x = for i in ..0..10 { i", Incomplete),
         ("x = for i in ..0..10 { i ]", Invalid),

@@ -695,9 +695,9 @@ module.exports = grammar({
       ),
 
     // `step { p <- e, … }` declares an unconditional update, and
-    // `step { match advance(u) { ok(v) { u <- v }, retry { :set c = 1 } } }`
+    // `step { match advance(u) { ok(v) { u <- v }, retry { :exit } } }`
     // or `step { if done(u) { :exit } else { u <- advance(u) } }` an
-    // update whose chosen arm commits writes or runs commands.
+    // update whose chosen arm writes or runs a command.
     step_block: ($) => seq("step", field("body", $.step_body)),
 
     // `run { :zones size(cons) }` — the configuration a document
@@ -749,13 +749,13 @@ module.exports = grammar({
         "}",
       ),
 
-    // `match advance(u, dt) { ok(v) { u <- v }, retry { :set cfl = 0.5 } }`
+    // `match advance(u, dt) { ok(v) { u <- v }, retry { cfl <- 0.5 } }`
     // — the match that decides an update. Its scrutinee and arm heads
     // are a `match` expression's, and each arm's braces hold the
     // actions the arm takes when selected: locals and writes, or
-    // locals and commands. That every variant has an arm, which arm
-    // commits and which recovers, and that no arm both writes and
-    // runs a command, a later analysis stage states.
+    // locals and commands. That every variant has an arm, and that no
+    // arm both writes and runs a command, a later analysis stage
+    // states.
     step_match: ($) =>
       seq(
         "match",
@@ -777,7 +777,7 @@ module.exports = grammar({
         "}",
       ),
 
-    // `if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else {
+    // `if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else {
     // u <- advance(u) }` — the conditional that decides an update. Each
     // condition stands in the header's own zone, as a conditional
     // expression's does, and each branch's braces hold the actions the
@@ -794,7 +794,7 @@ module.exports = grammar({
         field("alternative", choice($.step_actions, $.step_if)),
       ),
 
-    // `ok(v) { u <- v }` and `retry { :set cfl = 1 }` — one variant's
+    // `ok(v) { u <- v }` and `retry { :exit }` — one variant's
     // arm of a step match: the head a `match` arm has, and the
     // braced actions it takes when selected.
     step_arm: ($) =>
@@ -847,27 +847,16 @@ module.exports = grammar({
         "}",
       ),
 
-    // `:set cfl = 0.5`, `:zones size(u)` and `:exit` — a session
-    // command a step arm runs when selected or a `run` block supplies:
-    // its name, and the parameter and value it assigns or the one value
-    // it is given. A name followed by `=` is a parameter; anything else
-    // is the value. Which commands stand where and what their arguments
-    // mean, a later analysis stage and the session state; the names are
-    // ordinary words.
+    // `:zones size(u)` and `:exit` — a session command a step arm
+    // runs when selected or a `run` block supplies: its name, and the
+    // one value it is given. Which commands stand where and what their
+    // arguments mean, a later analysis stage and the session state; the
+    // names are ordinary words.
     command: ($) =>
       seq(
         ":",
         field("name", $.identifier),
-        optional(
-          choice(
-            seq(
-              field("parameter", $.identifier),
-              "=",
-              field("value", $._expression_unconfigured),
-            ),
-            field("argument", $._expression_unconfigured),
-          ),
-        ),
+        optional(field("argument", $._expression_unconfigured)),
       ),
 
     // `fn(x: Real) { gain * x }` — a function expression with the same

@@ -857,27 +857,12 @@ impl Reader<'_> {
             .collect()
     }
 
-    /// `:name`, `:name parameter = value` or `:name value`. The span starts
-    /// at the `:`.
+    /// `:name` or `:name value`. The span starts at the `:`.
     fn command(&self, node: &Node) -> Result<Command> {
-        shape(node, &["name", "parameter", "value", "argument"], &[])?;
-        let written = (
-            node.child("parameter"),
-            node.child("value"),
-            node.child("argument"),
-        );
-        let argument = match written {
-            (Some(parameter), Some(value), None) => Some(CommandArgument::Assign {
-                parameter: self.name(parameter)?,
-                value: self.expr(value)?,
-                span: Span {
-                    start: parameter.start,
-                    end: value.end,
-                },
-            }),
-            (None, None, Some(value)) => Some(CommandArgument::Value(self.expr(value)?)),
-            (None, None, None) => None,
-            _ => return Err(unsupported(node)),
+        shape(node, &["name", "argument"], &[])?;
+        let argument = match node.child("argument") {
+            Some(value) => Some(self.expr(value)?),
+            None => None,
         };
         Ok(Command {
             name: self.name(field(node, "name")?)?,

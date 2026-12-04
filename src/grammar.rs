@@ -1372,9 +1372,9 @@ fn build() -> Grammar {
             def(
                 "step_block",
                 "`step { p <- e, … }` declares an unconditional update, and\n\
-                 `step { match advance(u) { ok(v) { u <- v }, retry { :set c = 1 } } }`\n\
+                 `step { match advance(u) { ok(v) { u <- v }, retry { :exit } } }`\n\
                  or `step { if done(u) { :exit } else { u <- advance(u) } }` an\n\
-                 update whose chosen arm commits writes or runs commands.",
+                 update whose chosen arm writes or runs a command.",
                 seq(vec![
                     "step".into(),
                     nl(),
@@ -1422,13 +1422,13 @@ fn build() -> Grammar {
             ),
             def(
                 "step_match",
-                "`match advance(u, dt) { ok(v) { u <- v }, retry { :set cfl = 0.5 } }`\n\
+                "`match advance(u, dt) { ok(v) { u <- v }, retry { cfl <- 0.5 } }`\n\
                  — the match that decides an update. Its scrutinee and arm heads\n\
                  are a `match` expression's, and each arm's braces hold the\n\
                  actions the arm takes when selected: locals and writes, or\n\
-                 locals and commands. That every variant has an arm, which arm\n\
-                 commits and which recovers, and that no arm both writes and\n\
-                 runs a command, a later analysis stage states.",
+                 locals and commands. That every variant has an arm, and that no\n\
+                 arm both writes and runs a command, a later analysis stage\n\
+                 states.",
                 seq(vec![
                     "match".into(),
                     nl(),
@@ -1443,7 +1443,7 @@ fn build() -> Grammar {
             ),
             def(
                 "step_if",
-                "`if done(u) { :exit } else if stalled(u) { :set cfl = 0.5 } else {\n\
+                "`if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else {\n\
                  u <- advance(u) }` — the conditional that decides an update. Each\n\
                  condition stands in the header's own zone, as a conditional\n\
                  expression's does, and each branch's braces hold the actions the\n\
@@ -1468,7 +1468,7 @@ fn build() -> Grammar {
             ),
             def(
                 "step_arm",
-                "`ok(v) { u <- v }` and `retry { :set cfl = 1 }` — one variant's\n\
+                "`ok(v) { u <- v }` and `retry { :exit }` — one variant's\n\
                  arm of a step match: the head a `match` arm has, and the\n\
                  braced actions it takes when selected.",
                 seq(vec![
@@ -1507,25 +1507,15 @@ fn build() -> Grammar {
             ),
             def(
                 "command",
-                "`:set cfl = 0.5`, `:zones size(u)` and `:exit` — a session\n\
-                 command a step arm runs when selected or a `run` block supplies:\n\
-                 its name, and the parameter and value it assigns or the one value\n\
-                 it is given. A name followed by `=` is a parameter; anything else\n\
-                 is the value. Which commands stand where and what their arguments\n\
-                 mean, a later analysis stage and the session state; the names are\n\
-                 ordinary words.",
+                "`:zones size(u)` and `:exit` — a session command a step arm\n\
+                 runs when selected or a `run` block supplies: its name, and the\n\
+                 one value it is given. Which commands stand where and what their\n\
+                 arguments mean, a later analysis stage and the session state; the\n\
+                 names are ordinary words.",
                 seq(vec![
                     ":".into(),
                     field("name", sym("identifier")),
-                    optional(choice(vec![
-                        seq(vec![
-                            field("parameter", sym("identifier")),
-                            "=".into(),
-                            nl(),
-                            field("value", unconfigured()),
-                        ]),
-                        field("argument", unconfigured()),
-                    ])),
+                    optional(field("argument", unconfigured())),
                 ]),
             ),
             // ---- expressions -------------------------------------------

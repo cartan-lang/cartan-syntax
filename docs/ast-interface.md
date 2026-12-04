@@ -515,12 +515,9 @@ selected, in source order:
 
 - `StepAction::Local(Local)`: a `:=` local, read as any local.
 - `StepAction::Write(Write)`: a `<-` write.
-- `StepAction::Command(Command { name, argument, span })`: `:name`;
-  `:name parameter = value` with `CommandArgument::Assign { parameter, value,
-  span }`; or `:name value` with `CommandArgument::Value(value)`. A name
-  followed by `=` is a parameter, and anything else is the one value. The
-  command's span runs from the `:` through its argument, and an assignment's
-  from the parameter through the value.
+- `StepAction::Command(Command { name, argument, span })`: `:name`, or
+  `:name value` with the one value as `argument`. The command's span runs
+  from the `:` through its argument.
 
 ```cartan
 step {
@@ -530,7 +527,7 @@ step {
             stamp <- n
         }
         retry {
-            :set cfl = 1
+            :exit
         }
     }
 }
@@ -554,7 +551,7 @@ step {
     if done(u) {
         :exit
     } else if stalled(u, dt) {
-        :set cfl = 0.5
+        cfl <- 0.5
     } else {
         u <- advance(u, dt)
     }
@@ -566,11 +563,11 @@ command argument's, takes no configuration zone of its own: a `:` opening the
 next line is the next command. A configured value there stands in
 parentheses, `u <- (f(v) : fast)`.
 
-Command names and parameters are ordinary identifiers: Syntax reserves no
-command word and states no command's meaning. Which variant has an arm, which
-arm commits and which recovers, an arm both writing and running a command,
-which commands exist, their arguments' types, a condition's type and the
-write targets are analysis checks; each is located by the spans above.
+Command names are ordinary identifiers: Syntax reserves no command word and
+states no command's meaning. Which variant has an arm, an arm both writing
+and running a command, which commands exist, their arguments' types, a
+condition's type and the write targets are analysis checks; each is located
+by the spans above.
 
 ## Run blocks
 

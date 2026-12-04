@@ -47,11 +47,9 @@
   variant: (identifier) @variant)
 (step_arm
   variant: (identifier) @variant)
-; a step arm's command, and the Param it assigns
+; a step arm's or a run block's command
 (command
   name: (identifier) @function)
-(command
-  parameter: (identifier) @variable.special)
 (component
   name: (identifier) @property)
 ; a braced kind's member that states its kind is a struct's entry or a
