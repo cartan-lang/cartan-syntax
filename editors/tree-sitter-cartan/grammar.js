@@ -8,11 +8,10 @@
  * trees with the interpreter's on one-line fixtures, which is
  * evidence of agreement on those fixtures and no more.
  *
- * An item is a binding, a port, a function,
- * an update block, a use, or a bare expression standing alone — which is
- * the spelling of `main = expr` — and every composite expression reads in four
- * zones — `head(constitutive) : config { payload } with control`
- * — in that fixed order and any number of turns.
+ * An item is a binding, a port, a function, an update block or a
+ * use, and every composite expression reads in four zones —
+ * `head(constitutive) : config { payload } with control` — in that
+ * fixed order and any number of turns.
  *
  * A newline is a token here, and separates wherever a comma does,
  * at every depth. A line continues where it has not finished
@@ -67,7 +66,6 @@ module.exports = grammar({
     [$.fiber_type, $._expression, $._pattern],
     [$._expression, $._pattern, $.map_entry],
     [$._expression, $._pattern, $.map_sub_pattern, $.map_entry],
-    [$.variant_argument, $._pattern],
     [$.range_to, $.open_range],
     [$._expression, $.map_entry],
     [$.fiber_type, $.signature_type],
@@ -103,7 +101,6 @@ module.exports = grammar({
         $.protocol_declaration,
         $.step_block,
         $.run_block,
-        $.bare_expression,
         $.pattern_binding,
         $.function_definition,
         $.binding,
@@ -116,14 +113,7 @@ module.exports = grammar({
     // it is that declaration's prose. Which one it is is positional, so
     // the grammar accepts the literal as an item anywhere and the source
     // tree places it, refusing one standing above anything else.
-    //
-    // A triple string is an expression too, so a document's first line
-    // could be read as the bare item `main = """prose"""`
-    // ; the precedence here is the statement that a
-    // triple string standing alone as an item is the prose, and the
-    // interpreter, reading the alternatives in order, states the same
-    // by taking this one first.
-    doc_declaration: ($) => prec(1, field("text", $.triple_string)),
+    doc_declaration: ($) => field("text", $.triple_string),
 
     // `use "fig.cart" as fig`, `use "fig.cart"::{panel}`, `use std::*`,
     // `use std::{slider}`, `use std::slider` and `use "hydro.cart" as
@@ -577,35 +567,6 @@ module.exports = grammar({
         "=",
         field("value", $._expression),
       ),
-
-    // `plot`, `3.0 * x`, `canvas2d { … } with nav(xr)` standing alone
-    // as an item — **the spelling of `main = expr`**.
-    // Any expression stands here, over as many
-    // continuation lines as it takes, and the item ends where the
-    // line does. A later analysis stage supplies the name `main` and the item
-    // reaches the elaborator as the binding it spells, so a document
-    // writing both refuses where two `main` bindings refuse. A
-    // namespace body holds no such item: it declares no endpoint.
-    //
-    // **The lookahead is what leaves every declaration the form it
-    // is**: an identifier followed by `=`, `:`, `:=` or `<-`, and an
-    // identifier followed by a parenthesized parameter list and then
-    // `=`, `:=` or `<-`, are the binding, the local, the write and the
-    // function definition, and a parenthesized or braced pattern
-    // followed by `=` is the top-level pattern; this item refuses
-    // them all before reading a word. What is left is exactly the
-    // bare expression: an identifier that runs on into a call's
-    // arguments, a `with`, a brace, a `.`, an operator or the line's
-    // end. A head whose parens the writer has not closed on the line
-    // stands out too, since the declaration forms read the same text
-    // and their own miss reports it as text run out. The lookahead
-    // is the interpreter's, which tree-sitter, being GLR, prints
-    // without: there the declaration's own `=` is what decides, and
-    // the two readings run together until it — `parameter_list`
-    // taking the immediate `(` is what carries the definition's
-    // reading that far, and `doc_declaration`'s precedence is what
-    // keeps a triple string standing alone the prose it is.
-    bare_expression: ($) => field("value", $._expression),
 
     // `(D: D) = U`, `[i, j] = s` and `{ rho, vel } = m` — a top-level
     // pattern item: each name the pattern binds is a

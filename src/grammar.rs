@@ -331,37 +331,6 @@ fn colon() -> Rule {
     cont(":")
 }
 
-/// The punctuation that makes a declaration of the name, or of the name
-/// and the parameter list, before it: `=` binds, `:=` declares a local,
-/// `<-` writes a port and, after a name alone, `:` states a fiber; after
-/// a parameter list a colon is a call's configuration zone. It is the
-/// whole of `bare_expression`'s exclusion, so each token is held to
-/// itself: `==` is the comparison and `::` the namespace separator, and
-/// neither declares anything.
-fn declares(fiber: bool) -> Rule {
-    let mut tokens = vec![
-        ":=".into(),
-        "<-".into(),
-        seq(vec!["=".into(), not_ahead("=")]),
-    ];
-    if fiber {
-        tokens.push(seq(vec![":".into(), not_ahead(":")]));
-    }
-    choice(tokens)
-}
-
-/// The text from here to a `)` on this line — the probe that says a
-/// head's parens close. `bare_expression`'s lookahead alone reads it
-///: a `(` still open where the line ends is a head the
-/// writer is still writing, and the declaration forms, reading the same
-/// text, state that the text ran out.
-fn closes() -> Rule {
-    Rule::Pat(p::seq(vec![
-        p::star(p::not_class(")\n", &[])),
-        Pat::Ch(')'),
-    ]))
-}
-
 /// One link of the `:` configuration zone: the colon and the atom
 /// after it. The `not_ahead` is the interpreter's lookahead, which
 /// tree-sitter, being GLR, prints without: the colon of a `:=` is one
@@ -627,11 +596,10 @@ fn build() -> Grammar {
               trees with the interpreter's on one-line fixtures, which is\n\
               evidence of agreement on those fixtures and no more.\n\
               \n\
-              An item is a binding, a port, a function,\n\
-              an update block, a use, or a bare expression standing alone — which is\n\
-              the spelling of `main = expr` — and every composite expression reads in four\n\
-              zones — `head(constitutive) : config { payload } with control`\n\
-              — in that fixed order and any number of turns.\n\
+              An item is a binding, a port, a function, an update block or a\n\
+              use, and every composite expression reads in four zones —\n\
+              `head(constitutive) : config { payload } with control` — in that\n\
+              fixed order and any number of turns.\n\
               \n\
               A newline is a token here, and separates wherever a comma does,\n\
               at every depth. A line continues where it has not finished\n\
@@ -716,12 +684,6 @@ fn build() -> Grammar {
                 "map_sub_pattern".into(),
                 "map_entry".into(),
             ],
-            // inside a head's parens a name and a tight colon opens a
-            // parameter and a sum fiber's variant argument alike, and
-            // what follows decides. The two meet only where a
-            // definition's head and a call's are read at once, which is
-            // what an item standing on a bare call asks for
-            vec!["variant_argument".into(), "_pattern".into()],
             // `..e` standing alone in a List or a subscript is the range
             // to and an open axis alike; the open axis's dynamic
             // precedence keeps it
@@ -817,15 +779,6 @@ fn build() -> Grammar {
                     sym("protocol_declaration"),
                     sym("step_block"),
                     sym("run_block"),
-                    // the bare expression stands above the three items
-                    // whose heads it shares because each of those states
-                    // a sentence at its `=` rather than failing back to a
-                    // later alternative; its own lookahead — the head of a
-                    // binding, a definition or a pattern refused before
-                    // it, a newline or the end of the text required after
-                    // it — is what keeps every one of them the item it is
-                    //
-                    sym("bare_expression"),
                     sym("pattern_binding"),
                     sym("function_definition"),
                     sym("binding"),
@@ -840,15 +793,8 @@ fn build() -> Grammar {
                  prose; standing above a binding, a function, a fiber or a struct\n\
                  it is that declaration's prose. Which one it is is positional, so\n\
                  the grammar accepts the literal as an item anywhere and the source\n\
-                 tree places it, refusing one standing above anything else.\n\
-                 \n\
-                 A triple string is an expression too, so a document's first line\n\
-                 could be read as the bare item `main = \"\"\"prose\"\"\"`\n\
-                ; the precedence here is the statement that a\n\
-                 triple string standing alone as an item is the prose, and the\n\
-                 interpreter, reading the alternatives in order, states the same\n\
-                 by taking this one first.",
-                prec(1, field("text", sym("triple_string"))),
+                 tree places it, refusing one standing above anything else.",
+                field("text", sym("triple_string")),
             ),
             def(
                 "use_declaration",
@@ -1276,57 +1222,6 @@ fn build() -> Grammar {
                     expecting("=", Stated::BindingValue.label()),
                     nl(),
                     field("value", expr()),
-                ]),
-            ),
-            def(
-                "bare_expression",
-                "`plot`, `3.0 * x`, `canvas2d { … } with nav(xr)` standing alone\n\
-                 as an item — **the spelling of `main = expr`**.\n\
-                 Any expression stands here, over as many\n\
-                 continuation lines as it takes, and the item ends where the\n\
-                 line does. A later analysis stage supplies the name `main` and the item\n\
-                 reaches the elaborator as the binding it spells, so a document\n\
-                 writing both refuses where two `main` bindings refuse. A\n\
-                 namespace body holds no such item: it declares no endpoint.\n\
-                 \n\
-                 **The lookahead is what leaves every declaration the form it\n\
-                 is**: an identifier followed by `=`, `:`, `:=` or `<-`, and an\n\
-                 identifier followed by a parenthesized parameter list and then\n\
-                 `=`, `:=` or `<-`, are the binding, the local, the write and the\n\
-                 function definition, and a parenthesized or braced pattern\n\
-                 followed by `=` is the top-level pattern; this item refuses\n\
-                 them all before reading a word. What is left is exactly the\n\
-                 bare expression: an identifier that runs on into a call's\n\
-                 arguments, a `with`, a brace, a `.`, an operator or the line's\n\
-                 end. A head whose parens the writer has not closed on the line\n\
-                 stands out too, since the declaration forms read the same text\n\
-                 and their own miss reports it as text run out. The lookahead\n\
-                 is the interpreter's, which tree-sitter, being GLR, prints\n\
-                 without: there the declaration's own `=` is what decides, and\n\
-                 the two readings run together until it — `parameter_list`\n\
-                 taking the immediate `(` is what carries the definition's\n\
-                 reading that far, and `doc_declaration`'s precedence is what\n\
-                 keeps a triple string standing alone the prose it is.",
-                seq(vec![
-                    not_ahead(choice(vec![
-                        seq(vec![sym("identifier"), declares(true)]),
-                        // the open head stands before the reading that
-                        // parses the parens, so a `(` the writer has
-                        // not closed leaves the declaration forms to
-                        // read the text — and to state, at the end of
-                        // it, that the text ran out
-                        seq(vec![sym("identifier"), immediate("("), not_ahead(closes())]),
-                        seq(vec![sym("identifier"), sym("parameter_list"), declares(false)]),
-                        seq(vec![
-                            choice(vec![sym("named_pattern"), sym("map_pattern")]),
-                            declares(true),
-                        ]),
-                    ])),
-                    field("value", expr()),
-                    choice(vec![
-                        ahead(sym("_newline")),
-                        not_ahead(Rule::Pat(p::not_class("", &[]))),
-                    ]),
                 ]),
             ),
             def(

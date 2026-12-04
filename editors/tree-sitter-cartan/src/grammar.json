@@ -100,10 +100,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "bare_expression"
-        },
-        {
-          "type": "SYMBOL",
           "name": "pattern_binding"
         },
         {
@@ -117,15 +113,11 @@
       ]
     },
     "doc_declaration": {
-      "type": "PREC",
-      "value": 1,
+      "type": "FIELD",
+      "name": "text",
       "content": {
-        "type": "FIELD",
-        "name": "text",
-        "content": {
-          "type": "SYMBOL",
-          "name": "triple_string"
-        }
+        "type": "SYMBOL",
+        "name": "triple_string"
       }
     },
     "use_declaration": {
@@ -1919,14 +1911,6 @@
           }
         }
       ]
-    },
-    "bare_expression": {
-      "type": "FIELD",
-      "name": "value",
-      "content": {
-        "type": "SYMBOL",
-        "name": "_expression"
-      }
     },
     "pattern_binding": {
       "type": "SEQ",
@@ -10641,10 +10625,6 @@
       "_pattern",
       "map_sub_pattern",
       "map_entry"
-    ],
-    [
-      "variant_argument",
-      "_pattern"
     ],
     [
       "range_to",

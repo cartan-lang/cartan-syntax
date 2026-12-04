@@ -234,8 +234,8 @@ const FIXTURES: &[&str] = &[
     "step { u <- f(u)\n  : fast }",
     "x = view with c",
     "x = f(a) : style { body }",
-    "show(x) : {a: 1}",
-    "require(n > 0, \"positive\")",
+    "y = show(x) : {a: 1}",
+    "y = require(n > 0, \"positive\")",
     // newlines: a separator where an item may end, whitespace where a
     // line has not finished, and no separator before a continuation
     "\n\nx = 1\n\n\ny = 2\n",
@@ -250,8 +250,6 @@ const FIXTURES: &[&str] = &[
     "x =\n    + a\n    + b\n    - c * 4",
     "f(x) = \n   + u\n   - v",
     "f(x) = g(x)\n    - h(x)",
-    "fiber C = (a: Real)\n+ x",
-    "fiber C = (a: Real)\n- x",
     "fiber C = (a: Real)\nx = 1\n    and b",
     "x = f(a)\n    : style",
     "x = { y := 2\n -y }",

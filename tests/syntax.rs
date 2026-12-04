@@ -282,7 +282,7 @@ fn preserves_bare_and_bracketed_local_list_patterns() {
         ("i, j", "bare_list_pattern", 6, [(2, 3), (5, 6)], 10),
         ("[i, j]", "list_pattern", 8, [(3, 4), (6, 7)], 12),
     ] {
-        let tree = valid_document(&format!("{{ {pattern} := [10, 2]\n i + j }}"));
+        let tree = expression(&format!("{{ {pattern} := [10, 2]\n i + j }}"));
         let locals = nodes(&tree.root, "local");
         assert_eq!(locals.len(), 1);
         let binder = locals[0].child("pattern").unwrap();

@@ -3670,17 +3670,10 @@ fn repeated_tuple_annotations_on_leading_locals_preserve_nested_types_and_spans(
 
 #[test]
 fn require_is_an_ordinary_name_that_asserts_nothing() {
-    // standing alone it is the document's value, which this AST refuses, and
-    // in a body it is one more result
+    // standing alone it is no item, and in a body it is one more result
     let errors = ast::parse_document("require(a and b, \"both\")").unwrap_err();
     assert!(
-        matches!(
-            errors.as_slice(),
-            [Error::Form(FormDiagnostic {
-                kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. },
-                ..
-            })] if kind == "bare_expression"
-        ),
+        matches!(errors.as_slice(), [Error::Grammar(_)]),
         "{errors:?}"
     );
     let errors = ast::parse_document("f(x) = {\n  require(x > 0)\n  x * 2\n}").unwrap_err();
@@ -4030,22 +4023,16 @@ fn a_state_initializer_may_be_a_block() {
 }
 
 /// A line opening with `(` begins an item: a paren can begin an
-/// expression, so it never continues the line above as a call.
+/// expression, so it never continues the line above as a call. Read as an
+/// item, `(a)` is refused on its own line.
 #[test]
 fn a_line_opening_with_a_paren_begins_an_item() {
     let source = "x = f\n(a)";
     let errors = ast::parse_document(source).unwrap_err();
-    let [Error::Form(FormDiagnostic {
-        kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. },
-        span,
-    })] = errors.as_slice()
-    else {
+    let [Error::Grammar(error)] = errors.as_slice() else {
         panic!("{errors:?}")
     };
-    assert_eq!(
-        (kind.as_str(), &source[span.start..span.end]),
-        ("bare_expression", "(a)")
-    );
+    assert!(error.span.start > source.find('(').unwrap(), "{errors:?}");
 }
 
 /// A partly bad document reports every error, in source order: the grammar's
