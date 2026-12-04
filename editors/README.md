@@ -17,6 +17,13 @@ The same command writes a local Zed development copy to `out/zed/`, which
 Git ignores. Its grammar comes from this checkout through a `file://` URL at
 the commit `HEAD` names, so commit a changed parser before writing it.
 
+Each Cartan release X.Y.Z publishes these packages, built from the commit it
+pins, as the assets of this repository's GitHub release `editors-X.Y.Z`. The
+asset names carry no version: `cartan.vsix`, `cartan.sublime-syntax`,
+`cartan-mode.el`, `cartan-vim.tar.gz`, which holds `vim/` as a Vim or Neovim
+package named `cartan`, and `cartan-zed.tar.gz`, which holds the extension in
+`zed/`. The release notes give the command that downloads and installs each.
+
 ## Zed
 
 The committed `zed/extension.toml` fetches the grammar from
@@ -40,9 +47,11 @@ the revision is unavailable. The ordinary editor tests use the current grammar
 and can also run from a source archive.
 
 To use the extension locally, write the development copy as above, then in
-Zed run `zed: install dev extension` and choose `out/zed`. Files ending in
-`.cart` and Markdown code fences tagged `cart` are highlighted. No language
-server is registered.
+Zed run `zed: install dev extension` and choose `out/zed`. A release's
+`cartan-zed.tar.gz` holds the committed extension, whose grammar comes from
+GitHub; unpack it into a directory and choose that one instead. Files ending
+in `.cart` and Markdown code fences tagged `cart` are highlighted. No
+language server is registered.
 
 ## VS Code
 
@@ -61,7 +70,8 @@ npx @vscode/vsce package
 Packaging first runs `vscode:prepublish`: the Tree-sitter CLI builds
 `tree-sitter-cartan.wasm` from `tree-sitter-cartan/`, fetching its compiler
 on first use, and `check.js` requires the expected semantic tokens from a
-short fixture. The package is `cartan-0.16.1.vsix`. Install it with
+short fixture. The package is `cartan-0.16.1.vsix`, which a release
+publishes as `cartan.vsix`. Install it with
 **Extensions: Install from VSIX** in the Command Palette, or
 `code --install-extension cartan-0.16.1.vsix`. VS Code does not update
 an extension installed this way. The dependencies, the built parser and the
@@ -75,7 +85,10 @@ and run `node check.js` there.
 ## Vim
 
 Add `vim/` to the runtime path, for example with
-`set runtimepath+=/path/to/cartan-syntax/editors/vim` in `.vimrc`.
+`set runtimepath+=/path/to/cartan-syntax/editors/vim` in `.vimrc`. A
+release's `cartan-vim.tar.gz` unpacks into a package directory instead:
+`~/.vim/pack/cartan/start` for Vim and
+`~/.local/share/nvim/site/pack/cartan/start` for Neovim.
 
 ## Sublime Text
 
@@ -83,4 +96,6 @@ Copy `sublime/cartan.sublime-syntax` into the `Packages/User` directory.
 
 ## Emacs
 
-Add `emacs/` to `load-path` and `(require 'cartan-mode)`.
+Add `emacs/` to `load-path` and `(require 'cartan-mode)`, or install
+`emacs/cartan-mode.el` with `M-x package-install-file`, which takes the
+package version from its `Version` header.
