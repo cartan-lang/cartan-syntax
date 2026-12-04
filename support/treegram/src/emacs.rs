@@ -1,8 +1,9 @@
 //! The grammar's lexical layer as an Emacs major mode, printed from
 //! the same [`Grammar`] value [`crate::print()`] reads. The file is a
-//! complete `.el` — a syntax table, the font-lock rules and the
-//! `auto-mode-alist` entry — so putting it on the load path and
-//! requiring it is the whole installation.
+//! complete `.el` package — the `Version` header `package-install-file`
+//! requires, a syntax table, the font-lock rules and the
+//! `auto-mode-alist` entry — so installing it as a package, or putting
+//! it on the load path and requiring it, is the whole installation.
 //!
 //! Emacs colors comments and strings from the syntax table rather than
 //! from font-lock patterns, so the comment and string rules print as
@@ -18,14 +19,22 @@ use crate::rule::Grammar;
 
 /// The Emacs major mode of `g`, as one Elisp file. `lang` is the mode's
 /// name — `cartan`, giving `cartan-mode` — `ext` is the file
-/// extension with no dot, `constants` names the word tokens that are
-/// values rather than keywords, and `builtins` names the callables
-/// the language confers.
-pub fn emacs(g: &Grammar, lang: &str, ext: &str, constants: &[&str], builtins: &[&str]) -> String {
+/// extension with no dot, `version` is the package's version,
+/// `constants` names the word tokens that are values rather than
+/// keywords, and `builtins` names the callables the language confers.
+pub fn emacs(
+    g: &Grammar,
+    lang: &str,
+    ext: &str,
+    version: &str,
+    constants: &[&str],
+    builtins: &[&str],
+) -> String {
     let lex = Lexical::of(g, constants);
     let mut out = String::new();
     out.push_str(&format!(
-        ";;; {lang}-mode.el --- Major mode for the {} language -*- lexical-binding: t; -*-\n\n",
+        ";;; {lang}-mode.el --- Major mode for the {} language -*- lexical-binding: t; -*-\n\n\
+         ;; Version: {version}\n\n",
         g.name
     ));
     out.push_str(

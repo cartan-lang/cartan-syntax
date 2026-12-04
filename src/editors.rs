@@ -84,7 +84,7 @@ pub fn files(zed: &ZedGrammar) -> Vec<(String, String)> {
         ),
         (
             "editors/emacs/cartan-mode.el".into(),
-            grammar::print_emacs(&[]),
+            grammar::print_emacs(version(), &[]),
         ),
     ];
     out.extend(

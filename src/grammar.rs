@@ -121,10 +121,18 @@ pub fn print_sublime() -> String {
     treegram::sublime(grammar(), "source.cartan", "cart", CONSTANTS)
 }
 
-/// The grammar's lexical layer as an Emacs major mode. The host supplies
-/// its builtin names; syntax has no callable registry.
-pub fn print_emacs(builtin_names: &[&str]) -> String {
-    treegram::emacs(grammar(), "cartan", "cart", CONSTANTS, builtin_names)
+/// The grammar's lexical layer as an Emacs major mode, a package of
+/// `version`. The host supplies its builtin names; syntax has no callable
+/// registry.
+pub fn print_emacs(version: &str, builtin_names: &[&str]) -> String {
+    treegram::emacs(
+        grammar(),
+        "cartan",
+        "cart",
+        version,
+        CONSTANTS,
+        builtin_names,
+    )
 }
 
 // ---- the precedence table ----------------------------------------------

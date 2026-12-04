@@ -1,5 +1,7 @@
 ;;; cartan-mode.el --- Major mode for the cartan language -*- lexical-binding: t; -*-
 
+;; Version: 0.16.1
+
 ;; Printed by treegram from the host's shared grammar value.
 ;; An edit here is
 ;; overwritten; edit the grammar and print the file again.

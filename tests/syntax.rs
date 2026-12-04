@@ -577,7 +577,13 @@ fn all_editor_tooling_reads_the_shared_grammar() {
     assert!(grammar::print_vim().contains("cartan"));
     assert!(grammar::print_vim_ftdetect().contains("*.cart"));
     assert!(grammar::print_sublime().contains("source.cartan"));
-    assert!(grammar::print_emacs(&["custom_builtin"]).contains("custom_builtin"));
+    let emacs = grammar::print_emacs("1.2.3", &["custom_builtin"]);
+    assert!(emacs.contains("custom_builtin"));
+    // the header package-install-file requires, ahead of the code
+    let version = emacs
+        .find("\n;; Version: 1.2.3\n")
+        .expect("a Version header");
+    assert!(version < emacs.find("\n;;; Code:\n").unwrap());
 }
 
 #[test]

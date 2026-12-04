@@ -113,7 +113,8 @@ syntax through this library. `grammar::grammar()` returns the shared grammar val
 - `print_textmate()`: lexical highlighting grammar.
 - `print_vim()` and `print_vim_ftdetect()`: Vim syntax and file detection.
 - `print_sublime()`: Sublime syntax definitions.
-- `print_emacs(builtin_names)`: Emacs source using caller-supplied builtin names.
+- `print_emacs(version, builtin_names)`: an Emacs package of that version,
+  using caller-supplied builtin names.
 - `editors::files(zed)`: every file of the editor packages under
   [`editors/`](../editors/README.md) but the generated parser, by path. The
   highlight keyword, operator and punctuation lists and the bracket and indent
