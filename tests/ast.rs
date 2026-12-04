@@ -217,11 +217,7 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
                 assert_expr_spans(source, expr);
             }
         }
-        ExprKind::Construct {
-            head,
-            variant,
-            payload,
-        } => {
+        ExprKind::Construct { head, arguments } => {
             match head {
                 ConstructorHead::Named(NameRef::Local(name)) => assert_name_span(source, name),
                 ConstructorHead::Named(NameRef::Qualified(name)) => {
@@ -233,9 +229,11 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
                     assert_variant_spans(source, variants);
                 }
             }
-            assert_name_span(source, variant);
-            if let Some(payload) = payload {
-                assert_expr_spans(source, payload);
+            for argument in arguments {
+                assert_name_span(source, &argument.variant);
+                if let Some(payload) = &argument.payload {
+                    assert_expr_spans(source, payload);
+                }
             }
         }
         ExprKind::Index { target, indices } => {
@@ -593,6 +591,52 @@ fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
             );
             assert!(source.get(error.span().start..error.span().end).is_some());
         }
+    }
+}
+
+/// A refused labelled part of a construct gives its own kind and the label
+/// of its field at its span: a `while` clause's condition is any
+/// expression, and its label says it is the clause.
+#[test]
+fn an_unsupported_labelled_part_gives_its_field() {
+    for (source, expected, label, written) in [
+        (
+            "x = reduce a := 0 for i in 0..2 while a < 3 { a + i }",
+            "binary_expression",
+            "guard",
+            "a < 3",
+        ),
+        (
+            "x = reduce a := 0 for i in 0..2 while done { a + i }",
+            "identifier",
+            "guard",
+            "done",
+        ),
+        ("x = f'(1)", "primes", "primes", "'"),
+        (
+            "use std::* with (x: 1)",
+            "with_clause",
+            "holes",
+            "with (x: 1)",
+        ),
+    ] {
+        let errors = ast::parse_document(source).unwrap_err();
+        let [Error::Form(FormDiagnostic {
+            kind: FormDiagnosticKind::UnsupportedConstruct { kind, field },
+            span,
+        })] = errors.as_slice()
+        else {
+            panic!("{source}: {errors:?}");
+        };
+        assert_eq!(
+            (
+                kind.as_str(),
+                field.as_deref(),
+                &source[span.start..span.end]
+            ),
+            (expected, Some(label), written),
+            "{source}"
+        );
     }
 }
 
@@ -2133,7 +2177,7 @@ fn unary_signatures_match_parenthesized_ones_with_written_spans() {
         matches!(
             errors.as_slice(),
             [Error::Form(FormDiagnostic {
-                kind: FormDiagnosticKind::UnsupportedConstruct { kind: found },
+                kind: FormDiagnosticKind::UnsupportedConstruct { kind: found, .. },
                 ..
             })] if found == "component"
         ),
@@ -2367,7 +2411,7 @@ fn constructor_component_and_brace_patterns_nest_with_spans() {
     let errors = ast::parse_document("x = { (D: Real, E: Real)(d, e) := m\n d }").unwrap_err();
     assert!(matches!(
         errors.as_slice(),
-        [Error::Form(FormDiagnostic { kind: FormDiagnosticKind::UnsupportedConstruct { kind }, .. })]
+        [Error::Form(FormDiagnostic { kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. }, .. })]
             if kind == "described_head"
     ));
 }
@@ -2563,7 +2607,7 @@ fn conditional_branches_are_braced_bodies() {
     };
     assert!(matches!(
         refused("x = if c { u <- 1 }"),
-        FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "write"
+        FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "write"
     ));
     assert_eq!(
         refused("x = if c { 1 } else { }"),
@@ -2785,15 +2829,21 @@ fn inline_products_are_components_as_a_declaration_has_them() {
 }
 
 #[test]
-fn constructors_name_one_variant_under_a_named_or_inline_head() {
+fn constructors_keep_their_variant_arguments_under_a_named_or_inline_head() {
     let source = "Shape(A: 1.0)";
     let expr = expression(source);
     assert_expr_spans(source, &expr);
     let ExprKind::Construct {
         head: ConstructorHead::Named(NameRef::Local(head)),
+        arguments,
+    } = &expr.kind
+    else {
+        panic!("{expr:?}");
+    };
+    let [VariantArgument {
         variant,
         payload: Some(payload),
-    } = &expr.kind
+    }] = arguments.as_slice()
     else {
         panic!("{expr:?}");
     };
@@ -2805,14 +2855,34 @@ fn constructors_name_one_variant_under_a_named_or_inline_head() {
     assert_expr_spans(source, &expr);
     let ExprKind::Construct {
         head: ConstructorHead::Named(NameRef::Qualified(head)),
+        arguments,
+    } = &expr.kind
+    else {
+        panic!("{expr:?}");
+    };
+    let [VariantArgument {
         payload: Some(payload),
         ..
-    } = &expr.kind
+    }] = arguments.as_slice()
     else {
         panic!("{expr:?}");
     };
     assert_eq!(head.namespace.text, "orbit");
     assert!(matches!(&payload.kind, ExprKind::Product(entries) if entries.len() == 2));
+
+    // Every argument is kept in order: whether the head takes them is
+    // decided by what it names.
+    let source = "Body(mass: 2.0, speed: v)";
+    let expr = expression(source);
+    assert_expr_spans(source, &expr);
+    let ExprKind::Construct { arguments, .. } = &expr.kind else {
+        panic!("{expr:?}");
+    };
+    let names: Vec<_> = arguments
+        .iter()
+        .map(|argument| argument.variant.text.as_str())
+        .collect();
+    assert_eq!(names, ["mass", "speed"]);
 
     // An inline roster heads a payload or a unit constructor.
     for (source, variant, has_payload) in [
@@ -2823,16 +2893,18 @@ fn constructors_name_one_variant_under_a_named_or_inline_head() {
         assert_expr_spans(source, &expr);
         let ExprKind::Construct {
             head: ConstructorHead::Inline { variants, span },
-            variant: written,
-            payload,
+            arguments,
         } = &expr.kind
         else {
             panic!("{expr:?}");
         };
+        let [written] = arguments.as_slice() else {
+            panic!("{expr:?}");
+        };
         assert_eq!(&source[span.start..span.end], "(A: Real | B)");
         assert_eq!(roster(variants), [("A", Some("Real")), ("B", None)]);
-        assert_eq!(written.text, variant);
-        assert_eq!(payload.is_some(), has_payload);
+        assert_eq!(written.variant.text, variant);
+        assert_eq!(written.payload.is_some(), has_payload);
     }
 
     // Only name resolution can tell these from calls, products and names.
@@ -2845,19 +2917,18 @@ fn constructors_name_one_variant_under_a_named_or_inline_head() {
 
     // A constructor over an array of payloads is still one constructor.
     let expr = expression("Shape(A: xs)");
-    assert!(
-        matches!(&expr.kind, ExprKind::Construct { payload: Some(payload), .. } if matches!(payload.kind, ExprKind::Name(_)))
-    );
+    assert!(matches!(
+        &expr.kind,
+        ExprKind::Construct { arguments, .. } if matches!(
+            arguments.as_slice(),
+            [VariantArgument { payload: Some(Expr { kind: ExprKind::Name(_), .. }), .. }]
+        )
+    ));
 }
 
 #[test]
 fn sum_form_errors_are_typed_at_their_spans() {
     for (source, written, expected) in [
-        (
-            "x = Shape(A: 1, B: 2)",
-            "(A: 1, B: 2)",
-            FormDiagnosticKind::ConstructorVariantCount { found: 2 },
-        ),
         (
             "x = (A: Real | B)(1.0)",
             "(1.0)",
@@ -3606,7 +3677,7 @@ fn require_is_an_ordinary_name_that_asserts_nothing() {
         matches!(
             errors.as_slice(),
             [Error::Form(FormDiagnostic {
-                kind: FormDiagnosticKind::UnsupportedConstruct { kind },
+                kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. },
                 ..
             })] if kind == "bare_expression"
         ),
@@ -3965,7 +4036,7 @@ fn a_line_opening_with_a_paren_begins_an_item() {
     let source = "x = f\n(a)";
     let errors = ast::parse_document(source).unwrap_err();
     let [Error::Form(FormDiagnostic {
-        kind: FormDiagnosticKind::UnsupportedConstruct { kind },
+        kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. },
         span,
     })] = errors.as_slice()
     else {

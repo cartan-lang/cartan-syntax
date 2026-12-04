@@ -2165,11 +2165,11 @@ module.exports = grammar({
         $.parenthesized_expression,
       ),
 
-    // `fold u := u0 for x in seq while G : { max_iter } { body }` and
-    // `reduce s := s0 …` — the bounded recurrence and the header that
-    // answers its destination. One rule,
-    // because it is one header: the keyword is the whole of the
-    // difference. The dynamic precedence gives the brace to the body.
+    // `reduce s := s0 for x in seq { body }` — a reduction, whose body
+    // gives the accumulator's next value from each element in turn.
+    // The rule also reads a `fold` keyword, a `while` guard and a
+    // configuration zone, which the source AST refuses. The dynamic
+    // precedence gives the brace to the body.
     fold_expression: ($) =>
       prec.dynamic(
         1,

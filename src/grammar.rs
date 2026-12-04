@@ -1986,11 +1986,11 @@ fn build() -> Grammar {
             ),
             def(
                 "fold_expression",
-                "`fold u := u0 for x in seq while G : { max_iter } { body }` and\n\
-                 `reduce s := s0 …` — the bounded recurrence and the header that\n\
-                 answers its destination. One rule,\n\
-                 because it is one header: the keyword is the whole of the\n\
-                 difference. The dynamic precedence gives the brace to the body.",
+                "`reduce s := s0 for x in seq { body }` — a reduction, whose body\n\
+                 gives the accumulator's next value from each element in turn.\n\
+                 The rule also reads a `fold` keyword, a `while` guard and a\n\
+                 configuration zone, which the source AST refuses. The dynamic\n\
+                 precedence gives the brace to the body.",
                 prec_dynamic(
                     1,
                     seq(vec![

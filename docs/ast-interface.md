@@ -451,17 +451,18 @@ and, where a type stands, mixed `,`/`|` separators. A roster or a product
 description may open on the line after its parenthesis and close on a line of
 its own, so variants may be written one to a line behind leading bars.
 
-A constructor whose parentheses hold a tight `Name: value` argument is
-`ExprKind::Construct { head, variant, payload: Some(_) }`. `head` is
+A constructor whose parentheses hold tight `Name: value` arguments is
+`ExprKind::Construct { head, arguments }`, each argument a
+`VariantArgument { variant, payload: Some(_) }` in source order. `head` is
 `ConstructorHead::Named(NameRef)` or, for an inline roster such as
 `(A: Real | B)(A: 1.0)`, `ConstructorHead::Inline { variants, span }`. An
 inline head applied to one bare name, `(A: Real | B)(B)`, is a unit
-constructor with `payload: None`. Naming other than one variant yields
-`ConstructorVariantCount { found }`, and an inline head applied to anything
-else yields `ConstructorWithoutVariant`, both spanning the parenthesized
+constructor whose one argument has `payload: None`, and an inline head applied
+to anything else yields `ConstructorWithoutVariant`, spanning the parenthesized
 arguments. `Mode(Binary)`, a headless `(B: x)` and a bare `Binary` stay
 `Call`, `Product` and `Name`: only name resolution and the stated annotation
-tell them from function calls, products and values. Variant membership, roster
+tell them from function calls, products and values. What the head names, the
+count of variants a Sum's constructor names, variant membership, roster
 duplicates, payload fitting, alias identity and array construction are analysis
 checks.
 
@@ -757,7 +758,11 @@ ordered writes only; other update-body forms are outside this AST subset.
 Only the value annotations described above, the imports above,
 and the listed expression forms are normalized. General `fold`,
 guard/configuration clauses on reductions and inline-description pattern heads
-return unsupported errors. Broader syntax restrictions such as periodic operands
+return unsupported errors. `UnsupportedConstruct` gives the refused node's
+kind and, for a labelled part of a construct, the label of its field, which
+names the part whatever its value is: a reduction's `while` clause is
+`field: Some("guard")` at its condition, of whatever kind the condition is.
+Broader syntax restrictions such as periodic operands
 or annotation-placement rules are not comprehensively validated. Names, type
 existence, arity, domain/rank restrictions and numeric representability remain
 analysis concerns.

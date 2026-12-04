@@ -605,14 +605,14 @@ pub enum ExprKind {
         function: Box<Expr>,
         arguments: Vec<Expr>,
     },
-    /// A sum constructor naming its variant, `Shape(A: 1.0)` or
-    /// `(A: Real | B)(B)`. A unit variant has no payload. A named head applied
-    /// to a bare name, `Mode(Binary)`, stays a [`ExprKind::Call`], since only
-    /// name resolution can tell it from a function call.
+    /// A constructor naming variants, `Shape(A: 1.0)` or `(A: Real | B)(B)`,
+    /// with every argument kept in source order. Analysis decides by what
+    /// the head names: a Sum's constructor names one variant. A named head
+    /// applied to a bare name, `Mode(Binary)`, stays a [`ExprKind::Call`],
+    /// since only name resolution can tell it from a function call.
     Construct {
         head: ConstructorHead,
-        variant: Name,
-        payload: Option<Box<Expr>>,
+        arguments: Vec<VariantArgument>,
     },
     Index {
         target: Box<Expr>,
@@ -683,6 +683,15 @@ pub enum ConstructorHead {
     Named(NameRef),
     /// An inline roster; the span covers its parentheses.
     Inline { variants: Vec<Variant>, span: Span },
+}
+
+/// One argument of a constructor: the variant it names and the payload it
+/// holds. A unit variant has no payload.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct VariantArgument {
+    pub variant: Name,
+    pub payload: Option<Expr>,
 }
 
 /// The literal key of a component read or product entry.
@@ -960,9 +969,13 @@ pub struct FormDiagnostic {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FormDiagnosticKind {
-    /// A valid grammar construct outside this AST's supported subset.
+    /// A valid grammar construct outside this AST's supported subset: its
+    /// node kind, and the label of the field it stands in, if any, which
+    /// names its part of the construct whatever its value is, as `guard`
+    /// names a reduction's `while` clause.
     UnsupportedConstruct {
         kind: String,
+        field: Option<String>,
     },
     /// A use declaration cannot combine an alias with imported selectors.
     UseAliasAndImports,
@@ -1011,11 +1024,6 @@ pub enum FormDiagnosticKind {
     /// diagnostic span is the type; `pattern_span` covers the pattern.
     PatternTypeAnnotation {
         pattern_span: Span,
-    },
-    /// A sum constructor naming other than one variant; the span covers the
-    /// parenthesized arguments.
-    ConstructorVariantCount {
-        found: usize,
     },
     /// An inline sum head applied to something other than one bare unit-variant
     /// name, as in `(A: Real | B)(1.0)`; a bare payload never chooses a

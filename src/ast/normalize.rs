@@ -175,11 +175,14 @@ fn binary_operator(written: &str) -> Option<BinaryOperator> {
     })
 }
 
+/// A construct outside the AST's subset, by its node kind and the field it
+/// stands in.
 fn unsupported(node: &Node) -> Error {
     form(
         node,
         FormDiagnosticKind::UnsupportedConstruct {
             kind: node.kind.clone(),
+            field: node.field.clone(),
         },
     )
 }
@@ -1065,21 +1068,16 @@ impl Reader<'_> {
             _ => return Err(unsupported(node)),
         };
         if let Some(arguments) = node.child("variants") {
-            let written: Vec<_> = children(arguments).collect();
-            let [argument] = written.as_slice() else {
-                return Err(form(
-                    arguments,
-                    FormDiagnosticKind::ConstructorVariantCount {
-                        found: written.len(),
-                    },
-                ));
-            };
-            shape(argument, &["name", "value"], &[])?;
-            return Ok(ExprKind::Construct {
-                head,
-                variant: self.name(field(argument, "name")?)?,
-                payload: Some(Box::new(self.expr(field(argument, "value")?)?)),
-            });
+            let arguments = children(arguments)
+                .map(|argument| {
+                    shape(argument, &["name", "value"], &[])?;
+                    Ok(VariantArgument {
+                        variant: self.name(field(argument, "name")?)?,
+                        payload: Some(self.expr(field(argument, "value")?)?),
+                    })
+                })
+                .collect::<Result<_>>()?;
+            return Ok(ExprKind::Construct { head, arguments });
         }
         // Only an inline head reaches here with positional arguments.
         let arguments = field(node, "arguments")?;
@@ -1087,8 +1085,10 @@ impl Reader<'_> {
             [variant] if variant.kind == "identifier" && self.text(variant) != "_" => {
                 Ok(ExprKind::Construct {
                     head,
-                    variant: self.name(variant)?,
-                    payload: None,
+                    arguments: vec![VariantArgument {
+                        variant: self.name(variant)?,
+                        payload: None,
+                    }],
                 })
             }
             _ => Err(form(
