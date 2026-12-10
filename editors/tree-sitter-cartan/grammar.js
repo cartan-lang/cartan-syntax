@@ -2025,7 +2025,7 @@ module.exports = grammar({
       seq(token.immediate("["), $.selector, repeat(seq(",", $.selector)), "]"),
 
     // One axis selector: an ordinary expression — an
-    // Int global coordinate or a range restriction — or an open
+    // Int index or a range restriction — or an open
     // range, where the target's own box bounds the missing end:
     // `a[4..]`, `a[..10]`, `a[..=10]`, `a[..]`.
     selector: ($) => choice($.open_range, $._expression),
