@@ -1816,7 +1816,7 @@ fn build() -> Grammar {
             def(
                 "selector",
                 "One axis selector: an ordinary expression — an\n\
-                 Int index or a range restriction — or an open\n\
+                 Int global index or a range restriction — or an open\n\
                  range, where the target's own box bounds the missing end:\n\
                  `a[4..]`, `a[..10]`, `a[..=10]`, `a[..]`.",
                 choice(vec![sym("open_range"), expr()]),
