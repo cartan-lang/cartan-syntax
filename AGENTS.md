@@ -43,5 +43,5 @@ git diff --check
 node --check editors/tree-sitter-cartan/grammar.js
 ```
 
-Untracked `editors/zed/grammars/` is Zed's own checkout, and the build
-outputs under `editors/vscode/` are ignored.
+`editors/zed/grammars/` is Zed's own checkout. It and the build outputs
+under `editors/vscode/` are ignored.
