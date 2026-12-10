@@ -796,31 +796,6 @@ agree at each width.
 Whether a value specializes code or is passed at run time, and checking it
 against a param's declared type, belong to the consumer.
 
-## Selecting one item
-
-`selection::Selector` is the one spelling of an inspection selector, shared by
-Syntax and its consumers: `Binding(name)` or `Update(index)`. `Selector::parse`
-reads `update` as `update:0`, `update:N` with decimal digits only, and any other
-text without whitespace, `:` or `=` as a binding name; everything else is
-`SelectorError::Malformed`. `update` is a selector spelling, not a language
-keyword. `Display` writes `name` or `update:N`, and the default is `main`.
-
-`selection::select(&Document, &Selector)` returns the one top-level item of the
-root document that the selector names, reading written syntax only:
-
-- A binding name matches a top-level binding whose pattern binds it (ordinary
-  or `param`, including a name inside a pattern), a `state` of that name or a
-  function equation of that name. Imports, type declarations, update blocks
-  and `run` blocks bind no selectable name. Several matches are
-  `SelectionError::AmbiguousBinding` with each candidate's span; none is
-  `UnknownBinding` with the names that are written, in source order.
-- `update:N` selects the entire Nth top-level `step` block in source order,
-  numbered from zero. A missing index is `UnknownUpdate` with the block count.
-  `selection::updates` lists the blocks.
-
-Selection reads written items in the root document. The compiler determines
-whether a selected item is a meaningful program value.
-
 ## Adopted source contracts
 
 These form rules are adopted design. List patterns stay distinct from site

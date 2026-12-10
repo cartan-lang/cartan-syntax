@@ -7,9 +7,9 @@ this repository.
 ## Scope
 
 - Own Cartan syntax: the grammar, parsing, concrete syntax trees, the source
-  AST, spans, structured parse diagnostics, source selection, literals,
-  prompt facts and the editor grammars. What the library offers and what it
-  leaves to others are in [docs/component.md](docs/component.md).
+  AST, spans, structured parse diagnostics, literals, prompt facts and the
+  editor grammars. What the library offers and what it leaves to others are
+  in [docs/component.md](docs/component.md).
 - A syntax tree describes written constructs; parsing one promises nothing
   downstream. Reject malformed or unsupported syntax explicitly and never
   drop text silently.

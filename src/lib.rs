@@ -19,7 +19,6 @@ pub mod grammar;
 mod lexer;
 pub mod literal;
 pub mod prompt;
-pub mod selection;
 
 pub use diagnostic::{Comprehension, Diagnostic, DiagnosticKind, Field, Rule, Span, Unclosed};
 pub use lexer::{KEYWORDS, NAMESPACE, PARAM, PERIODIC};

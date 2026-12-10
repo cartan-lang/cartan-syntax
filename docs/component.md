@@ -89,9 +89,8 @@ External process streams remain opaque output, not a source for string classific
 
 The CST and AST APIs return these typed diagnostics and nothing more: no codes,
 sentences or rendered reports. Wording them belongs to the application, which
-words `DiagnosticKind`, `Rule`, `FormDiagnosticKind` and the literal and
-selection errors at its own presentation boundary from their kinds, spans and
-fields.
+words `DiagnosticKind`, `Rule`, `FormDiagnosticKind` and the literal errors at
+its own presentation boundary from their kinds, spans and fields.
 
 ## Syntax tooling
 
