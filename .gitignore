@@ -11,3 +11,4 @@ __pycache__/
 /editors/vscode/package-lock.json
 /editors/vscode/tree-sitter-cartan.wasm
 /editors/vscode/*.vsix
+/editors/zed/grammars/
