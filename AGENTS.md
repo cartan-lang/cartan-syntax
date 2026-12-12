@@ -1,6 +1,6 @@
 # Working in cartan-syntax
 
-Read README and docs/component.md first. The shared rules are in Cartan's
+Read docs/component.md first. The shared rules are in Cartan's
 [AGENTS.md](../cartan/AGENTS.md); this file adds only what is specific to
 this repository.
 
@@ -21,7 +21,7 @@ this repository.
 - Consumers take all Syntax packages in one lock update.
 - Never edit `editors/` by hand. `src/editors.rs` prints it, and
   `CARTAN_SYNTAX_BLESS=1 cargo test --test editors` writes it again.
-  [editors/README.md](editors/README.md) says how the Zed revision is pinned
+  [Cartan’s release guide](../cartan/docs/releasing.md#zed-grammar-pins) says how the Zed revision is pinned
   and what to run before publishing editor changes. No editor runs here, so
   editor behavior is untested unless the owner reports observing it.
 - Test tree structure, spans and malformed input. Tests assert typed
