@@ -345,10 +345,23 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
         ExprKind::Match(written) => {
             assert_expr_spans(source, &written.scrutinee);
             for arm in &written.arms {
-                assert_name_span(source, &arm.variant);
-                assert!(source[arm.span.start..arm.span.end].starts_with(&arm.variant.text));
-                if let Some(payload) = &arm.payload {
-                    assert_pattern_spans(source, payload);
+                match &arm.head {
+                    MatchArmHead::Named { variant, payload } => {
+                        assert_name_span(source, variant);
+                        assert_eq!(variant.span.start, arm.span.start);
+                        if let Some(payload) = payload {
+                            assert_pattern_spans(source, payload);
+                        }
+                    }
+                    MatchArmHead::PayloadKind {
+                        binding,
+                        annotation,
+                    } => {
+                        assert!(source[arm.span.start..].starts_with('('));
+                        assert_pattern_spans(source, binding);
+                        assert!(binding.span.end < annotation.span.start);
+                        assert!(annotation.span.end < arm.body.span.start);
+                    }
                 }
                 assert_expr_spans(source, &arm.body);
                 assert!(arm.body.span.end <= arm.span.end);
@@ -3005,20 +3018,75 @@ fn payload_shape(pattern: &Pattern) -> String {
 }
 
 #[test]
+fn payload_kind_heads_keep_the_binding_and_annotation_in_both_forms() {
+    let source = "match s { (v: Array<Real, 2>) { v }, (_: None) { 0 }, unit { 1 } }";
+    let written = match_of(source);
+    let step_source = "step { match s { (v: Array<Real, 2>) { state_value <- v }, (_: None) { :exit }, unit { :exit } } }";
+    let parsed = document(step_source);
+    let (_, decision) = step_match(&parsed);
+    for (source, heads) in [
+        (source, [&written.arms[0].head, &written.arms[1].head]),
+        (
+            step_source,
+            [&decision.arms[0].head, &decision.arms[1].head],
+        ),
+    ] {
+        let [MatchArmHead::PayloadKind {
+            binding,
+            annotation,
+        }, MatchArmHead::PayloadKind {
+            binding: discard,
+            annotation: none,
+        }] = heads
+        else {
+            panic!("{heads:?}");
+        };
+        assert!(matches!(&binding.kind, PatternKind::Name(name) if name.text == "v"));
+        assert_eq!(spelled(source, binding.span), "v");
+        assert_eq!(spelled(source, annotation.span), "Array<Real, 2>");
+        assert!(matches!(discard.kind, PatternKind::Wildcard));
+        assert_eq!(spelled(source, discard.span), "_");
+        assert_eq!(spelled(source, none.span), "None");
+    }
+}
+
+#[test]
+fn malformed_payload_kind_heads_are_refused() {
+    for head in ["(v)", "([v]: Real)", "(v:)", "(v: Real, w: Int)"] {
+        let source = format!("match s {{ {head} {{ 0 }} }}");
+        assert!(
+            matches!(
+                ast::parse_expression(&source).unwrap_err().as_slice(),
+                [Error::Grammar(_)]
+            ),
+            "{source}"
+        );
+    }
+    let source = "match s { (v: (Real) -> Real) { 0 } }";
+    assert!(
+        matches!(ast::parse_expression(source).unwrap_err().as_slice(),
+        [Error::Form(error)] if matches!(error.kind,
+            FormDiagnosticKind::SignatureOutsideParameter { position: SignaturePosition::MatchPayload, .. }))
+    );
+}
+
+#[test]
 fn match_arms_keep_order_payload_patterns_and_a_final_else() {
     let source = "match shape(i) { A(x) { x }, B(X: x, Y: y) { x + y }, \
                   C((X: x)) { x }, D(_) { 0 }, Unit { 1 }, A(z) { z }, else { 2 } }";
     let written = match_of(source);
     assert!(matches!(written.scrutinee.kind, ExprKind::Call { .. }));
-    let arms: Vec<_> = written
+    let heads: Vec<_> = written
         .arms
         .iter()
-        .map(|arm| {
-            (
-                arm.variant.text.as_str(),
-                arm.payload.as_ref().map(payload_shape),
-            )
+        .map(|arm| match &arm.head {
+            MatchArmHead::Named { variant, payload } => (variant.text.as_str(), payload.as_ref()),
+            head => panic!("{head:?}"),
         })
+        .collect();
+    let arms: Vec<_> = heads
+        .iter()
+        .map(|(name, payload)| (*name, payload.map(payload_shape)))
         .collect();
     assert_eq!(
         arms,
@@ -3033,9 +3101,9 @@ fn match_arms_keep_order_payload_patterns_and_a_final_else() {
         ]
     );
     // The shorthand's payload spans its components; the explicit form its parens.
-    let shorthand = written.arms[1].payload.as_ref().unwrap().span;
+    let shorthand = heads[1].1.unwrap().span;
     assert_eq!(&source[shorthand.start..shorthand.end], "X: x, Y: y");
-    let explicit = written.arms[2].payload.as_ref().unwrap().span;
+    let explicit = heads[2].1.unwrap().span;
     assert_eq!(&source[explicit.start..explicit.end], "(X: x)");
     let otherwise = written.otherwise.unwrap();
     assert_eq!(
@@ -4513,10 +4581,11 @@ fn a_step_match_keeps_its_arms_writes_and_commands_located() {
     let [ok, retry] = decision.arms.as_slice() else {
         panic!("{:?}", decision.arms)
     };
-    assert_eq!(ok.variant.text, "ok");
     assert!(matches!(
-        &ok.payload,
-        Some(Pattern { kind: PatternKind::Name(name), .. }) if name.text == "value"
+        &ok.head,
+        MatchArmHead::Named {
+            variant, payload: Some(Pattern { kind: PatternKind::Name(name), .. })
+        } if variant.text == "ok" && name.text == "value"
     ));
     assert!(spelled(source, ok.span).starts_with("ok(value) {"));
     assert!(spelled(source, ok.body_span).starts_with('{'));
@@ -4526,8 +4595,10 @@ fn a_step_match_keeps_its_arms_writes_and_commands_located() {
     assert_eq!(spelled(source, first.span), "n <- value");
     assert_eq!(first.target.text, "n");
     assert_eq!(spelled(source, second.span), "stamp <- n");
-    assert_eq!(retry.variant.text, "retry");
-    assert!(retry.payload.is_none());
+    assert!(matches!(
+        &retry.head,
+        MatchArmHead::Named { variant, payload: None } if variant.text == "retry"
+    ));
     let [StepAction::Command(command)] = retry.actions.as_slice() else {
         panic!("{:?}", retry.actions)
     };
@@ -4575,12 +4646,16 @@ fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
     assert_eq!(locals.len(), 2);
     assert_eq!(spelled(source, locals[0].span), "dt := cfl * 2");
     let ok = &decision.arms[0];
-    let Some(Pattern {
-        kind: PatternKind::Components(components),
-        span,
-    }) = &ok.payload
+    let MatchArmHead::Named {
+        payload:
+            Some(Pattern {
+                kind: PatternKind::Components(components),
+                span,
+            }),
+        ..
+    } = &ok.head
     else {
-        panic!("{:?}", ok.payload)
+        panic!("{:?}", ok.head)
     };
     assert_eq!(components.len(), 2);
     assert_eq!(spelled(source, *span), "x: p, y: q");

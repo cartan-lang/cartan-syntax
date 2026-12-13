@@ -291,6 +291,8 @@ pub enum SignaturePosition {
     KindDeclaration,
     /// A payload of a braced Sum, declared or inline, which carries data.
     SumPayload,
+    /// A payload-kind match arm head.
+    MatchPayload,
 }
 
 /// A `step { ... }` block containing unconditional writes, or a final step
@@ -356,8 +358,7 @@ pub struct StepMatch {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct StepArm {
-    pub variant: Name,
-    pub payload: Option<Pattern>,
+    pub head: MatchArmHead,
     pub actions: Vec<StepAction>,
     pub body_span: Span,
     pub span: Span,
@@ -906,10 +907,24 @@ pub struct Match {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct MatchArm {
-    pub variant: Name,
-    pub payload: Option<Pattern>,
+    pub head: MatchArmHead,
     pub body: Expr,
     pub span: Span,
+}
+
+/// The variant selection and payload binding shared by expression and step arms.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub enum MatchArmHead {
+    Named {
+        variant: Name,
+        payload: Option<Pattern>,
+    },
+    /// `(x: K)` or `(_: K)`, with a name or wildcard as the whole-payload binding.
+    PayloadKind {
+        binding: Pattern,
+        annotation: Annotation,
+    },
 }
 
 /// `else { e }`; the span starts at the keyword, and the body normalizes as

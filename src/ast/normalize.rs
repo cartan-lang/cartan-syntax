@@ -824,11 +824,9 @@ impl Reader<'_> {
                 });
                 continue;
             }
-            shape(arm, &["variant", "pattern", "body"], &["named_sub_pattern"])?;
             let body = field(arm, "body")?;
             arms.push(StepArm {
-                variant: self.name(field(arm, "variant")?)?,
-                payload: self.arm_payload(arm)?,
+                head: self.match_arm_head(arm)?,
                 actions: self.step_actions(body)?,
                 body_span: span(body),
                 span: arm_span,
@@ -1884,10 +1882,8 @@ impl Reader<'_> {
                 });
                 continue;
             }
-            shape(arm, &["variant", "pattern", "body"], &["named_sub_pattern"])?;
             arms.push(MatchArm {
-                variant: self.name(field(arm, "variant")?)?,
-                payload: self.arm_payload(arm)?,
+                head: self.match_arm_head(arm)?,
                 body: self.branch(field(arm, "body")?)?,
                 span: arm_span,
             });
@@ -1897,6 +1893,23 @@ impl Reader<'_> {
             arms,
             otherwise,
         })
+    }
+
+    fn match_arm_head(&self, arm: &Node) -> Result<MatchArmHead> {
+        if let Some(variant) = arm.child("variant") {
+            shape(arm, &["variant", "pattern", "body"], &["named_sub_pattern"])?;
+            Ok(MatchArmHead::Named {
+                variant: self.name(variant)?,
+                payload: self.arm_payload(arm)?,
+            })
+        } else {
+            shape(arm, &["binding", "type", "body"], &[])?;
+            Ok(MatchArmHead::PayloadKind {
+                binding: self.pattern(field(arm, "binding")?)?,
+                annotation: self
+                    .annotation(field(arm, "type")?, SignaturePosition::MatchPayload)?,
+            })
+        }
     }
 
     /// An arm's payload pattern, a match arm's or a step arm's. `B(X: x, Y: y)`

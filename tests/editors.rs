@@ -206,6 +206,7 @@ const FIXTURES: &[&str] = &[
     "y = each i in 0..n { i }",
     "y = fold s := 0 for i in 0..n { s + i }",
     "y = match s { Circle(r) { r }, Square { 1 }, else { 0 } }",
+    "y = match s {\n  (v: Array<Real, 2>) { v }\n  (_: None) { 0 }\n}",
     "y = match s {\n  Circle(r) { r }\n  else { 0 }\n}",
     "y = match s {\n  Circle(r) { r }\n  else{ 0 }\n}",
     "y = match s {\n  elsewhere { 1 }\n  else{ 0 }\n}",
@@ -219,6 +220,7 @@ const FIXTURES: &[&str] = &[
     "step {\n  dt := cfl * 2\n  match f(u, dt) {\n    ok(v) {\n      w := v + 1\n      u <- w\n    }\n    else { :exit }\n  }\n}",
     "step {\n  match s {\n    ok { u <- 1 }\n    else{ :exit }\n  }\n}",
     "step { match o { a(x: p, y: q) { u <- p }, b { c <- -1\n :exit } } }",
+    "step { match s { (v: Real) { u <- v }, (_: None) { :exit }, unit { :exit } } }",
     "step { match o { a { u <- (f(u) : fast) }, b {\n u <- 0\n :exit\n} } }",
     "step { u <- match o { a(x) { x }, b { 0 } } }",
     "step { if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else { u <- advance(u) } }",
@@ -592,10 +594,11 @@ fn a_constructor_pattern_names_its_fiber_as_a_type() {
 }
 
 #[test]
-fn a_step_arm_colors_its_variant_and_command() {
-    let text = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        retry {\n            :exit\n        }\n    }\n}\n";
+fn step_match_arms_color_variants_annotations_and_commands() {
+    let text = "step {\n    match advance(n, cfl) {\n        ok(value) { n <- value }\n        (_: Array<Real, 2>) { :exit }\n        retry {\n            :exit\n        }\n    }\n}\n";
     assert_eq!(highlighted(text, "ok(", 2), ["variant"]);
     assert_eq!(highlighted(text, "retry", 5), ["variant"]);
+    assert_eq!(highlighted(text, "Array", 5), ["type"]);
     assert_eq!(highlighted(text, "exit", 4), ["function"]);
 }
 

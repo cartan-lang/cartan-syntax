@@ -142,6 +142,14 @@ fn braced_branches_and_arms_keep_their_lines() {
 }
 
 #[test]
+fn a_payload_kind_head_formats_as_an_annotation() {
+    formats(
+        "y=match s{(x:Array<Real,2>){x},(_:None){0}}",
+        "y = match s { (x: Array<Real, 2>) { x }, (_: None) { 0 } }",
+    );
+}
+
+#[test]
 fn a_step_match_keeps_its_arms_commands_and_lines() {
     // the work item's scalar outcome is already formatted
     let scalar = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            cfl <- 1\n        }\n    }\n}\n";

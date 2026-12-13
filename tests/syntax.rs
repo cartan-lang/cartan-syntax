@@ -483,16 +483,36 @@ fn a_step_if_is_refused_without_its_else() {
 /// the arm's pattern ends, and `then` is an ordinary name.
 #[test]
 fn branches_and_arms_are_refused_without_their_brace() {
-    for (source, rule, found, variant) in [
-        ("x = if c then 1", Rule::IfBody, "then", None),
-        ("x = if c { 1 } else 2", Rule::IfBody, "2", None),
-        ("x = match s { A(y) y }", Rule::ArmBody, "y", Some("A")),
-        ("x = match s { A { 1 }, else 0 }", Rule::ArmBody, "0", None),
-        ("step { if c u <- 1 }", Rule::IfBody, "u", None),
+    for (source, rule, found, field, captured) in [
+        ("x = if c then 1", Rule::IfBody, "then", "variant", None),
+        ("x = if c { 1 } else 2", Rule::IfBody, "2", "variant", None),
+        (
+            "x = match s { A(y) y }",
+            Rule::ArmBody,
+            "y",
+            "variant",
+            Some("A"),
+        ),
+        (
+            "x = match s { A { 1 }, else 0 }",
+            Rule::ArmBody,
+            "0",
+            "variant",
+            None,
+        ),
+        (
+            "x = match s { (_: Array<Real, 2>) 0 }",
+            Rule::ArmBody,
+            "0",
+            "type",
+            Some("Array<Real, 2>"),
+        ),
+        ("step { if c u <- 1 }", Rule::IfBody, "u", "variant", None),
         (
             "step { if c { u <- 1 } else :exit }",
             Rule::IfBody,
             ":exit",
+            "variant",
             None,
         ),
     ] {
@@ -518,9 +538,9 @@ fn branches_and_arms_are_refused_without_their_brace() {
         );
         let written = fields
             .iter()
-            .find(|field| field.name == "variant")
+            .find(|entry| entry.name == field)
             .map(|field| &source[field.span.start..field.span.end]);
-        assert_eq!(written, variant, "{source}");
+        assert_eq!(written, captured, "{source}");
     }
 
     let tree = valid_document(

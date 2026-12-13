@@ -197,8 +197,9 @@ pub enum Rule {
     FoldBody,
     /// A `match` with no brace of arms.
     MatchArms,
-    /// A `match` arm with no braced body after its pattern or its `else`;
-    /// a variant's arm captures its `variant`, and the `else` arm none.
+    /// A `match` arm with no braced body. A named arm captures `variant`.
+    /// A payload-kind arm captures `binding`
+    /// and `type`, and an `else` arm captures no head fields.
     ArmBody,
     /// A step `if` with no `else` after its last branch: an update falls
     /// through no branch.

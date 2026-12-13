@@ -468,15 +468,23 @@ checks.
 
 `match s { A(x) { x }, Unit { 0 }, else { 1 } }` is
 `ExprKind::Match(Box<Match { scrutinee, arms, otherwise }>)`. Each
-`MatchArm { variant, payload, body, span }` keeps source order and repeated
-variants; a bare unit arm, `Unit { … }`, has `payload: None`. `A(x)` and `A(_)`
-carry the written pattern. `B(X: x, Y: y)` carries the same
-`PatternKind::Components` payload as `B((X: x, Y: y))`, spanning the components
-without the arm's parentheses. The final `else { … }` arm is
+`MatchArm { head, body, span }` keeps its written head and position. Both
+expression and step matches use `MatchArmHead`:
+
+- `Named { variant, payload }` keeps the written variant and optional pattern.
+  `Unit` has no payload pattern. `B(X: x, Y: y)` carries the same
+  `PatternKind::Components` payload as `B((X: x, Y: y))`, spanning the
+  components without the outer parentheses.
+- `PayloadKind { binding, annotation }` represents `(x: Real)` or
+  `(_: Array<Real, 2>)`. The binding is a name or a wildcard pattern. The
+  annotation has the same syntax as other value kind annotations. Which
+  variant has the annotated payload kind is an analysis check.
+
+The final `else { … }` arm is
 `ElseArm { body, span }`, its span starting at the keyword. Every arm's body is
 braced and normalizes as a conditional's branch does: its result alone, or
 `ExprKind::Body` where it holds locals. A missing brace after
-an arm's pattern or its `else` is the grammar diagnostic `Rule::ArmBody`. A
+an arm's head or its `else` is the grammar diagnostic `Rule::ArmBody`. A
 second `else` arm yields `DuplicateElseArm { first_span }`, and a variant arm
 after it yields `ArmAfterElse { else_span }`, each spanning the offending arm.
 Arms separate by commas or newlines, and since `else` is a continuation word an
@@ -508,8 +516,8 @@ anywhere else.
 `StepMatch { scrutinee, arms, otherwise, span }` reads its scrutinee, arm
 heads, payload patterns and `else` arm exactly as a `match` expression does,
 with the same `DuplicateElseArm` and `ArmAfterElse` refusals and the same
-`Rule::MatchArms` and `Rule::ArmBody` diagnostics. Each `StepArm { variant,
-payload, actions, body_span, span }` and `StepElse { actions, body_span, span
+`Rule::MatchArms` and `Rule::ArmBody` diagnostics. Each `StepArm { head,
+actions, body_span, span }` and `StepElse { actions, body_span, span
 }` holds, in place of a result, the braced actions the arm takes when
 selected, in source order:
 

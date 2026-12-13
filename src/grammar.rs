@@ -1472,15 +1472,7 @@ fn build() -> Grammar {
                  arm of a step match: the head a `match` arm has, and the\n\
                  braced actions it takes when selected.",
                 seq(vec![
-                    field("variant", sym("identifier")),
-                    optional(seq(vec![
-                        "(".into(),
-                        choice(vec![
-                            items1(sym("named_sub_pattern")),
-                            field("pattern", sym("_pattern")),
-                        ]),
-                        ")".into(),
-                    ])),
+                    sym("_match_arm_head"),
                     expecting(field("body", sym("step_actions")), Stated::ArmBody.label()),
                 ]),
             ),
@@ -1975,28 +1967,41 @@ fn build() -> Grammar {
             ),
             def(
                 "match_arm",
-                "`A(x) { x }`, `B(X: x, Y: y) { x + y }` and `Binary { 2 }` —\n\
-                 one arm of a `match`: the variant's\n\
-                 name, one sub-pattern for its payload where it takes one,\n\
-                 and the braced body the arm takes, an ordinary body with its\n\
-                 locals and one result. Since a variant holds\n\
-                 exactly one payload, the parens may hold the items of the\n\
-                 payload's named-parens pattern directly, `B(X: x, Y: y)`\n\
-                 standing for `B((X: x, Y: y))`; the colons tell that spelling\n\
-                 from the positional one, and both are admitted. **A variant\n\
-                 that takes no payload is read by its bare name**, and that an\n\
-                 arm's parens agree with the roster, elaboration states.",
+                "`A(x) { x }` or `(x: Real) { x }` — a match arm head followed\n\
+                 by an ordinary braced body with locals and one result.",
                 seq(vec![
-                    field("variant", sym("identifier")),
-                    optional(seq(vec![
-                        "(".into(),
-                        choice(vec![
-                            items1(sym("named_sub_pattern")),
-                            field("pattern", sym("_pattern")),
-                        ]),
-                        ")".into(),
-                    ])),
+                    sym("_match_arm_head"),
                     expecting(field("body", sym("body")), Stated::ArmBody.label()),
+                ]),
+            ),
+            def(
+                "_match_arm_head",
+                "`A(x)`, `B(X: x, Y: y)`, `Unit` or `(x: Real)` — the head\n\
+                 of an expression or step match arm. A named head gives the\n\
+                 variant name and an optional payload pattern. `B(X: x, Y: y)`\n\
+                 is shorthand for `B((X: x, Y: y))`. A payload-kind head gives\n\
+                 an ordinary kind annotation on a name or `_` for the whole\n\
+                 payload. A bare variant is selected by name or covered by\n\
+                 `else`. Elaboration checks each head against the Sum.",
+                choice(vec![
+                    seq(vec![
+                        field("variant", sym("identifier")),
+                        optional(seq(vec![
+                            "(".into(),
+                            choice(vec![
+                                items1(sym("named_sub_pattern")),
+                                field("pattern", sym("_pattern")),
+                            ]),
+                            ")".into(),
+                        ])),
+                    ]),
+                    seq(vec![
+                        "(".into(),
+                        field("binding", sym("identifier")),
+                        ":".into(),
+                        field("type", sym("type_annotation")),
+                        ")".into(),
+                    ]),
                 ]),
             ),
             def(

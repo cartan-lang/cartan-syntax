@@ -98,13 +98,13 @@ impl Spacing {
         match node.kind.as_str() {
             "(" if matches!(
                 parent.kind.as_str(),
-                "parameter_list"
-                    | "argument_list"
-                    | "variant_arguments"
-                    | "constructor_pattern"
-                    | "match_arm"
-                    | "step_arm"
+                "parameter_list" | "argument_list" | "variant_arguments" | "constructor_pattern"
             ) =>
+            {
+                Self::AttachedOpen
+            }
+            "(" if matches!(parent.kind.as_str(), "match_arm" | "step_arm")
+                && parent.child("variant").is_some() =>
             {
                 Self::AttachedOpen
             }

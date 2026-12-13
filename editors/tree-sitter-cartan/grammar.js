@@ -797,28 +797,7 @@ module.exports = grammar({
     // `ok(v) { u <- v }` and `retry { :exit }` — one variant's
     // arm of a step match: the head a `match` arm has, and the
     // braced actions it takes when selected.
-    step_arm: ($) =>
-      seq(
-        field("variant", $.identifier),
-        optional(
-          seq(
-            "(",
-            choice(
-              seq(
-                repeat(choice(",", $._newline)),
-                $.named_sub_pattern,
-                repeat(
-                  seq(repeat1(choice(",", $._newline)), $.named_sub_pattern),
-                ),
-                repeat(choice(",", $._newline)),
-              ),
-              field("pattern", $._pattern),
-            ),
-            ")",
-          ),
-        ),
-        field("body", $.step_actions),
-      ),
+    step_arm: ($) => seq($._match_arm_head, field("body", $.step_actions)),
 
     // `else { :exit }` — the step arm taken where no variant's arm stood,
     // as a `match`'s `else` arm is.
@@ -2207,38 +2186,46 @@ module.exports = grammar({
         ),
       ),
 
-    // `A(x) { x }`, `B(X: x, Y: y) { x + y }` and `Binary { 2 }` —
-    // one arm of a `match`: the variant's
-    // name, one sub-pattern for its payload where it takes one,
-    // and the braced body the arm takes, an ordinary body with its
-    // locals and one result. Since a variant holds
-    // exactly one payload, the parens may hold the items of the
-    // payload's named-parens pattern directly, `B(X: x, Y: y)`
-    // standing for `B((X: x, Y: y))`; the colons tell that spelling
-    // from the positional one, and both are admitted. **A variant
-    // that takes no payload is read by its bare name**, and that an
-    // arm's parens agree with the roster, elaboration states.
-    match_arm: ($) =>
-      seq(
-        field("variant", $.identifier),
-        optional(
-          seq(
-            "(",
-            choice(
-              seq(
-                repeat(choice(",", $._newline)),
-                $.named_sub_pattern,
-                repeat(
-                  seq(repeat1(choice(",", $._newline)), $.named_sub_pattern),
+    // `A(x) { x }` or `(x: Real) { x }` — a match arm head followed
+    // by an ordinary braced body with locals and one result.
+    match_arm: ($) => seq($._match_arm_head, field("body", $.body)),
+
+    // `A(x)`, `B(X: x, Y: y)`, `Unit` or `(x: Real)` — the head
+    // of an expression or step match arm. A named head gives the
+    // variant name and an optional payload pattern. `B(X: x, Y: y)`
+    // is shorthand for `B((X: x, Y: y))`. A payload-kind head gives
+    // an ordinary kind annotation on a name or `_` for the whole
+    // payload. A bare variant is selected by name or covered by
+    // `else`. Elaboration checks each head against the Sum.
+    _match_arm_head: ($) =>
+      choice(
+        seq(
+          field("variant", $.identifier),
+          optional(
+            seq(
+              "(",
+              choice(
+                seq(
+                  repeat(choice(",", $._newline)),
+                  $.named_sub_pattern,
+                  repeat(
+                    seq(repeat1(choice(",", $._newline)), $.named_sub_pattern),
+                  ),
+                  repeat(choice(",", $._newline)),
                 ),
-                repeat(choice(",", $._newline)),
+                field("pattern", $._pattern),
               ),
-              field("pattern", $._pattern),
+              ")",
             ),
-            ")",
           ),
         ),
-        field("body", $.body),
+        seq(
+          "(",
+          field("binding", $.identifier),
+          ":",
+          field("type", $.type_annotation),
+          ")",
+        ),
       ),
 
     // `else { e }` — the arm a `match` takes where no variant's arm
