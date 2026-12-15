@@ -143,23 +143,23 @@ leading comment or documentation string. Other blank-line placement and line
 wrapping remain as written.
 
 A line is indented four spaces from the line that opened the bracket around
-it, and one level more when it continues an unfinished line. An operator that
-opens a line continues the expression above: the operators of one chain stand
-in one column, and a first operand on its own line stands in the operand
-column, so a sum written one term to a line is laid out
+it, and one level more when it continues an unfinished line. Nothing is
+padded to line up with another line: `=` and `:=` take one space on each
+side. An operator that opens a line continues the expression above, and the
+operator lines of a chain stand one level past the line its first operand
+begins on. A sign that leads the first term, after an unfinished line or an
+opening bracket, stands with them instead, one space from its term, so a sum
+written one term to a line is laid out
 
 ```cartan
 laplacian(u: Array<Real, 2>, i: Int, j: Int) =
-      u[i - 1, j + 0]
+    + u[i - 1, j + 0]
     + u[i + 1, j + 0]
     - u[i + 0, j + 0] * 2
 ```
 
-and a long `and`/`or` condition the same way. `else` opening a line stands
-under the `if` that begins its chain. The `=` or `:=` of declarations on
-adjacent lines at one indentation, of one kind, each naming one name without
-an annotation, line up in one column; a declaration whose value runs onto
-later lines joins by its first line, and any other line ends the run.
+`else` opening a line stands under an `if` that begins its line, and one
+level past the line of an `if` within one.
 
 A changed document is parsed again and returned only if every written token,
 comment, field and tree node still matches the original besides byte offsets
@@ -169,7 +169,7 @@ change that cannot be verified returns `FormatError::ChangedSyntax` with a
 span in the original text. The function takes borrowed source and never
 modifies it. Tests cover declarations, annotations, Tuples, function equations,
 update blocks and their step `match` arms and commands, multiline bodies,
-calls, comprehensions, braced conditionals and `match` arms, operator chains one term to a line, declaration alignment and
+calls, comprehensions, braced conditionals and `match` arms, operator chains one term to a line, declarations and
 CRLF, along with idempotence, comment placement and exact literal spelling. A conditional or an arm keeps the lines it was written on: one line,
 `if c { a } else { b }`, stays one line, and a broken body is indented as any
 body is.

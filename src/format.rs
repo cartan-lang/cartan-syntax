@@ -22,21 +22,22 @@ pub enum FormatError {
 /// CRLF line ends.
 ///
 /// - Spacing within a line is fixed per token: one space around binary
-///   operators, none inside brackets or before `,` and `:`, and none around
-///   `^` or the `|` of a type.
+///   operators, `=` and `:=` included, none inside brackets or before `,`
+///   and `:`, and none around `^` or the `|` of a type. Nothing is padded
+///   to line up with another line.
 /// - Each line is indented from the line that opened the bracket around it,
 ///   four columns a level; a line that continues an unfinished one is
 ///   indented one level more.
 /// - An operator that opens a line continues the expression above. The
-///   operators of one chain stand in one column, and a first operand written
-///   on its own line stands in the operand column, so a sum written one term
-///   to a line reads `      a` / `    + b` / `    - c`.
-/// - `else` that opens a line stands under the `if` that begins its chain.
+///   operator lines of a chain stand one level past the line its first
+///   operand begins on. A sign that leads the first term, after an
+///   unfinished line or an opening bracket, stands with them instead, one
+///   space from its term, so a sum written one term to a line reads
+///   `    + a` / `    + b` / `    - c`.
+/// - `else` that opens a line stands under an `if` that begins its line,
+///   and one level past the line of an `if` written within one.
 /// - An `else{` arm after a newline-separated match arm keeps its adjacency
 ///   where a space would turn the separator into a continuation.
-/// - The `=` or `:=` of declarations on adjacent lines, at one indentation,
-///   of one kind, each naming one name without an annotation, are lined up
-///   in one column; any other line ends the run.
 ///
 /// The work is linear in the document, times the bracket depth.
 /// Formatting requires a document that the source AST accepts, and returns a
@@ -47,15 +48,7 @@ pub fn format_document(source: &str) -> Result<String, FormatError> {
     let original = parse_document(source);
     ast::check_document(&original).map_err(FormatError::Syntax)?;
 
-    // once to find where the `=` of adjacent declarations stand, and once
-    // more with each moved under the furthest of its run
-    let (plain, marks) = write(source, &original.root, &HashMap::new());
-    let pads = aligned(&plain, &marks);
-    let formatted = if pads.is_empty() {
-        plain
-    } else {
-        write(source, &original.root, &pads).0
-    };
+    let formatted = write(source, &original.root);
     if formatted == source {
         return Ok(formatted);
     }
@@ -332,58 +325,8 @@ enum Line {
 
 const INDENT: usize = 4;
 
-/// The `=` or `:=` of a declaration that begins its line, has no annotation
-/// and names one name on its left: where it was written and what it could
-/// line up with. A declaration whose value runs onto later lines joins a run
-/// by the line it begins on.
-struct Mark {
-    leaf: usize,
-    /// Where the operator begins in the output.
-    at: usize,
-    column: usize,
-    indent: usize,
-    form: (String, String),
-}
-
-/// The spaces to put before each marked operator so that those of
-/// declarations of one form on adjacent lines stand in one column.
-fn aligned(output: &str, marks: &[Mark]) -> HashMap<usize, usize> {
-    let mut pads = HashMap::new();
-    let mut lines = 0;
-    let mut scanned = 0;
-    let lines: Vec<usize> = marks
-        .iter()
-        .map(|mark| {
-            lines += output[scanned..mark.at].matches('\n').count();
-            scanned = mark.at;
-            lines
-        })
-        .collect();
-    let mut start = 0;
-    while start < marks.len() {
-        let mut end = start + 1;
-        while end < marks.len()
-            && lines[end] == lines[end - 1] + 1
-            && marks[end].indent == marks[start].indent
-            && marks[end].form == marks[start].form
-        {
-            end += 1;
-        }
-        let column = marks[start..end].iter().map(|mark| mark.column).max();
-        for mark in &marks[start..end] {
-            let pad = column.unwrap_or(mark.column) - mark.column;
-            if pad > 0 {
-                pads.insert(mark.leaf, pad);
-            }
-        }
-        start = end;
-    }
-    pads
-}
-
-/// The document written out, with the given spaces before the operators
-/// at those leaves, and the operators that could be lined up.
-fn write(source: &str, root: &Node, pads: &HashMap<usize, usize>) -> (String, Vec<Mark>) {
+/// The document written out.
+fn write(source: &str, root: &Node) -> String {
     let mut end = 0;
     let mut written = Vec::new();
     leaves(source, root, None, &mut end, &mut written);
@@ -400,9 +343,6 @@ fn write(source: &str, root: &Node, pads: &HashMap<usize, usize>) -> (String, Ve
         line: Line::Item,
         spaced: false,
         conditionals: HashMap::new(),
-        pads,
-        marks: Vec::new(),
-        opened: None,
         operand: None,
     };
     for at in 0..writer.leaves.len() {
@@ -412,7 +352,7 @@ fn write(source: &str, root: &Node, pads: &HashMap<usize, usize>) -> (String, Ve
     if !horizontal(tail) {
         writer.output.push_str(tail);
     }
-    (writer.output, writer.marks)
+    writer.output
 }
 
 struct Writer<'a> {
@@ -424,15 +364,10 @@ struct Writer<'a> {
     line: Line,
     /// A space follows the leaf just written whatever its spacing says.
     spaced: bool,
-    /// The column of the `if` that begins each `else if` chain.
+    /// Where an `else` that opens a line stands, for each `else if` chain.
     conditionals: HashMap<usize, usize>,
-    pads: &'a HashMap<usize, usize>,
-    marks: Vec<Mark>,
-    /// Where in the source the item that began this line starts, and the
-    /// line's indentation.
-    opened: Option<(usize, usize)>,
-    /// After an operator that opens a line and ends it too: the column its
-    /// operand takes on the next line.
+    /// After an operator that opens a line and ends it too: where its
+    /// operand stands on the next line, one level past it.
     operand: Option<usize>,
 }
 
@@ -454,6 +389,24 @@ impl<'a> Writer<'a> {
     fn column(&self) -> usize {
         let line = self.output.rfind('\n').map_or(0, |at| at + 1);
         self.output[line..].chars().count()
+    }
+
+    /// The indentation of the line being written.
+    fn indentation(&self) -> usize {
+        let line = self.output.rfind('\n').map_or(0, |at| at + 1);
+        self.output[line..]
+            .chars()
+            .take_while(|character| *character == ' ')
+            .count()
+    }
+
+    /// The spacing of the written token before the leaf `at`, if any.
+    fn before(&self, at: usize) -> Option<Spacing> {
+        self.leaves[..at]
+            .iter()
+            .rev()
+            .find(|before| !before.node.extra && before.node.kind != "\n")
+            .map(|before| Spacing::of(before.node, before.parent, self.source))
     }
 
     /// The operator that opens the next line at this nesting, where that
@@ -542,7 +495,6 @@ impl<'a> Writer<'a> {
             } else {
                 Line::Item
             };
-            self.opened = None;
             if !unfinished {
                 self.operand = None;
             }
@@ -558,12 +510,9 @@ impl<'a> Writer<'a> {
                     self.output.push(character);
                 }
             }
-            let after = self.leaves[..at]
-                .iter()
-                .rev()
-                .find(|before| !before.node.extra && before.node.kind != "\n")
-                .map(|before| Spacing::of(before.node, before.parent, self.source));
-            let fresh = after.is_none_or(|after| after.opens() || after == Spacing::Suffix);
+            let fresh = self
+                .before(at)
+                .is_none_or(|before| before.opens() || before == Spacing::Suffix);
             let width = if node.kind == "else" && conditional(&parent.kind) {
                 chain
                     .and_then(|chain| self.conditionals.get(&chain).copied())
@@ -576,7 +525,7 @@ impl<'a> Writer<'a> {
             self.indent(width);
             written = operator;
             ends_line = newline;
-            self.operand = newline.then(|| width + operator.chars().count() + 1);
+            self.operand = newline.then_some(width + INDENT);
         } else if self.line != Line::Within {
             let width = if let Some(frame) = &closed {
                 frame.line
@@ -585,24 +534,23 @@ impl<'a> Writer<'a> {
                     Line::Continued => self.operand.unwrap_or(inside + INDENT),
                     _ => inside,
                 };
-                if !node.extra {
-                    self.opened = (self.line == Line::Item).then_some((node.start, base));
-                }
-                let sign = spacing == Spacing::Prefix && matches!(text, "+" | "-");
+                // the operator lines of a chain stand one level past the
+                // line its first operand begins; a sign that leads that
+                // operand, after an unfinished line or an opening bracket,
+                // stands with them instead, one space from its term
                 let operator = (!node.extra).then(|| self.chain_after(at)).flatten();
-                if !node.extra {
-                    self.frames.last_mut().expect("a frame").operators = operator.map(|_| base);
+                let sign = spacing == Spacing::Prefix
+                    && matches!(text, "+" | "-")
+                    && (self.line == Line::Continued || self.before(at).is_none_or(Spacing::opens));
+                // a continued line that begins no chain keeps the one above
+                if !node.extra && (self.line == Line::Item || operator.is_some()) {
+                    self.frames.last_mut().expect("a frame").operators =
+                        operator.map(|_| if sign { base } else { base + INDENT });
                 }
-                match operator {
-                    // a sign that leads the first term of a continued line
-                    // stands where the operators do, one space from its term
-                    Some(_) if sign && self.line == Line::Continued => {
-                        self.spaced = true;
-                        base
-                    }
-                    Some(operator) => base + operator.chars().count() + 1,
-                    None => base,
+                if operator.is_some() && sign {
+                    self.spaced = true;
                 }
+                base
             };
             self.indent(width);
         } else if !text.starts_with('\n') && !self.keep_else_brace_adjacent(at) {
@@ -616,34 +564,15 @@ impl<'a> Writer<'a> {
                 _ => {}
             }
         }
-        if matches!(node.kind.as_str(), "=" | ":=")
-            && matches!(
-                parent.kind.as_str(),
-                "port_declaration" | "binding" | "local"
-            )
-            && parent.children.iter().all(|child| child.kind != ":")
-            && parent
-                .child("name")
-                .or_else(|| parent.child("pattern"))
-                .is_some_and(|left| tokens(left) == 1)
-        {
-            if let Some((_, indent)) = self.opened.filter(|(start, _)| *start == parent.start) {
-                for _ in 0..self.pads.get(&at).copied().unwrap_or(0) {
-                    self.output.push(' ');
-                }
-                self.marks.push(Mark {
-                    leaf: at,
-                    at: self.output.len(),
-                    column: self.column(),
-                    indent,
-                    form: (parent.kind.clone(), text.to_string()),
-                });
-            }
-        }
         if node.kind == "if" && conditional(&parent.kind) {
             if let Some(chain) = chain {
-                let column = self.column();
-                self.conditionals.entry(chain).or_insert(column);
+                let (column, indentation) = (self.column(), self.indentation());
+                let width = if column == indentation {
+                    column
+                } else {
+                    indentation + INDENT
+                };
+                self.conditionals.entry(chain).or_insert(width);
             }
         }
         self.output.push_str(written);
@@ -653,28 +582,13 @@ impl<'a> Writer<'a> {
             self.line = Line::Continued;
         }
         if spacing.opens() {
-            let line = self.output.rfind('\n').map_or(0, |at| at + 1);
-            let line = self.output[line..]
-                .chars()
-                .take_while(|character| *character == ' ')
-                .count();
+            let line = self.indentation();
             self.frames.push(Frame {
                 inside: line + INDENT,
                 line,
                 operators: None,
             });
         }
-    }
-}
-
-/// The written tokens under `node`, comments aside.
-fn tokens(node: &Node) -> usize {
-    if node.extra {
-        0
-    } else if node.children.is_empty() {
-        1
-    } else {
-        node.children.iter().map(tokens).sum()
     }
 }
 

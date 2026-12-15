@@ -165,14 +165,14 @@ fn a_step_match_keeps_its_arms_commands_and_lines() {
 }
 
 #[test]
-fn a_step_if_keeps_its_branches_and_aligns_its_else_lines() {
+fn a_step_if_keeps_its_branches_and_its_else_lines() {
     let written = "step {\n    if done(u) {\n        :exit\n    } else if stalled(u) {\n        cfl <- 0.5\n    } else {\n        u <- advance(u)\n    }\n}\n";
     formats(written, written);
     formats(
         "step{if done(u){:exit}else if stalled(u){cfl<-0.5}else{u<-advance(u)}}",
         "step { if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else { u <- advance(u) } }",
     );
-    // an `else` opening a line aligns with its `if`, as a conditional's does
+    // an `else` opening a line stands under an `if` that begins its line
     formats(
         "step {\n  dt:=cfl*2\n  if done(u) { :exit }\n      else if stalled(u,dt) { cfl<-0.5 }\n  else {\nw:=advance(u,dt)\nu<-w\n}\n}\n",
         "step {\n    dt := cfl * 2\n    if done(u) { :exit }\n    else if stalled(u, dt) { cfl <- 0.5 }\n    else {\n        w := advance(u, dt)\n        u <- w\n    }\n}\n",
@@ -233,11 +233,12 @@ fn an_else_arm_gets_brace_spacing_where_it_preserves_the_parse() {
 }
 
 #[test]
-fn a_sum_written_one_term_to_a_line_lines_up_its_operators() {
-    // ragged input, the first term on its own line
+fn a_sum_written_one_term_to_a_line_keeps_its_operator_lines_together() {
+    // ragged input, the first term on its own line: the operator lines
+    // stand one level past it
     formats(
         "laplacian(u: Array<Real, 2>, i: Int, j: Int) =\n  u[i - 1, j + 0]\n     + u[i + 1, j + 0]\n + u[i + 0, j - 1]\n        + u[i + 0, j + 1]\n   - u[i + 0, j + 0] * 4\n",
-        "laplacian(u: Array<Real, 2>, i: Int, j: Int) =\n      u[i - 1, j + 0]\n    + u[i + 1, j + 0]\n    + u[i + 0, j - 1]\n    + u[i + 0, j + 1]\n    - u[i + 0, j + 0] * 4\n",
+        "laplacian(u: Array<Real, 2>, i: Int, j: Int) =\n    u[i - 1, j + 0]\n        + u[i + 1, j + 0]\n        + u[i + 0, j - 1]\n        + u[i + 0, j + 1]\n        - u[i + 0, j + 0] * 4\n",
     );
     // every term signed, after a line ending in spaces
     formats(
@@ -252,12 +253,17 @@ fn a_sum_written_one_term_to_a_line_lines_up_its_operators() {
     // a bracket opened on a continued line, and comments at line ends
     formats(
         "s(a: Real, b: Real) =\n  f(a) # first\n  + g(\n  a,\n  b\n  )\n  - h(a) # last\n",
-        "s(a: Real, b: Real) =\n      f(a) # first\n    + g(\n        a,\n        b\n    )\n    - h(a) # last\n",
+        "s(a: Real, b: Real) =\n    f(a) # first\n        + g(\n            a,\n            b\n        )\n        - h(a) # last\n",
     );
-    // an operator that ends its own line leaves its operand in the operand column
+    // an operator that ends its own line puts its operand one level past it
     formats(
         "s(a: Real, b: Real) =\n  a\n  +\n  # why\n  b\n  - a\n",
-        "s(a: Real, b: Real) =\n      a\n    +\n      # why\n      b\n    - a\n",
+        "s(a: Real, b: Real) =\n    a\n        +\n            # why\n            b\n        - a\n",
+    );
+    // a leading sign on the first term inside braces
+    formats(
+        "g(u: Real, v: Real) = {\n  +u\n     - v\n}\n",
+        "g(u: Real, v: Real) = {\n    + u\n    - v\n}\n",
     );
 }
 
@@ -265,7 +271,7 @@ fn a_sum_written_one_term_to_a_line_lines_up_its_operators() {
 fn a_long_condition_is_a_local_one_operand_to_a_line() {
     formats(
         "f(a: Bool, b: Bool, c: Bool) = {\n  alive :=\n a\n or b\n  or c\n  alive\n}\n",
-        "f(a: Bool, b: Bool, c: Bool) = {\n    alive :=\n           a\n        or b\n        or c\n    alive\n}\n",
+        "f(a: Bool, b: Bool, c: Bool) = {\n    alive :=\n        a\n            or b\n            or c\n    alive\n}\n",
     );
     formats(
         "f(a: Bool, b: Bool) = {\n  alive := a\n     and b\n  alive\n}\n",
@@ -291,10 +297,15 @@ fn a_line_continues_after_an_unfinished_one() {
 }
 
 #[test]
-fn else_opening_a_line_stands_under_its_if() {
+fn else_opening_a_line_stands_under_an_if_that_begins_one() {
+    // after an `if` within a line, one level past that line
     formats(
         "x = if a { 1 }\n  else { 2 }\n",
         "x = if a { 1 }\n    else { 2 }\n",
+    );
+    formats(
+        "long_name = if a { 1 }\n else { 2 }\n",
+        "long_name = if a { 1 }\n    else { 2 }\n",
     );
     formats(
         "f(x: Real) =\n  if x > 0 { x }\n      else if x < 0 { -x }\n  else { 0 }\n",
@@ -307,23 +318,14 @@ fn else_opening_a_line_stands_under_its_if() {
 }
 
 #[test]
-fn adjacent_declarations_line_up() {
-    // an annotation, a blank line or a comment ends a run; a lone declaration
-    // takes one space
+fn adjacent_declarations_take_one_space_each() {
+    // nothing is padded to line up with another line
     formats(
-        "aa = 1\nb = 2\nc: Int = 3\nddd = 4\n\neeeee = 5\nf = 6\n# note\ngg = 7\nh    = 8\n",
-        "aa = 1\nb  = 2\nc: Int = 3\nddd = 4\n\neeeee = 5\nf     = 6\n# note\ngg = 7\nh  = 8\n",
+        "aa = 1\nb    = 2\nc: Int = 3\nparam n     = 1\nparam count = 2\n",
+        "aa = 1\nb = 2\nc: Int = 3\nparam n = 1\nparam count = 2\n",
     );
-    // a destructuring local is no part of a run; a value that runs onto later
-    // lines joins by its first line; locals and bindings align apart
-    formats(
-        "f(u: Conserved) = {\n    Conserved(rho, mom, nrg) := u\n    vel := mom / rho\n    p := 1\n    faces := for j in 0..2 {\n        j\n    }\n    vel\n}\n",
-        "f(u: Conserved) = {\n    Conserved(rho, mom, nrg) := u\n    vel   := mom / rho\n    p     := 1\n    faces := for j in 0..2 {\n        j\n    }\n    vel\n}\n",
-    );
-    formats(
-        "param n = 1\nparam count = 2\n",
-        "param n     = 1\nparam count = 2\n",
-    );
+    let written = "f(u: Conserved) = {\n    Conserved(rho, mom, nrg) := u\n    vel := mom / rho\n    p := 1\n    vel\n}\n";
+    formats(written, written);
 }
 
 #[test]
@@ -335,19 +337,19 @@ fn types_and_powers_print_tight() {
 }
 
 #[test]
-fn a_merge_prints_spaced_and_a_bar_opening_a_line_lines_up() {
+fn a_merge_prints_spaced_and_a_bar_opening_a_line_continues_it() {
     formats("m=a|b|c\n", "m = a | b | c\n");
     formats("p = (x: a|b, y: c)\n", "p = (x: a | b, y: c)\n");
     // an annotation's alternative stays tight beside a spaced merge
     formats("x:Real | None = a|b\n", "x: Real|None = a | b\n");
-    // a bar opening a line stands in the operator column, as a sum's sign does
+    // a bar opening a line stands with the merge's other operator lines
     formats(
         "m = settings\n  |{tolerance:1.0e-6}\n      | overrides but (x:1.0)\n",
         "m = settings\n    | { tolerance: 1.0e-6 }\n    | overrides but (x: 1.0)\n",
     );
     formats(
         "m =\n  settings\n  | defaults\n     | {a: 1}\n",
-        "m =\n      settings\n    | defaults\n    | { a: 1 }\n",
+        "m =\n    settings\n        | defaults\n        | { a: 1 }\n",
     );
     // a sum's variants written one to a line
     formats(
@@ -370,7 +372,7 @@ fn an_applied_expression_keeps_its_argument_paren_against_the_head() {
 fn a_continued_chain_keeps_crlf() {
     formats(
         "s(a: Real, b: Real) =\r\n  a\r\n   + b\r\n  - a\r\n",
-        "s(a: Real, b: Real) =\r\n      a\r\n    + b\r\n    - a\r\n",
+        "s(a: Real, b: Real) =\r\n    a\r\n        + b\r\n        - a\r\n",
     );
 }
 
@@ -400,7 +402,7 @@ fn formats_kind_declarations_and_struct_as_a_name() {
         "kind Outcome={ok:Int|retry}\n",
         "kind Outcome = { ok: Int | retry }\n",
     );
-    formats("struct=3\nmain=struct\n", "struct = 3\nmain   = struct\n");
+    formats("struct=3\nmain=struct\n", "struct = 3\nmain = struct\n");
     formats(
         "o:{ok:Int|retry}=Outcome(retry)\n",
         "o: { ok: Int | retry } = Outcome(retry)\n",
