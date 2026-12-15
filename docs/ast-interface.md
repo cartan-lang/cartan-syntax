@@ -10,21 +10,17 @@ topics: [syntax, interface, frontend]
 # Workload source AST interface
 
 `cartan-syntax` owns parsing and syntax-form validation for the five current
-numerical workloads and the owner-authorized import and configurable source subsets. An abstract syntax tree (AST) represents written constructs
-independently of concrete grammar production names. The component agents agreed
-this interface under owner-authorized parser-transfer work; the supervisor
-confirmed the scoped form rules on 2026-10-23. The owner authorizes the local Git
-dependency delivery described below.
+numerical workloads and the import and configurable source subsets. An abstract syntax tree (AST) represents written constructs
+independently of concrete grammar production names.
 The existing [CST interface](component.md) remains available for editor tooling
 and broader grammar inspection.
 
 ## Boundary
 
 Syntax owns source parsing, normalization, source locations and syntax-form
-errors. The [compiler](../../cartan-compiler/docs/design.md) owns name resolution,
+errors. The compiler owns name resolution,
 type checking, configurable semantics, overload selection, domain interpretation
-and computational graph construction under the workspace's
-[language scope](../../cartan/docs/records/language-scope.md). Retained configurable
+and computational graph construction. Retained configurable
 syntax does not imply runtime function values, returned functions or dynamic
 callees. Syntax normalizes function-signature parameter annotations without
 selecting overloads or binding static function arguments.
@@ -76,8 +72,7 @@ Indexing retains its source expression and index expressions. A list of periodic
 ranges remains a list containing periodic range expressions; recognizing a
 domain belongs to analysis.
 
-Under the workspace [domains and reads](../../cartan/docs/records/array-fibers.md#domains-and-reads)
-record, ranges are ordinary values. `s..e`, `s..=e`, `s..`, `..e`, `..=e` and
+Ranges are ordinary values. `s..e`, `s..=e`, `s..`, `..e`, `..=e` and
 `..` are each `ExprKind::Range { start, end, inclusive }` wherever an expression
 stands, including bindings, arguments, conditional branches, box literals and
 subscripts. The range binds more loosely than every other operator, so
@@ -120,7 +115,7 @@ an initializer may read is an analysis check.
 
 ## Imports and qualified names
 
-Import normalization, authorized by the owner, adds no grammar change. `Use` contains `source: UseSource`, optional
+Import normalization adds no grammar change. `Use` contains `source: UseSource`, optional
 `selection: ImportSelection` and optional `alias: Name`. `UseSource::Namespace`
 carries a written bare `Name`; `UseSource::File` carries `PathLiteral` with the raw
 quoted spelling, decoded string and full quoted-literal span. `alias` records only
@@ -172,8 +167,7 @@ execution support.
 ## Strings, templates and structs
 
 String and template normalization is the source interface under the
-workspace's
-[settled string semantics](../../cartan/docs/records/collections.md#structs-tuples-lists-and-strings).
+language's settled string semantics.
 `ExprKind::String(StringLiteral { form, raw, value })` covers `"…"` and, in
 expression position, `"""…"""`; `form` is `StringForm::Quoted` or `Triple`, `raw`
 is the written spelling including delimiters, and the expression span covers it.
@@ -312,8 +306,7 @@ not admit an empty `[]` annotation. `List<T>` remains an ordinary generic `Apply
 Bracket literals retain `ExprKind::List(Vec<Expr>)` for API compatibility. The
 accepted language contract assigns them fixed positional tuple identity; this
 AST spelling does not classify them as Lists. The compiler assigns their
-semantic type. See the workspace
-[pattern contract](../../cartan/docs/records/patterns.md).
+semantic type.
 
 `each x in xs { value }` uses `ExprKind::Each(Box<Comprehension>)`, distinct from
 `For` and reusing the ordered binder, collection and body expressions. Bare value
@@ -321,7 +314,7 @@ bodies and nested walks retain their original spans. Braced bodies keep their
 ordinary local/result ordering and require exactly one result. Syntax preserves
 collection expressions without deciding their eligibility, element type or
 runtime length; the compiler owns those checks under the
-[collection contract](../../cartan/docs/records/collections.md). Map-producing entry
+collection contract. Map-producing entry
 bodies remain outside this normalization slice. AST admission does not establish
 portable List storage or execution on any backend.
 
@@ -335,9 +328,7 @@ braces, even when it contains only one result. Calls retain their local or
 qualified name as the head, as in `apply(scale(gain), x)`.
 
 Function-signature parameters preserve written signatures. The compiler owns
-overload semantics under the [language scope](../../cartan/docs/records/language-scope.md);
-the [static-dispatch proposal](../../cartan/docs/work/static-multiple-dispatch.md)
-records unresolved extensions, not parser guarantees. `Parameter.annotation` is
+overload semantics; unresolved extensions are not parser guarantees. `Parameter.annotation` is
 `Option<ParameterAnnotation>`: `ParameterAnnotation::Value(Annotation)` for an
 ordinary type, or `ParameterAnnotation::Signature(Signature { arguments, result,
 arrow_span, span })` for `g: (T1, …, Tn) -> R`, including `() -> R` and
@@ -374,8 +365,7 @@ this alternative.
 
 ## Component reads and updates
 
-Component reads, updates and patterns follow the workspace
-[component reads and updates](../../cartan/docs/records/components-and-updates.md) record.
+Component reads, updates and patterns follow the language's component read and update rules.
 `key of value` is `ExprKind::Projection { key, value }`, where `key` is a
 `ComponentKey`: `Name`, `Position(NumberLiteral)` or `Pair { row, column, span }`.
 A number keeps its written spelling; analysis checks that it is an in-range
@@ -413,12 +403,11 @@ no `else` is ever left for an inner `if` to take. The consequence's brace stands
 on the condition's line and the alternative's on the `else` line; a missing one
 is the grammar diagnostic `Rule::IfBody`. `else` is a continuation word, so a
 line opening with `else` after the consequence's closing brace continues the
-conditional. `then` is an ordinary name.
+conditional.
 
 ## Optional values
 
-Optional surface syntax follows the workspace [optional values](../../cartan/docs/records/optional-values.md)
-record. `T|None` in an annotation or type argument is
+Optional surface syntax follows the language's optional-value rules. `T|None` in an annotation or type argument is
 `AnnotationKind::Optional { value, none_span }`, and composes with parameter
 signatures as an ordinary annotation. It is the only union: any other
 alternative yields `FormDiagnosticKind::UnionAlternative` spanning that
@@ -440,7 +429,7 @@ whether a mark has an operation to lift through are analysis checks.
 
 ## Sum fibers
 
-Sum declarations follow the workspace [sum fibers](../../cartan/docs/records/sum-fibers.md) record. `fiber Name =
+Sum declarations follow the language's sum-fiber rules. `fiber Name =
 (A: T | B)` is `ItemKind::Sum(Sum { name, variants })`; a product declaration
 remains `ItemKind::Fiber`. Each `Variant { name, payload, span }` keeps declared
 order and duplicate names, and a unit variant has `payload: None`. An inline
@@ -601,7 +590,7 @@ The brace-literal source interface uses
 `ExprKind::Map(Vec<MapEntry>)` for static `name: value` entries and computed
 `expression => value` entries, including mixed literals such as
 `{name: 1, k => value}`. The variant name is not a semantic type: under the
-accepted [collection contract](../../cartan/docs/records/collections.md#map-entries),
+accepted collection contract,
 all-static literals represent Structs and any computed entry makes the literal
 a Map. `{}` retains an empty entry vector; `{value}` remains a body. Syntax
 does not infer a type for either form.
@@ -650,8 +639,8 @@ to the compiler. The CST node is `apply_expression` with the fields `head` and
 `arguments`.
 
 `a | b` uses `ExprKind::Merge { left, right, operator_span }`, the keyed overlay
-the workspace [collections](../../cartan/docs/records/collections.md) record
-defines. It is the loosest operator, below the range, `??` and `but`, and groups
+the language's collection rules
+define. It is the loosest operator, below the range, `??` and `but`, and groups
 left: `a | b | c` means `(a | b) | c`, `u | e but (x: 1.0)` means
 `u | (e but (x: 1.0))`, `a ?? b | c` means `(a ?? b) | c` and `0..n | m..k`
 merges two ranges. A line beginning with `|` continues the previous expression,
@@ -696,8 +685,7 @@ otherwise supported so the compiler can diagnose them. No execution support
 follows from AST acceptance.
 
 Constructor chains and literal closing preserve written configurable forms.
-Their meaning belongs to the [compiler](../../cartan-compiler/docs/design.md)
-under the [language scope](../../cartan/docs/records/language-scope.md). Syntax
+Their meaning belongs to the compiler. Syntax
 acceptance does not establish evaluation or expansion support.
 
 ## Normalization and diagnostics
@@ -708,7 +696,6 @@ spans remain different, matching the source. A scalar binder `i` stays a name;
 it must not normalize to the singleton pattern `[i]`. Site patterns such as
 `(rho, _, pre): Primitive` remain distinct from list patterns.
 
-Under the workspace [patterns](../../cartan/docs/records/patterns.md) record,
 `Head(p, …)` is `PatternKind::Constructor { head, items }`, `(k: p, …)` is
 `PatternKind::Components(Vec<ComponentPattern { key, pattern, span }>)` with a
 name or position `ComponentKey`, and `{ k, k2: p }` is
@@ -823,19 +810,9 @@ never empty, and raw-form dedent follows lines across holes directly rather than
 joining text around a separator character, so any character, U+0001 included,
 may appear in text.
 
-## Local dependency delivery
+## Dependency delivery
 
-Workspace consumers follow the shared
-[dependency policy](../../cartan/docs/records/local-git-dependencies.md). Each consumer
-owns its dependency declaration and lockfile, which records the consumed commit.
-The supplier includes the local `support/treegram` package. Working-tree edits
-and branch switches do not change a consumer's locked revision; consumers adopt
-a tested supplier commit deliberately. Dependency caches are not editing locations.
-
-Syntax owns interface changes and their verification. The compiler and
-application own their adapters and downstream checks. Public distribution must
-not depend on a particular machine's checkout locations; this library builds
-from its repository without adjacent checkouts.
+Consumers pin this crate by Git revision, so a consumer's lockfile records the commit it builds against, and the library builds from its repository alone.
 
 ## Verification and ownership
 

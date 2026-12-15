@@ -1340,7 +1340,7 @@ fn merge_stands_wherever_an_expression_does() {
 
 #[test]
 fn a_parenthesized_expression_is_applied_when_arguments_follow_it_at_once() {
-    // the owner's example: a choice between two functions, applied
+    // A choice between two functions, applied.
     let source = "(if n > 0 { f } else { g })(x)";
     let expr = expression(source);
     assert_eq!(expr.span.end, source.len());

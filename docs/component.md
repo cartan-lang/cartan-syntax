@@ -78,8 +78,8 @@ thread in a debug build; the [depth tests](../tests/depth.rs) parse at it and
 beyond it on such a thread. `highlight` keeps lexical colors at any depth; its type-name overlay
 walks only the bounded recovered tree.
 
-The owner requires diagnostics and errors to remain typed variants with payloads,
-source spans and underlying causes until one top-level formatter in a central
+Diagnostics and errors remain typed variants with payloads,
+source spans and underlying causes up to one top-level formatter in a central
 location per standalone application. Lower layers must not generate diagnostic
 sentences, collapse causes into strings or classify errors by wording. The public
 `Rule` enumeration identifies grammar-specific failures; consumers inspect that
@@ -94,8 +94,8 @@ its own presentation boundary from their kinds, spans and fields.
 
 ## Syntax tooling
 
-This repository has no command-line tool; the workspace's one executable reads
-syntax through this library. `grammar::grammar()` returns the shared grammar value. The same value drives:
+This repository has no command-line tool; Cartan's executable reads syntax
+through this library. `grammar::grammar()` returns the shared grammar value. The same value drives:
 
 - `grammar::print()`: Tree-sitter grammar JavaScript.
 - `grammar::print_json()`: the Tree-sitter `grammar.json` that JavaScript
@@ -247,7 +247,7 @@ Manifests declare `MIT` and disable crates.io publication.
 
 The compiler consumes the source AST, and the application consumes syntax
 facts and typed diagnostics. Each owns its adapter and locked Git dependency,
-following the [local dependency contract](ast-interface.md#local-dependency-delivery);
+following the [dependency delivery](ast-interface.md#dependency-delivery) rule;
 its `Cargo.lock` is the record of the revision it consumes. Name resolution,
 overload selection, type checking and graph construction remain outside syntax. Integration and execution evidence belongs to the
 consuming components.
