@@ -1,7 +1,7 @@
 {
   "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/grammar.schema.json",
   "name": "cartan",
-  "word": "identifier",
+  "word": "_word",
   "rules": {
     "source_file": {
       "type": "CHOICE",
@@ -2758,6 +2758,62 @@
               "type": "BLANK"
             }
           ]
+        }
+      ]
+    },
+    "on_expression": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "on"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "child",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "call_expression"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "qualified_identifier"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "identifier"
+              }
+            ]
+          }
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "as"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "binding",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "body",
+          "content": {
+            "type": "SYMBOL",
+            "name": "body"
+          }
         }
       ]
     },
@@ -9106,6 +9162,10 @@
                     },
                     {
                       "type": "SYMBOL",
+                      "name": "on_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
                       "name": "_expression"
                     }
                   ]
@@ -9137,6 +9197,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "open_range"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "on_expression"
                           },
                           {
                             "type": "SYMBOL",
@@ -9477,6 +9541,10 @@
                     },
                     {
                       "type": "SYMBOL",
+                      "name": "on_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
                       "name": "_expression"
                     }
                   ]
@@ -9516,6 +9584,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "write"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "on_expression"
                           },
                           {
                             "type": "SYMBOL",
@@ -10089,9 +10161,25 @@
         "value": ":[._A-Za-z0-9]+"
       }
     },
-    "identifier": {
+    "_word": {
       "type": "PATTERN",
       "value": "[_A-Za-z][_A-Za-z0-9]*"
+    },
+    "identifier": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_word"
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "on"
+          }
+        }
+      ]
     },
     "number": {
       "type": "TOKEN",
@@ -10236,6 +10324,10 @@
     [
       "texture_expression",
       "_expression"
+    ],
+    [
+      "on_expression",
+      "identifier"
     ],
     [
       "range_from_header",

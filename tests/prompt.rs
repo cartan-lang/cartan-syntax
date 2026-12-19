@@ -95,6 +95,7 @@ fn highlighting_colors_partial_text_from_the_grammar_lexis() {
 fn function_heads_and_annotation_names_keep_their_syntax_context() {
     use HighlightClass::*;
     for (text, expected) in [
+        ("x = on + as", vec![("x", Name), ("on", Name), ("as", Name)]),
         (
             "f(x: List<Real>, g: (Real) -> Int) = g(x)",
             vec![

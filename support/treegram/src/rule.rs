@@ -267,13 +267,18 @@ impl Grammar {
         self.rules.iter().find(|d| d.name == name)
     }
 
+    /// The token whose whole matches can be names or reserved words.
+    pub fn word_pattern(&self) -> Option<&Pat> {
+        match &self.def(self.word.as_deref()?)?.body {
+            Body::Rule(Rule::Pat(p)) => Some(p),
+            _ => None,
+        }
+    }
+
     /// The keywords: every literal in the grammar whose text the word
     /// pattern matches whole.
     pub fn keywords(&self) -> Vec<String> {
-        let Some(word) = self.word.as_ref().and_then(|w| self.def(w)) else {
-            return Vec::new();
-        };
-        let Body::Rule(Rule::Pat(pat)) = &word.body else {
+        let Some(pat) = self.word_pattern() else {
             return Vec::new();
         };
         let mut out: Vec<String> = Vec::new();

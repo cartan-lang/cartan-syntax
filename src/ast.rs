@@ -704,6 +704,14 @@ pub enum ExprKind {
     },
     Periodic(Box<Expr>),
     Body(Body),
+    /// `block { … }`. Children and event matches in source order.
+    Block(Body),
+    /// `on child as value { … }`. The binding is local to the response.
+    On {
+        child: Box<Expr>,
+        binding: Name,
+        body: Body,
+    },
     For(Box<Comprehension>),
     /// A value-producing ordered walk, `each x in xs { value }`.
     /// Collection eligibility and result element types belong to analysis.
@@ -910,7 +918,8 @@ pub enum BinaryOperator {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Body {
-    /// Source order, with exactly one result. A result need not be last.
+    /// A value body has one result anywhere. A block has any number of
+    /// children. A response may end with a result, after its writes.
     pub items: Vec<BodyItem>,
     pub span: Span,
 }
@@ -919,6 +928,8 @@ pub struct Body {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum BodyItem {
     Local(Box<Local>),
+    State(Box<StateDeclaration>),
+    Write(Box<Write>),
     Result(Expr),
 }
 

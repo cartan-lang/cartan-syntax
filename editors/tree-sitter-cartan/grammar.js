@@ -47,10 +47,11 @@ module.exports = grammar({
     $._error_sentinel,
   ],
 
-  word: ($) => $.identifier,
+  word: ($) => $._word,
 
   conflicts: ($) => [
     [$.texture_expression, $._expression],
+    [$.on_expression, $.identifier],
     [$.range_from_header, $.header_open_range],
     [$.range_to_header, $.header_open_range],
     [$._config_atom, $._expression],
@@ -746,6 +747,19 @@ module.exports = grammar({
         ":",
         field("name", $.identifier),
         optional(field("argument", $._expression_unconfigured)),
+      ),
+
+    // `on child(x) as value { ... }` places a child and consumes its public results.
+    on_expression: ($) =>
+      seq(
+        token("on"),
+        field(
+          "child",
+          choice($.call_expression, $.qualified_identifier, $.identifier),
+        ),
+        token("as"),
+        field("binding", $.identifier),
+        field("body", $.body),
       ),
 
     // `fn(x: Real) { gain * x }` — a function expression with the same
@@ -2407,11 +2421,11 @@ module.exports = grammar({
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice($.open_range, $._expression),
+            choice($.open_range, $.on_expression, $._expression),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice($.open_range, $._expression),
+                choice($.open_range, $.on_expression, $._expression),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -2493,11 +2507,23 @@ module.exports = grammar({
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice($.local, $.state_local, $.write, $._expression),
+            choice(
+              $.local,
+              $.state_local,
+              $.write,
+              $.on_expression,
+              $._expression,
+            ),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice($.local, $.state_local, $.write, $._expression),
+                choice(
+                  $.local,
+                  $.state_local,
+                  $.write,
+                  $.on_expression,
+                  $._expression,
+                ),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -2678,7 +2704,10 @@ module.exports = grammar({
     // sentence rather than left to the closing brace.
     format_spec: (_) => token.immediate(/:[._A-Za-z0-9]+/),
 
-    identifier: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
+    _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
+
+    // The introducer of a child handler can also be a name.
+    identifier: ($) => choice($._word, token("on")),
 
     // the fractional part takes at least one digit, so the dots of
     // `0..10` belong to the range and not to the number; `1.0` is the

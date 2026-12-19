@@ -353,21 +353,13 @@ impl<'g, 's> Engine<'g, 's> {
                 }
             }
         }
-        let word = g
-            .word
-            .as_ref()
-            .and_then(|w| g.def(w))
-            .and_then(|d| match &d.body {
-                Body::Rule(Rule::Pat(p)) => Some(p),
-                _ => None,
-            });
         Engine {
             g,
             src,
             index,
             op_nodes,
             keywords: g.keywords().into_iter().collect(),
-            word,
+            word: g.word_pattern(),
             excludes: vec![Vec::new()],
             memo: FxMap::with_capacity_and_hasher(src.len(), Default::default()),
             extras_at: FxMap::with_capacity_and_hasher(src.len() / 4, Default::default()),

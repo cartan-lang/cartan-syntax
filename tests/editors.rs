@@ -318,6 +318,13 @@ const FIXTURES: &[&str] = &[
     "y = (if c { f } else { g })(a)(b)",
     "y = lib::scale(2.0)(x) + scale(3.0)(x)",
     "y = apply(scale(2.0), x)",
+    "slider(e) = { state x: Real|None := none, block { mark(x), match local(e) { Down(p) { x <- p::x }, Up(p) { x <- none, p::x }, else {} } } }",
+    "panel(s, e) = block { [on a as v { v }, on lib::slider(e) as v { s but (lo: v) }] }",
+    "switch(on) = if on { {on: on} } else { {on: false} }",
+    "y = on + only",
+    "w(as) = block { on as as on { on } }",
+    "x = on(as) + as",
+    "y = block { [on on(on) as as { as }, block { as }] }",
 ];
 
 #[test]

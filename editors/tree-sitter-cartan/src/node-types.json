@@ -1560,6 +1560,10 @@
           "named": true
         },
         {
+          "type": "on_expression",
+          "named": true
+        },
+        {
           "type": "parenthesized_expression",
           "named": true
         },
@@ -5151,6 +5155,11 @@
     }
   },
   {
+    "type": "identifier",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "import_list",
     "named": true,
     "fields": {
@@ -5518,6 +5527,10 @@
         },
         {
           "type": "number",
+          "named": true
+        },
+        {
+          "type": "on_expression",
           "named": true
         },
         {
@@ -6685,6 +6698,50 @@
           },
           {
             "type": "named_pattern",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "on_expression",
+    "named": true,
+    "fields": {
+      "binding": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "body",
+            "named": true
+          }
+        ]
+      },
+      "child": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "call_expression",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "qualified_identifier",
             "named": true
           }
         ]
@@ -11827,6 +11884,10 @@
     "named": false
   },
   {
+    "type": "as",
+    "named": false
+  },
+  {
     "type": "brace_escape",
     "named": true
   },
@@ -11888,10 +11949,6 @@
     "named": true
   },
   {
-    "type": "identifier",
-    "named": true
-  },
-  {
     "type": "if",
     "named": false
   },
@@ -11929,6 +11986,10 @@
   },
   {
     "type": "of",
+    "named": false
+  },
+  {
+    "type": "on",
     "named": false
   },
   {

@@ -10,7 +10,7 @@
 use crate::grammar::{grammar, CONSTANTS};
 use crate::{parse_document, parse_expression, Span, SyntaxTree};
 use std::sync::OnceLock;
-use treegram::{Body, Lexical, Pat, Rule};
+use treegram::{Lexical, Pat};
 
 /// Whether prompt text is ready to submit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -93,13 +93,11 @@ fn lexis() -> &'static Lexis {
     static LEXIS: OnceLock<Lexis> = OnceLock::new();
     LEXIS.get_or_init(|| {
         let g = grammar();
-        let word = match g.def("identifier").map(|def| &def.body) {
-            Some(Body::Rule(Rule::Pat(word))) => word,
-            _ => unreachable!("the grammar's words are the identifier pattern"),
-        };
         Lexis {
             lexical: Lexical::of(g, CONSTANTS),
-            word,
+            word: g
+                .word_pattern()
+                .expect("the grammar defines a word pattern"),
         }
     })
 }

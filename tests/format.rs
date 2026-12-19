@@ -9,6 +9,14 @@ fn formats(source: &str, expected: &str) {
 }
 
 #[test]
+fn a_block_preserves_response_order_and_ordinary_names() {
+    formats(
+        "w(on,e)=block {on f(on,e) as v{a<-v,v},match local(e){Up(p){a<-p::x},else{}}}",
+        "w(on, e) = block { on f(on, e) as v { a <- v, v }, match local(e) { Up(p) { a <- p::x }, else {} } }",
+    );
+}
+
+#[test]
 fn formats_a_function_expression_inside_an_equation() {
     formats(
         "scale(gain:Real)=fn (x :Real){gain*x}",

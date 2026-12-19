@@ -7,17 +7,16 @@
 //! numbers, keywords, operators — and structural coloring is left to
 //! a Tree-sitter grammar or a language server.
 //!
-//! What prints is read off the value. The keyword set is every literal
-//! token the rules state whose text matches the grammar's word
-//! pattern, a `cont`-style alias included; the operator set is the
-//! rest, less the brackets and separators an editor leaves uncolored.
+//! Color the grammar's reserved words. A word with meaning only in
+//! context can be colored by a structural query. Operators exclude
+//! brackets and separators.
 //! The `comment`, `string` and `number` rules print as the regex their
 //! tokens spell, in whichever dialect the printer asks for. One
 //! construct is stated by name rather than derived: a rule named
 //! `triple_string` prints as a begin/end pair on `"""`, since its text
 //! spans lines and a one-line match reads none.
 
-use crate::pattern::{Dialect, Pat};
+use crate::pattern::Dialect;
 use crate::rule::{Body, Def, Form, Grammar, Rule};
 
 /// What an editor colors, read off a grammar value: the word tokens
@@ -39,15 +38,13 @@ impl Lexical {
     /// Read `g`'s lexical layer. `constants` names the word tokens
     /// that are values rather than keywords — `true`, `none`.
     pub fn of(g: &Grammar, constants: &[&str]) -> Lexical {
-        let word = word_pattern(g);
-        let mut keywords: Vec<String> = Vec::new();
+        let word = g.word_pattern();
+        let mut keywords = g.keywords();
+        keywords.retain(|s| !constants.contains(&s.as_str()));
         let mut operators: Vec<String> = Vec::new();
         for s in tokens(g) {
-            let is_word = word
-                .as_ref()
-                .is_some_and(|w| w.longest(&s, 0) == Some(s.len()))
-                && !s.is_empty();
-            if constants.contains(&s.as_str()) {
+            let is_word = word.is_some_and(|w| w.longest(&s, 0) == Some(s.len())) && !s.is_empty();
+            if is_word {
                 continue;
             }
             // a token ending in a quotation mark opens or closes a
@@ -55,16 +52,10 @@ impl Lexical {
             // it — and the `string` rule's own regex colors what it
             // delimits, so coloring it as an operator would take the
             // opening quote out of that match
-            if is_word {
-                keywords.push(s);
-            } else if !matches!(s.as_str(), "(" | ")" | "[" | "]" | "{" | "}" | ",")
-                && !s.ends_with('"')
-            {
+            if !matches!(s.as_str(), "(" | ")" | "[" | "]" | "{" | "}" | ",") && !s.ends_with('"') {
                 operators.push(s);
             }
         }
-        keywords.sort();
-        keywords.dedup();
         operators.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
         operators.dedup();
         let mut cs: Vec<String> = constants.iter().map(|s| s.to_string()).collect();
@@ -92,16 +83,6 @@ pub fn regex(g: &Grammar, rule: &str, d: Dialect) -> Option<String> {
     match &def.body {
         Body::Rule(r) => rule_regex(r, g, 0, d),
         Body::Climb(_) => None,
-    }
-}
-
-/// The word pattern the keywords are told apart with, where the
-/// grammar names one.
-fn word_pattern(g: &Grammar) -> Option<Pat> {
-    let w = g.word.as_ref()?;
-    match &find(g, w)?.body {
-        Body::Rule(Rule::Pat(p)) => Some(p.clone()),
-        _ => None,
     }
 }
 

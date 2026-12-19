@@ -249,6 +249,13 @@ enum Written<'a> {
     Signature(&'a Node),
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum BodyRole {
+    Value,
+    Block,
+    Response,
+}
+
 struct Reader<'a> {
     tree: &'a SyntaxTree,
 }
@@ -1413,20 +1420,40 @@ impl Reader<'_> {
     }
 
     fn body(&self, node: &Node) -> Result<Body> {
+        self.body_in(node, BodyRole::Value)
+    }
+
+    fn body_in(&self, node: &Node, role: BodyRole) -> Result<Body> {
         if node.kind != "body" {
             return Err(unsupported(node));
         }
         let mut items = Vec::new();
         let mut results = 0;
         for child in children(node) {
-            if child.kind == "local" {
-                items.push(BodyItem::Local(Box::new(self.local(child)?)));
-            } else {
-                items.push(BodyItem::Result(self.expr(child)?));
-                results += 1;
+            if role == BodyRole::Response && results > 0 {
+                return Err(unsupported(child));
             }
+            items.push(match child.kind.as_str() {
+                "local" => BodyItem::Local(Box::new(self.local(child)?)),
+                "state_local" if role != BodyRole::Response => {
+                    BodyItem::State(Box::new(self.state(child)?))
+                }
+                "write" if role == BodyRole::Response => {
+                    BodyItem::Write(Box::new(self.write(child)?))
+                }
+                "match_expression" if role == BodyRole::Block => BodyItem::Result(Expr {
+                    kind: ExprKind::Match(Box::new(
+                        self.match_expression(child, BodyRole::Response)?,
+                    )),
+                    span: span(child),
+                }),
+                _ => {
+                    results += 1;
+                    BodyItem::Result(self.expr(child)?)
+                }
+            });
         }
-        if results != 1 {
+        if role == BodyRole::Value && results != 1 {
             return Err(form(
                 node,
                 FormDiagnosticKind::BodyResultCount { found: results },
@@ -1486,10 +1513,21 @@ impl Reader<'_> {
             "configurable_expression" => self.configurable(node),
             "config_expression" | "configure_dot_expression" => self.configure(node),
             "body" => self.body(node).map(ExprKind::Body),
+            "payload_expression" if self.text(field(node, "target")?) == "block" => self
+                .body_in(field(node, "body")?, BodyRole::Block)
+                .map(ExprKind::Block),
+            "on_expression" => {
+                shape(node, &["child", "binding", "body"], &[])?;
+                Ok(ExprKind::On {
+                    child: Box::new(self.expr(field(node, "child")?)?),
+                    binding: self.name(field(node, "binding")?)?,
+                    body: self.body_in(field(node, "body")?, BodyRole::Response)?,
+                })
+            }
             "for_expression" | "each_expression" => self.comprehension(node),
             "fold_expression" => self.reduction(node),
             "match_expression" => self
-                .match_expression(node)
+                .match_expression(node, BodyRole::Value)
                 .map(|m| ExprKind::Match(Box::new(m))),
             _ => Err(unsupported(node)),
         };
@@ -1868,7 +1906,7 @@ impl Reader<'_> {
         })))
     }
 
-    fn match_expression(&self, node: &Node) -> Result<Match> {
+    fn match_expression(&self, node: &Node, role: BodyRole) -> Result<Match> {
         shape(node, &["scrutinee"], &["match_arm", "else_arm"])?;
         let mut arms = Vec::new();
         let mut otherwise: Option<ElseArm> = None;
@@ -1886,17 +1924,26 @@ impl Reader<'_> {
                 };
                 return Err(form_at(arm_span, kind));
             }
+            let body = field(arm, "body")?;
+            let body = if role == BodyRole::Response {
+                Expr {
+                    kind: ExprKind::Body(self.body_in(body, role)?),
+                    span: span(body),
+                }
+            } else {
+                self.branch(body)?
+            };
             if arm.kind == "else_arm" {
                 shape(arm, &["body"], &[])?;
                 otherwise = Some(ElseArm {
-                    body: self.branch(field(arm, "body")?)?,
+                    body,
                     span: arm_span,
                 });
                 continue;
             }
             arms.push(MatchArm {
                 head: self.match_arm_head(arm)?,
-                body: self.branch(field(arm, "body")?)?,
+                body,
                 span: arm_span,
             });
         }

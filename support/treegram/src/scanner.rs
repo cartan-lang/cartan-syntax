@@ -953,11 +953,7 @@ fn in_class(items: &[ClassItem], c: char) -> bool {
 /// The word token's first and later characters: its pattern is a class
 /// followed by any number of a second class.
 fn word_classes(g: &Grammar) -> (Vec<ClassItem>, Vec<ClassItem>) {
-    let pat = g.word.as_ref().and_then(|w| match &g.def(w)?.body {
-        Body::Rule(Rule::Pat(p)) => Some(p),
-        _ => None,
-    });
-    match pat {
+    match g.word_pattern() {
         Some(Pat::Seq(ps)) => match ps.as_slice() {
             [Pat::Class {
                 negated: false,

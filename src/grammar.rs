@@ -155,6 +155,19 @@ fn nl() -> Rule {
     repeat(sym("_newline"))
 }
 
+/// A word that also names a value elsewhere. The interpreter checks
+/// the boundary explicitly. Tree-sitter takes the longest word.
+fn contextual(word: &str) -> Rule {
+    seq(vec![
+        ahead(Rule::Pat(p::seq(vec![
+            p::text(word),
+            p::class(" \t\n\r", &[]),
+        ]))),
+        token(Rule::from(word)),
+        nl(),
+    ])
+}
+
 /// A newline, or a comma: what separates the items of a bracketed run.
 fn sep() -> Rule {
     choice(vec![",".into(), sym("_newline")])
@@ -611,7 +624,7 @@ fn build() -> Grammar {
               begins a fresh item, so `[1\\n -2\\n 3]` keeps its three items."
             .into(),
         extras: vec![Rule::Pat(p::plus(p::class(" \t\r", &[]))), sym("comment")],
-        word: Some("identifier".into()),
+        word: Some("_word".into()),
         // the four the grammar needs. A braced body is reachable twice
         // wherever `comprehension_body` stands — as the rule's own
         // `body` field and as the expression a bare body is — and the
@@ -620,6 +633,8 @@ fn build() -> Grammar {
             // A texture's body is either a braced body or an expression,
             // and the closing paren can share a newline with the caller.
             vec!["texture_expression".into(), "_expression".into()],
+            // `on` can also begin an ordinary call or name a value.
+            vec!["on_expression".into(), "identifier".into()],
             // an open range's end may be a brace in the text, and the
             // header's body is one too: the interpreter reads no brace
             // there, and the parse that leaves the header a body stands.
@@ -1379,6 +1394,21 @@ fn build() -> Grammar {
                 ]),
             ),
             // ---- expressions -------------------------------------------
+            def(
+                "on_expression",
+                "`on child(x) as value { ... }` places a child and consumes its public results.",
+                seq(vec![
+                    contextual("on"),
+                    field("child", choice(vec![
+                        sym("call_expression"),
+                        sym("qualified_identifier"),
+                        sym("identifier"),
+                    ])),
+                    contextual("as"),
+                    field("binding", sym("identifier")),
+                    field("body", sym("body")),
+                ]),
+            ),
             def(
                 "function_expression",
                 "`fn(x: Real) { gain * x }` — a function expression with the same
@@ -2149,7 +2179,7 @@ fn build() -> Grammar {
                  be an open range, as in `[.., 0..n]`",
                 seq(vec![
                     "[".into(),
-                    items(choice(vec![sym("open_range"), expr()])),
+                    items(choice(vec![sym("open_range"), sym("on_expression"), expr()])),
                     "]".into(),
                 ]),
             ),
@@ -2248,6 +2278,7 @@ fn build() -> Grammar {
                         sym("local"),
                         sym("state_local"),
                         sym("write"),
+                        sym("on_expression"),
                         expr(),
                     ])),
                     "}".into(),
@@ -2431,7 +2462,12 @@ fn build() -> Grammar {
                     p::plus(p::class("._", &[('A', 'Z'), ('a', 'z'), ('0', '9')])),
                 ]))),
             ),
-            def("identifier", "", Rule::Pat(word)),
+            def("_word", "", Rule::Pat(word)),
+            def(
+                "identifier",
+                "The introducer of a child handler can also be a name.",
+                choice(vec![sym("_word"), token(Rule::from("on"))]),
+            ),
             def(
                 "number",
                 "the fractional part takes at least one digit, so the dots of\n\

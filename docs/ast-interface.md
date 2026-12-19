@@ -64,7 +64,8 @@ The source constructs are:
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
 | Patterns | Name, wildcard, list, positional site pattern with its enclosing annotation retained, constructor, named components and brace entries, all nesting. |
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, configurable constructor/application, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
-| Body | `BodyItem::Local` and `BodyItem::Result` entries in source order, with exactly one result. The result can appear anywhere in the body. |
+| Value body | Locals, private State declarations and exactly one result in source order. The result can appear anywhere in the body. |
+| Block | `block { … }` keeps children and event matches in order. `on child as v { … }` retains a child name or call, a binding and a response body. |
 | Update block | `ItemKind::Step` for `step { ... }` with the braced body span: ordered writes, or locals and one step `match` whose arms hold writes, locals and commands, preserving names, values, patterns and spans. |
 
 Operators use enums, while names and number spellings remain strings.
@@ -723,10 +724,13 @@ written one term to a line; a sign written against its operand begins a fresh
 item, so `[1\n -2\n 3]` keeps three items and `[1\n + 2]` is the one item
 `1 + 2`.
 
-The value body preserves local/result order, including a local after the result.
-The adapter must explicitly reject orders it cannot represent, rather than
-misclassify them as invalid source syntax. Update bodies currently support
-ordered writes only; other update-body forms are outside this AST subset.
+In a value body or a block, `state x := initial` is a `BodyItem::State`.
+A direct match in an `ExprKind::Block` has response bodies for its arms,
+as does the consumer in `ExprKind::On`. A response can contain locals
+and writes followed by at most one result. The tree distinguishes an
+empty response from one returning `none`. The same match in a value
+expression still requires one result per arm. The words `block`, `on`
+and `as` remain ordinary identifiers outside these forms.
 
 Only the value annotations described above, the imports above,
 and the listed expression forms are normalized. General `fold`,
