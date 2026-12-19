@@ -115,29 +115,19 @@ an initializer may read is an analysis check.
 
 ## Imports and qualified names
 
-Import normalization adds no grammar change. `Use` contains `source: UseSource`, optional
-`selection: ImportSelection` and optional `alias: Name`. `UseSource::Namespace`
-carries a written bare `Name`; `UseSource::File` carries `PathLiteral` with the raw
-quoted spelling, decoded string and full quoted-literal span. `alias` records only
-an explicitly written alias, never a synthesized file-stem binding. The item span
-covers the complete declaration.
+A `module` is an `ItemKind::Module` with a name and an ordered list of
+items. The members share the enclosing source text and its byte offsets.
+Modules can nest and contain declarations and selections. Ports and
+`step` and `run` blocks belong to the document.
 
-A selection is absent for `use ns` or `use "file.cart"`, distinct from `::*`.
-`ImportSelection.span` covers `::` through the star, single name or braced list,
-including intervening whitespace. `Imports::All` also carries the star's span;
-`Imports::Names` carries each selected name and its span. `::name` and `::{name}`
-normalize to the same name-list shape; their selector spans preserve the written
-form. Explicit aliases retain their identifier spans. Syntax neither checks
-whether a namespace exists nor reads the referenced file.
-
-Quoted path decoding maps backslash followed by `n` to newline and by `t` to tab.
-For any other escaped character it removes the backslash and retains that
-character, including quote, backslash and Unicode characters. This is not JSON
-escaping: a written backslash followed by `u0041` yields `u0041`, not `A`.
-The raw quoted spelling and original byte span remain available alongside the
-decoded string. String expressions share this decoding but remain a distinct
-`StringLiteral`; a path is never a string value. Path validity and filesystem
-behavior belong to consumers.
+`ItemKind::Use` holds one `Use` per selection in written order. A single
+selection and a one-entry `use { … }` block have the same representation.
+In `use hydro::euler::flux`, the head is `hydro` and the members are
+`euler` and `flux`. Each name keeps its span. A trailing group or star
+has an `ImportSelection` spanning the final `::` through the closing
+brace or star. `Imports::Names` keeps each selected name and its span.
+`Imports::All` keeps the star's span. A bare `use hydro` has no selector.
+The item span covers the whole declaration.
 
 `QualifiedName` retains its `namespace: Name`, ordered nonempty `members: Vec<Name>`
 and full name span. Every segment retains its own byte span; no dotted/joined
@@ -151,18 +141,8 @@ the qualified name. A type name is a `NameRef` too: `AnnotationKind::Named` and
 name. Declaration and pattern names stay local; qualified function definitions
 remain outside this subset.
 
-An explicit alias combined with any selector produces
-`FormDiagnosticKind::UseAliasAndImports`, with the complete use-declaration span.
-The CST grammar permits the combination; this AST source-form check rejects it.
-`with`/hole clauses remain typed unsupported constructs rather than being dropped.
-Namespace declarations and functors are not added. File selectors retain the file
-head and absence of explicit alias so compiler analysis can apply its adopted default
-namespace binding; this AST does not synthesize bindings, resolve names or decide
-exports, collisions, cycles or builtin availability.
-
-Changes to the `Use` fields or call head type need a deliberate update in
-the compiler's source analysis and lockfile. Accepting a form in syntax does not promise
-execution support.
+Syntax records names and their locations. It has no role in source
+discovery, name resolution, collisions or publication.
 
 ## Strings, templates and structs
 
@@ -171,7 +151,9 @@ language's settled string semantics.
 `ExprKind::String(StringLiteral { form, raw, value })` covers `"…"` and, in
 expression position, `"""…"""`; `form` is `StringForm::Quoted` or `Triple`, `raw`
 is the written spelling including delimiters, and the expression span covers it.
-Quoted text uses the path decoding rule above. Triple-quoted text is raw, except
+In quoted text, backslash followed by `n` or `t` decodes to a newline or tab.
+For any other escaped character the backslash is removed and the character
+is retained. Triple-quoted text is raw, except
 that one LF or CRLF immediately after the opening delimiter is dropped and the
 longest common run of leading spaces/tabs of the non-blank lines is removed; a
 blank line shorter than that indentation becomes empty. A triple string standing
@@ -355,8 +337,7 @@ the diagnostic span on its arrow. `SignaturePosition` is `Binding` (including
 argument or result slot; a chained `T -> R -> S` therefore yields
 `SignatureResult`. Struct entries and fiber
 components take a bare fiber type in the grammar, so an arrow there is a
-structured grammar error. Namespace declarations and `use` hole clauses keep
-their unsupported-construct rejections.
+structured grammar error.
 
 The grammar tries a signature before the fiber-type reading inside a type
 annotation, because fiber descriptions also open with a parenthesis and accept
@@ -580,7 +561,7 @@ run {
 }
 ```
 
-`run` is a reserved word, as `step` is; a namespace body holds no `run`
+`run` is a reserved word, as `step` is; a module body holds no `run`
 block, as it holds no `step`. A documentation string before a `run` block is
 `MisplacedDocumentation`, as before a `step`.
 
@@ -798,10 +779,6 @@ patterns, written grouping is checked before parentheses are removed, and a body
 requires exactly one result without requiring it to come last. The normalizer is
 implemented over this component's CST; adopting these rules adds no evaluation,
 semantic analysis or full-language obligations.
-
-For imports, an alias combined with selectors is refused and quoted paths decode
-with the exact backslash rule above, so syntax and module loading cannot diverge.
-The import prerequisite adds no module execution, functors or builtin catalogue.
 
 For strings and templates, the decoding, dedent, brace and format-spec rules
 above are the adopted behavior. Every piece keeps spans and raw spelling,

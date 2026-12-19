@@ -41,11 +41,9 @@ fn assert_qualified_spans(source: &str, name: &QualifiedName) {
 }
 
 fn assert_use_spans(source: &str, import: &Use) {
-    match &import.source {
-        UseSource::Namespace(name) => assert_name_span(source, name),
-        UseSource::File(path) => {
-            assert_eq!(&source[path.span.start..path.span.end], path.raw);
-        }
+    assert_name_span(source, &import.head);
+    for member in &import.members {
+        assert_name_span(source, member);
     }
     if let Some(selection) = &import.selection {
         assert!(source[selection.span.start..selection.span.end].starts_with("::"));
@@ -57,9 +55,6 @@ fn assert_use_spans(source: &str, import: &Use) {
                 }
             }
         }
-    }
-    if let Some(alias) = &import.alias {
-        assert_name_span(source, alias);
     }
 }
 
@@ -568,7 +563,6 @@ fn preserves_annotations_site_patterns_and_source_spelling() {
 #[test]
 fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
     for source in [
-        "use std::* with (x: 1)",
         "fiber Cell<k> = (v: Real)",
         "step { x := 1\n p <- x }",
         "x = reduce a := 0 for i in 0..2 while true { a + i }",
@@ -581,7 +575,6 @@ fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
         "x = (A: Real)(A: 1)",
         "x = { state p := 1\n p }",
         "x = { y <- 1\n y }",
-        "namespace a() { x = 1 }",
     ] {
         let cst = cartan_syntax::parse_document(source);
         assert!(
@@ -626,12 +619,6 @@ fn an_unsupported_labelled_part_gives_its_field() {
             "done",
         ),
         ("x = f'(1)", "primes", "primes", "'"),
-        (
-            "use std::* with (x: 1)",
-            "with_clause",
-            "holes",
-            "with (x: 1)",
-        ),
     ] {
         let errors = ast::parse_document(source).unwrap_err();
         let [Error::Form(FormDiagnostic {
@@ -713,122 +700,59 @@ fn preserves_ranges_collections_and_reduction_without_interpreting_them() {
     );
 }
 
-fn import(source: &str) -> (Use, Span) {
-    let mut document =
-        ast::parse_document(source).unwrap_or_else(|errors| panic!("{source:?}: {errors:?}"));
-    assert_eq!(document.items.len(), 1);
-    let item = document.items.pop().unwrap();
-    let ItemKind::Use(import) = item.kind else {
-        panic!("expected import");
+#[test]
+fn nested_modules_and_grouped_selections_keep_their_names_and_spans() {
+    let source = r#"# Ω
+module hydro {
+    """Euler equations."""
+    module euler { flux(q) = q }
+    use euler::*
+}
+use {
+    hydro
+    hydro::euler::flux
+    hydro::euler::{rho, u}
+}
+"#;
+    let document = document(source);
+    let ItemKind::Module(module) = &document.items[0].kind else {
+        panic!()
     };
-    assert_use_spans(source, &import);
-    (import, item.span)
-}
-
-#[test]
-fn import_heads_aliases_and_selectors_preserve_written_spans() {
-    for head in ["std", "\"λ 🐈.cart\""] {
-        for tail in ["", " as chosen", "::value", "::{first, second}", "::*"] {
-            let source = format!("# π\nuse {head}{tail}\n");
-            let (import, item_span) = import(&source);
-            assert_eq!(
-                &source[item_span.start..item_span.end],
-                format!("use {head}{tail}")
-            );
-            match &import.source {
-                UseSource::Namespace(name) => assert_eq!(name.text, "std"),
-                UseSource::File(path) => {
-                    assert_eq!(path.raw, head);
-                    assert_eq!(path.decoded, "λ 🐈.cart");
-                    assert_eq!(path.span.start, source.find('"').unwrap());
-                    assert_eq!(path.span.end, path.span.start + head.len());
-                }
-            }
-            if tail.starts_with(" as") {
-                let alias = import.alias.as_ref().unwrap();
-                assert_eq!(alias.text, "chosen");
-                assert_eq!(alias.span.start, source.find("chosen").unwrap());
-                assert!(import.selection.is_none());
-            } else {
-                assert!(import.alias.is_none());
-            }
-            if tail.starts_with("::") {
-                let selection = import.selection.as_ref().unwrap();
-                assert_eq!(&source[selection.span.start..selection.span.end], tail);
-                assert_eq!(selection.span.start, source.find("::").unwrap());
-                match &selection.kind {
-                    Imports::All { .. } => assert_eq!(tail, "::*"),
-                    Imports::Names(names) => {
-                        let expected = if tail == "::value" {
-                            vec!["value"]
-                        } else {
-                            vec!["first", "second"]
-                        };
-                        assert_eq!(
-                            names
-                                .iter()
-                                .map(|name| name.text.as_str())
-                                .collect::<Vec<_>>(),
-                            expected
-                        );
-                    }
-                }
-            } else {
-                assert!(import.selection.is_none());
-            }
-        }
-    }
-}
-
-#[test]
-fn single_and_braced_selectors_normalize_alike_without_erasing_spelling() {
-    for selector in ["::value", "::{value}", ":: { value }"] {
-        let source = format!("use std{selector}");
-        let (import, _) = import(&source);
-        let selection = import.selection.unwrap();
-        assert_eq!(&source[selection.span.start..selection.span.end], selector);
-        let Imports::Names(names) = selection.kind else {
-            panic!("expected names");
-        };
-        assert_eq!(names.len(), 1);
-        assert_eq!(names[0].text, "value");
-    }
-    let (plain, _) = import("use std");
-    let (all, _) = import("use std::*");
-    assert_eq!(plain.selection, None);
+    assert_eq!(module.name.text, "hydro");
+    assert_name_span(source, &module.name);
+    assert_eq!(
+        module.items[0].prose.as_ref().unwrap().text,
+        "Euler equations."
+    );
+    let ItemKind::Module(child) = &module.items[0].kind else {
+        panic!()
+    };
+    assert_eq!(child.name.text, "euler");
+    assert_name_span(source, &child.name);
+    assert!(matches!(child.items[0].kind, ItemKind::Function(_)));
+    let ItemKind::Use(all) = &module.items[1].kind else {
+        panic!()
+    };
+    assert_use_spans(source, &all[0]);
     assert!(matches!(
-        all.selection,
-        Some(ImportSelection {
-            kind: Imports::All { .. },
-            ..
-        })
+        all[0].selection.as_ref().unwrap().kind,
+        Imports::All { .. }
     ));
-}
-
-#[test]
-fn quoted_paths_decode_only_the_adopted_escape_rules() {
-    for (raw, decoded) in [
-        (r#""line\nbreak.cart""#, "line\nbreak.cart"),
-        (r#""tab\tname.cart""#, "tab\tname.cart"),
-        (r#""quote\"slash\\.cart""#, "quote\"slash\\.cart"),
-        (r#""unknown\r\u0041\q\λ.cart""#, "unknownru0041qλ.cart"),
-        (r#""""#, ""),
-    ] {
-        let source = format!("# λ\nuse {raw}");
-        let (import, _) = import(&source);
-        let UseSource::File(path) = import.source else {
-            panic!("expected file path");
-        };
-        assert_eq!(path.raw, raw);
-        assert_eq!(path.decoded, decoded);
-        assert_eq!(
-            path.span,
-            Span {
-                start: source.find('"').unwrap(),
-                end: source.len()
-            }
-        );
+    let ItemKind::Use(paths) = &document.items[1].kind else {
+        panic!()
+    };
+    for path in paths {
+        assert_eq!(path.head.text, "hydro");
+        assert_use_spans(source, path);
     }
+    assert!(paths[0].members.is_empty() && paths[0].selection.is_none());
+    assert_eq!(paths[1].members[1].text, "flux");
+    let group = paths[2].selection.as_ref().unwrap();
+    assert_eq!(&source[group.span.start..group.span.end], "::{rho, u}");
+    let Imports::Names(names) = &group.kind else {
+        panic!()
+    };
+    assert_eq!(names[1].text, "u");
 }
 
 #[test]
@@ -882,56 +806,8 @@ fn qualified_values_and_calls_preserve_segments_and_offsets() {
 }
 
 #[test]
-fn import_alias_and_selection_are_a_typed_source_form_refusal() {
-    for head in ["std", "\"λ.cart\""] {
-        for selector in ["::*", "::name", "::{one, two}"] {
-            let source = format!("# λ\nuse {head}{selector} as alias");
-            assert!(!cartan_syntax::parse_document(&source).has_errors());
-            assert_eq!(
-                ast::parse_document(&source).unwrap_err(),
-                vec![Error::Form(FormDiagnostic {
-                    kind: FormDiagnosticKind::UseAliasAndImports,
-                    span: Span {
-                        start: source.find("use").unwrap(),
-                        end: source.len()
-                    },
-                })]
-            );
-        }
-    }
-}
-
-#[test]
-fn import_extension_keeps_unsupported_clauses_and_grammar_failures_structured() {
-    for source in [
-        "use std with (x: 1)",
-        "use \"file.cart\" as file with (x: 1)",
-        "x = ns::f'(1)",
-    ] {
-        assert!(
-            !cartan_syntax::parse_document(source).has_errors(),
-            "{source}"
-        );
-        let errors = ast::parse_document(source).unwrap_err();
-        assert!(errors.iter().all(|error| matches!(
-            error,
-            Error::Form(FormDiagnostic {
-                kind: FormDiagnosticKind::UnsupportedConstruct { .. },
-                ..
-            })
-        )));
-        for error in errors {
-            assert!(source.get(error.span().start..error.span().end).is_some());
-        }
-    }
-    for source in [
-        "ns::f(x) = x",
-        "use",
-        "use \"unfinished",
-        "use std::",
-        "use std as",
-        "use std::{",
-    ] {
+fn incomplete_selections_retain_grammar_diagnostics() {
+    for source in ["ns::f(x) = x", "use", "use std::", "use std::{"] {
         let cst = cartan_syntax::parse_document(source);
         assert!(cst.has_errors(), "{source}");
         assert_eq!(
@@ -1651,7 +1527,6 @@ fn strings_keep_raw_spelling_beside_decoded_unicode_text() {
         panic!("empty");
     };
     assert_eq!(empty.value, "");
-    // A string value is not an import path, and a binding's value can be a string.
     let document = ast::parse_document("x = \"a\"\ny = \"\"\"\n  b\n  \"\"\"\n").unwrap();
     for item in &document.items {
         let ItemKind::Binding(binding) = &item.kind else {
@@ -2110,19 +1985,6 @@ fn signatures_outside_parameters_are_typed_by_position_at_the_arrow() {
         errors
             .iter()
             .all(|error| matches!(error, Error::Grammar(_))),
-        "{source}: {errors:?}"
-    );
-    // Namespace holes remain unsupported.
-    let source = "namespace a() { f(g: (Real) -> Real) = 1 }";
-    let errors = ast::parse_document(source).unwrap_err();
-    assert!(
-        errors.iter().all(|error| matches!(
-            error,
-            Error::Form(FormDiagnostic {
-                kind: FormDiagnosticKind::UnsupportedConstruct { .. },
-                ..
-            })
-        )),
         "{source}: {errors:?}"
     );
 }

@@ -20,6 +20,20 @@ pub(super) fn document(
         return Err(vec![unsupported(&tree.root)]);
     }
     let reader = Reader { tree };
+    let (prose, items) = declarations(&reader, &tree.root, &mut errors);
+    errors.sort_by_key(|error| error.span().start);
+    if errors.is_empty() {
+        Ok((prose, items))
+    } else {
+        Err(errors)
+    }
+}
+
+fn declarations(
+    reader: &Reader,
+    parent: &Node,
+    errors: &mut Vec<Error>,
+) -> (Option<Prose>, Vec<Item>) {
     let mut prose = None;
     let mut items = Vec::new();
     // Documentation waiting for the item after it.
@@ -30,7 +44,10 @@ pub(super) fn document(
             FormDiagnosticKind::MisplacedDocumentation { next_span },
         )
     };
-    for (index, node) in children(&tree.root).enumerate() {
+    for (index, node) in children(parent)
+        .filter(|node| node.field.is_none())
+        .enumerate()
+    {
         if node.kind == "ERROR" {
             // its grammar diagnostic stands; whether it could carry the
             // documentation is not known
@@ -39,7 +56,7 @@ pub(super) fn document(
         }
         if node.kind == "doc_declaration" {
             match reader.prose(node) {
-                Ok(written) if index == 0 => prose = Some(written),
+                Ok(written) if index == 0 && parent.kind == "source_file" => prose = Some(written),
                 Ok(written) => {
                     if let Some(previous) = pending.replace(written) {
                         errors.push(misplaced(previous, Some(span(node))));
@@ -60,6 +77,7 @@ pub(super) fn document(
                         | ItemKind::Sum(_)
                         | ItemKind::Struct(_)
                         | ItemKind::SumKind(_)
+                        | ItemKind::Module(_)
                         | ItemKind::Protocol(_) => item.prose = Some(written),
                         ItemKind::Use(_) | ItemKind::Step(_) | ItemKind::Run(_) => {
                             errors.push(misplaced(written, Some(item.span)))
@@ -79,12 +97,7 @@ pub(super) fn document(
     if let Some(written) = pending {
         errors.push(misplaced(written, None));
     }
-    errors.sort_by_key(|error| error.span().start);
-    if errors.is_empty() {
-        Ok((prose, items))
-    } else {
-        Err(errors)
-    }
+    (prose, items)
 }
 
 pub(super) fn expression(tree: SyntaxTree) -> std::result::Result<Expr, Vec<Error>> {
@@ -335,17 +348,6 @@ impl Reader<'_> {
             .ok_or_else(|| unsupported(node))
     }
 
-    fn path_literal(&self, node: &Node) -> Result<PathLiteral> {
-        if node.kind != "string" {
-            return Err(unsupported(node));
-        }
-        Ok(PathLiteral {
-            raw: self.text(node).into(),
-            decoded: self.quoted(node)?,
-            span: span(node),
-        })
-    }
-
     fn string_literal(&self, node: &Node) -> Result<StringLiteral> {
         let (form, value) = match node.kind.as_str() {
             "string" => (StringForm::Quoted, self.quoted(node)?),
@@ -497,6 +499,21 @@ impl Reader<'_> {
         })
     }
 
+    fn use_path(&self, node: &Node) -> Result<Use> {
+        shape(node, &["head", "member", "imports"], &[])?;
+        Ok(Use {
+            head: self.name(field(node, "head")?)?,
+            members: node
+                .children_named("member")
+                .map(|member| self.name(member))
+                .collect::<Result<_>>()?,
+            selection: node
+                .child("imports")
+                .map(|imports| self.import_selection(node, imports))
+                .transpose()?,
+        })
+    }
+
     fn import_selection(&self, node: &Node, imports: &Node) -> Result<ImportSelection> {
         shape(imports, &["name"], &[])?;
         let kind = if let Some(star) = imports.children.iter().find(|child| child.kind == "*") {
@@ -512,7 +529,7 @@ impl Reader<'_> {
         let separator = node
             .children
             .iter()
-            .find(|child| child.kind == "::")
+            .rfind(|child| child.kind == "::")
             .ok_or_else(|| unsupported(imports))?;
         Ok(ImportSelection {
             kind,
@@ -536,27 +553,22 @@ impl Reader<'_> {
     fn item(&self, node: &Node) -> Result<Item> {
         let kind = match node.kind.as_str() {
             "use_declaration" => {
-                shape(node, &["namespace", "path", "imports", "alias"], &[])?;
-                if node.child("alias").is_some() && node.child("imports").is_some() {
-                    return Err(form(node, FormDiagnosticKind::UseAliasAndImports));
+                shape(node, &[], &["use_path"])?;
+                ItemKind::Use(
+                    children(node)
+                        .map(|path| self.use_path(path))
+                        .collect::<Result<_>>()?,
+                )
+            }
+            "module_definition" => {
+                let mut errors = Vec::new();
+                let (_, items) = declarations(self, node, &mut errors);
+                if let Some(error) = errors.into_iter().next() {
+                    return Err(error);
                 }
-                let source = if let Some(path) = node.child("path") {
-                    UseSource::File(self.path_literal(path)?)
-                } else {
-                    UseSource::Namespace(self.name(field(node, "namespace")?)?)
-                };
-                let selection = node
-                    .child("imports")
-                    .map(|imports| self.import_selection(node, imports))
-                    .transpose()?;
-                let alias = node
-                    .child("alias")
-                    .map(|alias| self.name(alias))
-                    .transpose()?;
-                ItemKind::Use(Use {
-                    source,
-                    selection,
-                    alias,
+                ItemKind::Module(Module {
+                    name: self.name(field(node, "name")?)?,
+                    items,
                 })
             }
             "port_declaration" if self.declares_state(node) => ItemKind::State(self.state(node)?),

@@ -138,26 +138,16 @@ pub enum Rule {
     ComprehensionIn(Comprehension),
     /// More text on an item's line after the item.
     ItemEnd,
-    /// A `use` with no path or namespace after it.
+    /// A `use` with no name or group after it.
     UseHead,
     /// A `use … ::` with no names after it.
     UseImports,
-    /// A `use … as` with no name after it.
-    UseAlias,
-    /// A `use … with` with no parenthesized holes after it.
-    WithHoles,
-    /// A `with` clause's hole with no `:` after its name.
-    HoleArgument,
-    /// A namespace with no name.
-    NamespaceName,
-    /// A namespace with no parenthesized holes after its name.
-    NamespaceHoles,
-    /// A namespace with no brace after its holes.
-    NamespaceBrace,
-    /// A namespace's hole with no `:` and fiber.
-    HoleFiber,
-    /// A namespace body holding a `use`, a port or an update block.
-    NamespaceItem,
+    /// A module with no name.
+    ModuleName,
+    /// A module with no opening brace.
+    ModuleBrace,
+    /// A module body holding a port or an update or run block.
+    ModuleItem,
     /// A port with no `=` and initial value.
     PortValue,
     /// A fiber declaration declaring no components or variants.
@@ -224,14 +214,9 @@ impl Rule {
         Rule::ItemEnd,
         Rule::UseHead,
         Rule::UseImports,
-        Rule::UseAlias,
-        Rule::WithHoles,
-        Rule::HoleArgument,
-        Rule::NamespaceName,
-        Rule::NamespaceHoles,
-        Rule::NamespaceBrace,
-        Rule::HoleFiber,
-        Rule::NamespaceItem,
+        Rule::ModuleName,
+        Rule::ModuleBrace,
+        Rule::ModuleItem,
         Rule::PortValue,
         Rule::FiberDeclares,
         Rule::KindName,

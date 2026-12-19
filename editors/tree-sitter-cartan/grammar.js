@@ -43,7 +43,6 @@ module.exports = grammar({
     "+",
     "-",
     token(/\*/),
-    "with",
     token(/:/),
     $._error_sentinel,
   ],
@@ -91,16 +90,16 @@ module.exports = grammar({
     _item_line: ($) => $._item,
 
     _item: ($) =>
+      choice($._definition, $.port_declaration, $.step_block, $.run_block),
+
+    _definition: ($) =>
       choice(
         $.doc_declaration,
         $.use_declaration,
-        $.namespace_definition,
-        $.port_declaration,
+        $.module_definition,
         $.fiber_declaration,
         $.kind_declaration,
         $.protocol_declaration,
-        $.step_block,
-        $.run_block,
         $.pattern_binding,
         $.function_definition,
         $.binding,
@@ -115,39 +114,31 @@ module.exports = grammar({
     // tree places it, refusing one standing above anything else.
     doc_declaration: ($) => field("text", $.triple_string),
 
-    // `use "fig.cart" as fig`, `use "fig.cart"::{panel}`, `use std::*`,
-    // `use std::{slider}`, `use std::slider` and `use "hydro.cart" as
-    // ideal with (pressure: ideal_gas)` — the one line that brings
-    // another document's names here.
-    //
-    // **The head is a quoted path or a bare namespace name**, and the
-    // absence of quotes is the whole of the difference: a path names a
-    // file, a bare name a namespace the language knows, `std` among
-    // them. **What follows either head is the same**: `as` binds the
-    // namespace under a name of the caller's choosing, `::*`, `::{a,
-    // b}` and `::a` import names into this document's own scope, and
-    // a `with (…)` clause states the argument each of an instantiated
-    // namespace's holes takes. Where `as` is absent a file's stem is
-    // the namespace's name.
-    //
-    // That a line states at most one of `as` and an import list, and
-    // which combinations a namespace head admits, a later analysis stage states.
+    // Select a name, a member or a group of members. A block can hold several selections.
     use_declaration: ($) =>
       seq(
         "use",
-        choice(field("path", $.string), field("namespace", $.identifier)),
-        optional(seq("::", field("imports", $.import_list))),
-        optional(seq("as", field("alias", $.identifier))),
-        optional(field("holes", $.with_clause)),
+        choice(
+          $.use_path,
+          seq(
+            "{",
+            repeat(choice(",", $._newline)),
+            $.use_path,
+            repeat(seq(repeat1(choice(",", $._newline)), $.use_path)),
+            repeat(choice(",", $._newline)),
+            "}",
+          ),
+        ),
       ),
 
-    // `::*`, `::{lighter, slider}` and `::slider` — what a `use` line
-    // takes into this document's own scope. The star
-    // imports every public name of the namespace and the braced list
-    // the names it writes; a bare name is exactly the one-name list,
-    // so `use std::slider` and `use std::{slider}` are one line. An
-    // imported name that collides with a binding of this document is
-    // refused at the `use` line, by name.
+    // `hydro`, `hydro::euler::flux`, `hydro::{mass, energy}` or `hydro::*`.
+    use_path: ($) =>
+      seq(
+        field("head", $.identifier),
+        repeat(seq("::", field("member", $.identifier))),
+        optional(seq("::", field("imports", $.import_list))),
+      ),
+
     import_list: ($) =>
       choice(
         "*",
@@ -161,104 +152,23 @@ module.exports = grammar({
           repeat(choice(",", $._newline)),
           "}",
         ),
-        field("name", $.identifier),
       ),
 
-    // `with (pressure: ideal_gas)` — the arguments an instantiated
-    // namespace's holes take: one binding per hole the
-    // head declares, the hole's name and the expression this document
-    // hands it. `with` is the control zone's word in expression
-    // position, and in a `use` line, where no expression stands, it is
-    // this clause and nothing else. That every hole is bound exactly
-    // once and that each argument fits the shape its hole declares,
-    // a later analysis stage states.
-    with_clause: ($) =>
+    // A named scope of definitions, nested modules and selections.
+    module_definition: ($) =>
       seq(
-        "with",
-        "(",
-        repeat(choice(",", $._newline)),
-        $.hole_binding,
-        repeat(seq(repeat1(choice(",", $._newline)), $.hole_binding)),
-        repeat(choice(",", $._newline)),
-        ")",
-      ),
-
-    hole_binding: ($) =>
-      seq(field("name", $.identifier), ":", field("value", $._expression)),
-
-    // `namespace hydro(pressure(rho: Real): Real) { … }` — a unit
-    // written inside a document: a body of items whose
-    // holes the instantiating `use` line fills. A document holding
-    // no `namespace` item is one named by its file stem, so every
-    // `use` line in the corpus keeps its reading.
-    //
-    // **It holds values, functions and fibers alone.** A port, an
-    // update block and a `use` line are the document's, not its: a
-    // durable port declared inside one instantiated twice would
-    // have one declaring line reachable through two names, and no
-    // atomic multi-file rename makes those two writes one (A7,
-    // A3). One that needs a port takes it as a hole.
-    namespace_definition: ($) =>
-      seq(
-        "namespace",
+        "module",
         field("name", $.identifier),
-        field("holes", $.hole_list),
         "{",
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            $._namespace_item,
-            repeat(seq(repeat1(choice(",", $._newline)), $._namespace_item)),
+            $._definition,
+            repeat(seq(repeat1(choice(",", $._newline)), $._definition)),
             repeat(choice(",", $._newline)),
           ),
         ),
         "}",
-      ),
-
-    hole_list: ($) =>
-      seq(
-        "(",
-        repeat(choice(",", $._newline)),
-        optional(
-          seq(
-            $.hole,
-            repeat(seq(repeat1(choice(",", $._newline)), $.hole)),
-            repeat(choice(",", $._newline)),
-          ),
-        ),
-        ")",
-      ),
-
-    // `gamma: Real` and `pressure(rho: Real): Real` — one hole of a
-    // namespace head: the name the body reads, and
-    // the shape whatever fills it must take. A plain name states the
-    // fiber its value takes, and a parenthesized parameter list states
-    // a function's shape, the fiber after the parens being the one the
-    // result takes. The parameter list is the declaration's own
-    // , so a hole's parameters are written the way a
-    // function's are.
-    //
-    // A hole a value fills may state a default, `gamma: Real = 5.0 /
-    // 3.0`, and a `use` line leaving that hole unbound takes it. That a
-    // function-shaped hole states none — a default there would be a
-    // function value, and the function space is first-order — the
-    // lowering states.
-    hole: ($) =>
-      seq(
-        field("name", $.identifier),
-        optional(field("parameters", $.parameter_list)),
-        ":",
-        field("type", $.type_annotation),
-        optional(seq("=", field("default", $._expression))),
-      ),
-
-    _namespace_item: ($) =>
-      choice(
-        $.doc_declaration,
-        $.fiber_declaration,
-        $.pattern_binding,
-        $.function_definition,
-        $.binding,
       ),
 
     // `param name = expr` / `state name: T = expr` — a `param` belongs

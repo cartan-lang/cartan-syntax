@@ -2,7 +2,6 @@
 
 [
   "and"
-  "as"
   "but"
   "each"
   "else"
@@ -14,7 +13,7 @@
   "in"
   "kind"
   "match"
-  "namespace"
+  "module"
   "not"
   "of"
   "or"

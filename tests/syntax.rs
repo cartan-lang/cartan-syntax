@@ -398,15 +398,20 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
     assert_eq!(diagnostic.found.as_deref(), Some("true"));
     assert_spans(&tree);
 
-    // a namespace body holds no block, as it holds no `step`
-    for block in ["step { u <- 1 }", "run { :zones 1 }"] {
-        let tree = parse_document(&format!("namespace a() {{ {block} }}"));
+    // A module can select science definitions but cannot start its own run.
+    for block in [
+        "state u = 1",
+        "param q = 1",
+        "step { u <- 1 }",
+        "run { :zones 1 }",
+    ] {
+        let tree = parse_document(&format!("module a {{ {block} }}"));
         assert!(
             matches!(
                 tree.diagnostics.as_slice(),
                 [cartan_syntax::Diagnostic {
                     kind: DiagnosticKind::Stated {
-                        rule: Rule::NamespaceItem,
+                        rule: Rule::ModuleItem,
                         refused: true,
                         ..
                     },

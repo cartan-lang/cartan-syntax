@@ -204,10 +204,10 @@ report the open `(`.
 Grammar parsing is one layer of syntax processing. The separate
 [`ast` interface](ast-interface.md) normalizes a supported subset into an
 abstract syntax tree (AST), the representation of source constructs used for
-further analysis. It includes file/namespace use heads, selectors, aliases and
+further analysis. It includes nested modules, grouped name selections and
 qualified value, call and type names without loading files or resolving names,
 and documentation strings on the document and its declarations. It refuses
-alias-plus-selector combinations and written comparison/range chains, and requires
+written comparison/range chains and requires
 value bodies to have exactly one result. The CST API still returns grammar
 trees for those forms without performing the AST checks.
 

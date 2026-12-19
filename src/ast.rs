@@ -45,7 +45,7 @@ pub struct Name {
 pub struct Item {
     pub kind: ItemKind,
     /// The documentation string written directly before a binding, function,
-    /// fiber, sum, struct or braced Sum item; always absent on any other item.
+    /// fiber, sum, struct, module or braced Sum item; always absent on any other item.
     /// The item's span excludes it.
     pub prose: Option<Prose>,
     pub span: Span,
@@ -54,7 +54,8 @@ pub struct Item {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum ItemKind {
-    Use(Use),
+    Use(Vec<Use>),
+    Module(Module),
     Binding(Binding),
     State(StateDeclaration),
     Fiber(Fiber),
@@ -67,32 +68,81 @@ pub enum ItemKind {
     Run(Run),
 }
 
-/// A written import, without path lookup, name binding or export resolution.
+impl Item {
+    /// Names introduced by this declaration, in written order. Selections
+    /// can introduce names only after resolution.
+    pub fn names(&self) -> Vec<&Name> {
+        use ItemKind::*;
+        vec![match &self.kind {
+            Module(module) => &module.name,
+            Binding(binding) => return binding.pattern.names(),
+            State(state) => &state.name,
+            Function(function) => &function.name,
+            Fiber(fiber) => &fiber.name,
+            Sum(sum) | SumKind(sum) => &sum.name,
+            Struct(shape) => &shape.name,
+            Protocol(protocol) => &protocol.name,
+            Use(_) | Step(_) | Run(_) => return Vec::new(),
+        }]
+    }
+}
+
+impl Pattern {
+    /// The names bound by a pattern, including shorthand Struct entries.
+    pub fn names(&self) -> Vec<&Name> {
+        let mut names = Vec::new();
+        self.collect_names(&mut names);
+        names
+    }
+
+    fn collect_names<'a>(&'a self, names: &mut Vec<&'a Name>) {
+        match &self.kind {
+            PatternKind::Name(name) => names.push(name),
+            PatternKind::List(patterns)
+            | PatternKind::Site(patterns)
+            | PatternKind::Constructor {
+                items: patterns, ..
+            } => {
+                for pattern in patterns {
+                    pattern.collect_names(names);
+                }
+            }
+            PatternKind::Components(components) => {
+                for component in components {
+                    component.pattern.collect_names(names);
+                }
+            }
+            PatternKind::Entries(entries) => {
+                for entry in entries {
+                    match &entry.pattern {
+                        Some(pattern) => pattern.collect_names(names),
+                        None => names.push(&entry.key),
+                    }
+                }
+            }
+            PatternKind::Wildcard => {}
+        }
+    }
+}
+
+/// A lexical scope of declarations, sharing the document's source offsets.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Module {
+    pub name: Name,
+    pub items: Vec<Item>,
+}
+
+/// One name or member path, optionally followed by a group or star.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Use {
-    pub source: UseSource,
+    pub head: Name,
+    pub members: Vec<Name>,
     pub selection: Option<ImportSelection>,
-    pub alias: Option<Name>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub enum UseSource {
-    Namespace(Name),
-    File(PathLiteral),
-}
-
-/// A quoted file path; its span and raw spelling include both quotes.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct PathLiteral {
-    pub raw: String,
-    pub decoded: String,
-    pub span: Span,
-}
-
-/// A selector's span includes `::` and its star, single name or braced list.
+/// A selector's span includes `::` and its star or braced list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct ImportSelection {
@@ -744,7 +794,7 @@ pub enum StringForm {
 }
 
 /// A string expression. `raw` is the written spelling including delimiters and
-/// `value` the decoded text. Import paths use [`PathLiteral`] instead.
+/// `value` the decoded text.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct StringLiteral {
@@ -978,8 +1028,6 @@ pub enum FormDiagnosticKind {
         kind: String,
         field: Option<String>,
     },
-    /// A use declaration cannot combine an alias with imported selectors.
-    UseAliasAndImports,
     ComparisonChain,
     RangeChain,
     /// `periodic` written on the periodic axis `..a..b`, which already wraps.

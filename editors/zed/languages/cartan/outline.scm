@@ -20,8 +20,8 @@
   "protocol" @context
   name: (identifier) @name) @item
 
-(namespace_definition
-  "namespace" @context
+(module_definition
+  "module" @context
   name: (identifier) @name) @item
 
 (step_block

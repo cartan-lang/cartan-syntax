@@ -12,7 +12,6 @@ enum TokenType {
   CONTINUATION_2,
   CONTINUATION_3,
   CONTINUATION_4,
-  CONTINUATION_5,
   ERROR_SENTINEL,
 };
 
@@ -36,7 +35,6 @@ typedef struct {
 
 static const char *const KEYWORDS[] = {
   "and",
-  "as",
   "but",
   "each",
   "else",
@@ -49,7 +47,7 @@ static const char *const KEYWORDS[] = {
   "in",
   "kind",
   "match",
-  "namespace",
+  "module",
   "none",
   "not",
   "of",
@@ -302,15 +300,15 @@ static Next next_token(TSLexer *lexer, bool spaced) {
 static int continuation_at(TSLexer *lexer) {
   if (is_word_start(lexer->lookahead)) {
     switch (read_word(lexer)) {
-      case 5:
+      case 4:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_0 : NO_CONTINUATION;
-      case 19:
+      case 18:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       case 1:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
-      case 32:
-        return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_4 : NO_CONTINUATION;
-      case 3:
+      case 31:
+        return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
+      case 2:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       default:
         return NO_CONTINUATION;
@@ -350,7 +348,7 @@ static int continuation_at(TSLexer *lexer) {
     case 34:
       return CONTINUATION;
     case 16:
-      return CONTINUATION_5;
+      return CONTINUATION_4;
     case 11:
       return CONTINUATION;
     case 26:
@@ -362,20 +360,20 @@ static int continuation_at(TSLexer *lexer) {
 static bool begins_expression(Next next) {
   if (next.word) {
     switch (next.keyword) {
-    case 4:
-    case 6:
+    case 3:
+    case 5:
+    case 7:
     case 8:
     case 9:
     case 10:
-    case 11:
-    case 14:
+    case 13:
+    case 15:
     case 16:
-    case 17:
-    case 21:
-    case 23:
+    case 20:
+    case 22:
+    case 26:
     case 27:
     case 28:
-    case 29:
       return true;
     case 0:
       return true;
@@ -407,10 +405,10 @@ static bool continues_expression(Next next) {
   if (next.word) {
     switch (next.keyword) {
     case 1:
-    case 3:
-    case 19:
-    case 21:
-    case 32:
+    case 2:
+    case 18:
+    case 20:
+    case 31:
       return true;
     case 0:
       return false;

@@ -47,24 +47,9 @@
 use std::sync::OnceLock;
 
 use crate::diagnostic::{Comprehension, Rule as Stated};
-use crate::lexer::{NAMESPACE, PARAM, PERIODIC};
+use crate::lexer::{PARAM, PERIODIC};
 use treegram::pattern::{self as p, Pat};
 use treegram::*;
-
-/// **The node a namespace item builds**, and the hidden rule its body
-/// items take: both are named for the keyword
-/// ([`crate::NAMESPACE`]), so a word change carries the node
-/// with it. the parser reads these rather than a spelling of
-/// its own, and the editors' queries name what they print.
-pub fn ns_node() -> &'static str {
-    static N: OnceLock<String> = OnceLock::new();
-    N.get_or_init(|| format!("{NAMESPACE}_definition")).as_str()
-}
-
-fn ns_item() -> &'static str {
-    static N: OnceLock<String> = OnceLock::new();
-    N.get_or_init(|| format!("_{NAMESPACE}_item")).as_str()
-}
 
 /// The grammar, built once.
 pub fn grammar() -> &'static Grammar {
@@ -778,15 +763,22 @@ fn build() -> Grammar {
                 "_item",
                 "",
                 choice(vec![
+                    sym("_definition"),
+                    sym("port_declaration"),
+                    sym("step_block"),
+                    sym("run_block"),
+                ]),
+            ),
+            def(
+                "_definition",
+                "",
+                choice(vec![
                     sym("doc_declaration"),
                     sym("use_declaration"),
-                    sym(ns_node()),
-                    sym("port_declaration"),
+                    sym("module_definition"),
                     sym("fiber_declaration"),
                     sym("kind_declaration"),
                     sym("protocol_declaration"),
-                    sym("step_block"),
-                    sym("run_block"),
                     sym("pattern_binding"),
                     sym("function_definition"),
                     sym("binding"),
@@ -806,177 +798,53 @@ fn build() -> Grammar {
             ),
             def(
                 "use_declaration",
-                "`use \"fig.cart\" as fig`, `use \"fig.cart\"::{panel}`, `use std::*`,\n\
-                 `use std::{slider}`, `use std::slider` and `use \"hydro.cart\" as\n\
-                 ideal with (pressure: ideal_gas)` — the one line that brings\n\
-                 another document's names here.\n\
-                 \n\
-                 **The head is a quoted path or a bare namespace name**, and the\n\
-                 absence of quotes is the whole of the difference: a path names a\n\
-                 file, a bare name a namespace the language knows, `std` among\n\
-                 them. **What follows either head is the same**: `as` binds the\n\
-                 namespace under a name of the caller's choosing, `::*`, `::{a,\n\
-                 b}` and `::a` import names into this document's own scope, and\n\
-                 a `with (…)` clause states the argument each of an instantiated\n\
-                 namespace's holes takes. Where `as` is absent a file's stem is\n\
-                 the namespace's name.\n\
-                 \n\
-                 That a line states at most one of `as` and an import list, and\n\
-                 which combinations a namespace head admits, a later analysis stage states.",
+                "Select a name, a member or a group of members. A block can hold several selections.",
                 seq(vec![
                     "use".into(),
                     expecting(
                         choice(vec![
-                            field("path", sym("string")),
-                            field("namespace", sym("identifier")),
+                            sym("use_path"),
+                            seq(vec!["{".into(), items1(sym("use_path")), "}".into()]),
                         ]),
                         Stated::UseHead.label(),
                     ),
+                ]),
+            ),
+            def(
+                "use_path",
+                "`hydro`, `hydro::euler::flux`, `hydro::{mass, energy}` or `hydro::*`.",
+                seq(vec![
+                    field("head", sym("identifier")),
+                    repeat(seq(vec!["::".into(), field("member", sym("identifier"))])),
                     optional(seq(vec![
                         "::".into(),
-                        expecting(
-                            field("imports", sym("import_list")),
-                            Stated::UseImports.label(),
-                        ),
+                        expecting(field("imports", sym("import_list")), Stated::UseImports.label()),
                     ])),
-                    optional(seq(vec![
-                        "as".into(),
-                        expecting(
-                            field("alias", sym("identifier")),
-                            Stated::UseAlias.label(),
-                        ),
-                    ])),
-                    optional(field("holes", sym("with_clause"))),
                 ]),
             ),
             def(
                 "import_list",
-                "`::*`, `::{lighter, slider}` and `::slider` — what a `use` line\n\
-                 takes into this document's own scope. The star\n\
-                 imports every public name of the namespace and the braced list\n\
-                 the names it writes; a bare name is exactly the one-name list,\n\
-                 so `use std::slider` and `use std::{slider}` are one line. An\n\
-                 imported name that collides with a binding of this document is\n\
-                 refused at the `use` line, by name.",
+                "",
                 choice(vec![
                     "*".into(),
                     seq(vec!["{".into(), items1(field("name", sym("identifier"))), "}".into()]),
-                    field("name", sym("identifier")),
                 ]),
             ),
             def(
-                "with_clause",
-                "`with (pressure: ideal_gas)` — the arguments an instantiated\n\
-                 namespace's holes take: one binding per hole the\n\
-                 head declares, the hole's name and the expression this document\n\
-                 hands it. `with` is the control zone's word in expression\n\
-                 position, and in a `use` line, where no expression stands, it is\n\
-                 this clause and nothing else. That every hole is bound exactly\n\
-                 once and that each argument fits the shape its hole declares,\n\
-                 a later analysis stage states.",
+                "module_definition",
+                "A named scope of definitions, nested modules and selections.",
                 seq(vec![
-                    "with".into(),
-                    expecting(
-                        "(",
-                        Stated::WithHoles.label(),
-                    ),
-                    items1(sym("hole_binding")),
-                    ")".into(),
-                ]),
-            ),
-            def(
-                "hole_binding",
-                "",
-                seq(vec![
-                    field("name", sym("identifier")),
-                    expecting(":", Stated::HoleArgument.label()),
-                    nl(),
-                    field("value", expr()),
-                ]),
-            ),
-            def(
-                ns_node(),
-                &format!(
-                    "`{NAMESPACE} hydro(pressure(rho: Real): Real) {{ … }}` — a unit\n\
-                     written inside a document: a body of items whose\n\
-                     holes the instantiating `use` line fills. A document holding\n\
-                     no `{NAMESPACE}` item is one named by its file stem, so every\n\
-                     `use` line in the corpus keeps its reading.\n\
-                     \n\
-                     **It holds values, functions and fibers alone.** A port, an\n\
-                     update block and a `use` line are the document's, not its: a\n\
-                     durable port declared inside one instantiated twice would\n\
-                     have one declaring line reachable through two names, and no\n\
-                     atomic multi-file rename makes those two writes one (A7,\n\
-                     A3). One that needs a port takes it as a hole."
-                ),
-                seq(vec![
-                    NAMESPACE.into(),
-                    expecting(
-                        field("name", sym("identifier")),
-                        Stated::NamespaceName.label(),
-                    ),
-                    expecting(
-                        field("holes", sym("hole_list")),
-                        Stated::NamespaceHoles.label(),
-                    ),
-                    expecting(
-                        "{",
-                        Stated::NamespaceBrace.label(),
-                    ),
-                    items(sym(ns_item())),
+                    "module".into(),
+                    expecting(field("name", sym("identifier")), Stated::ModuleName.label()),
+                    expecting("{", Stated::ModuleBrace.label()),
+                    items(seq(vec![
+                        refusing(
+                            choice(vec![PARAM.into(), "state".into(), "step".into(), "run".into()]),
+                            Stated::ModuleItem.label(),
+                        ),
+                        sym("_definition"),
+                    ])),
                     "}".into(),
-                ]),
-            ),
-            def("hole_list", "", seq(vec!["(".into(), items(sym("hole")), ")".into()])),
-            def(
-                "hole",
-                "`gamma: Real` and `pressure(rho: Real): Real` — one hole of a\n\
-                 namespace head: the name the body reads, and\n\
-                 the shape whatever fills it must take. A plain name states the\n\
-                 fiber its value takes, and a parenthesized parameter list states\n\
-                 a function's shape, the fiber after the parens being the one the\n\
-                 result takes. The parameter list is the declaration's own\n\
-                , so a hole's parameters are written the way a\n\
-                 function's are.\n\
-                 \n\
-                 A hole a value fills may state a default, `gamma: Real = 5.0 /\n\
-                 3.0`, and a `use` line leaving that hole unbound takes it. That a\n\
-                 function-shaped hole states none — a default there would be a\n\
-                 function value, and the function space is first-order — the\n\
-                 lowering states.",
-                seq(vec![
-                    field("name", sym("identifier")),
-                    optional(field("parameters", sym("parameter_list"))),
-                    expecting(
-                        ":",
-                        Stated::HoleFiber.label(),
-                    ),
-                    field("type", sym("type_annotation")),
-                    optional(seq(vec!["=".into(), nl(), field("default", expr())])),
-                ]),
-            ),
-            def(
-                ns_item(),
-                "",
-                seq(vec![
-                    refusing(
-                        choice(vec![
-                            "use".into(),
-                            PARAM.into(),
-                            "state".into(),
-                            "step".into(),
-                            "run".into(),
-                        ]),
-                        Stated::NamespaceItem.label(),
-                    ),
-                    choice(vec![
-                        sym("doc_declaration"),
-                        sym("fiber_declaration"),
-                        sym("pattern_binding"),
-                        sym("function_definition"),
-                        sym("binding"),
-                    ]),
                 ]),
             ),
             def(
