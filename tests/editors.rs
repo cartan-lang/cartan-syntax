@@ -153,6 +153,8 @@ const FIXTURES: &[&str] = &[
     "param n = 64",
     "state u: Real = 0",
     "screen [w, h] at t { state n = 0, handle e { d := e::down, n <- n + 1 }, paint(w, h, n, t) }",
+    "every(x) = x\nscreen size { step every every(dt) while n < 5 { n <- n + 1 }, size }",
+    "screen size { step every 1 / 120 { x <- y }, size }",
     "at(x) = x\nscreen size at t { at(t) }",
     "screen size { handle(size) }",
     "screen(x) = x\nhandle(x) = screen(x)\nscreen size { handle := size, screen(handle) }",

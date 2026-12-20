@@ -619,7 +619,7 @@ module.exports = grammar({
         field("body", $.screen_body),
       ),
 
-    // Private State, locals and at most one handler precede a final expression.
+    // Private State, locals, one optional handler and one optional step precede a final expression.
     screen_body: ($) =>
       seq(
         "{",
@@ -629,6 +629,7 @@ module.exports = grammar({
             choice(
               $.screen_state,
               $.handle_block,
+              $.screen_step,
               $.local,
               $.write,
               $._expression,
@@ -639,6 +640,7 @@ module.exports = grammar({
                 choice(
                   $.screen_state,
                   $.handle_block,
+                  $.screen_step,
                   $.local,
                   $.write,
                   $._expression,
@@ -666,11 +668,21 @@ module.exports = grammar({
       seq(
         token("handle"),
         field("event", $.identifier),
-        field("body", $.handle_body),
+        field("body", $.screen_update),
       ),
 
-    // An input handler's locals and writes in source order.
-    handle_body: ($) =>
+    // `step every dt while active { … }` gives a period and an optional guard.
+    screen_step: ($) =>
+      seq(
+        "step",
+        token("every"),
+        field("period", $._expression_header),
+        optional(seq("while", field("guard", $._expression_header))),
+        field("body", $.screen_update),
+      ),
+
+    // A screen handler or step holds locals and writes in source order.
+    screen_update: ($) =>
       seq(
         "{",
         repeat(choice(",", $._newline)),
@@ -2749,9 +2761,15 @@ module.exports = grammar({
 
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
-    // The words introducing screens, clocks and handlers can also be names.
+    // The words introducing screens, clocks, handlers and periods can also be names.
     identifier: ($) =>
-      choice($._word, token("screen"), token("at"), token("handle")),
+      choice(
+        $._word,
+        token("screen"),
+        token("at"),
+        token("handle"),
+        token("every"),
+      ),
 
     // the fractional part takes at least one digit, so the dots of
     // `0..10` belong to the range and not to the number; `1.0` is the

@@ -1263,12 +1263,13 @@ fn build() -> Grammar {
             ),
             def(
                 "screen_body",
-                "Private State, locals and at most one handler precede a final expression.",
+                "Private State, locals, one optional handler and one optional step precede a final expression.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![
                         sym("screen_state"),
                         sym("handle_block"),
+                        sym("screen_step"),
                         sym("local"),
                         // Refuse a misplaced write as such during normalization.
                         // Otherwise `x <- 1` reads as `x < -1`.
@@ -1286,12 +1287,25 @@ fn build() -> Grammar {
                     contextual("handle"),
                     field("event", sym("identifier")),
                     nl(),
-                    field("body", sym("handle_body")),
+                    field("body", sym("screen_update")),
                 ]),
             ),
             def(
-                "handle_body",
-                "An input handler's locals and writes in source order.",
+                "screen_step",
+                "`step every dt while active { … }` gives a period and an optional guard.",
+                seq(vec![
+                    "step".into(),
+                    nl(),
+                    contextual("every"),
+                    field("period", header_expr()),
+                    optional(seq(vec![nl(), "while".into(), nl(), field("guard", header_expr())])),
+                    nl(),
+                    field("body", sym("screen_update")),
+                ]),
+            ),
+            def(
+                "screen_update",
+                "A screen handler or step holds locals and writes in source order.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![sym("local"), sym("write")])),
@@ -2475,12 +2489,13 @@ fn build() -> Grammar {
             def("_word", "", Rule::Pat(word)),
             def(
                 "identifier",
-                "The words introducing screens, clocks and handlers can also be names.",
+                "The words introducing screens, clocks, handlers and periods can also be names.",
                 choice(vec![
                     sym("_word"),
                     token(Rule::from("screen")),
                     token(Rule::from("at")),
                     token(Rule::from("handle")),
+                    token(Rule::from("every")),
                 ]),
             ),
             def(

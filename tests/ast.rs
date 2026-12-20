@@ -4751,12 +4751,13 @@ fn a_step_body_refuses_items_outside_its_forms() {
 }
 
 #[test]
-fn a_screen_keeps_the_handler_between_its_shared_and_paint_locals() {
+fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
     use ScreenItem::*;
     let source = "screen [w, h] at t {
         state n: Int = 0
         b := box(w, h)
         handle e { d := hit(b, e), n <- n + d }
+        step every 1 / rate while n > 0 { d := n - 1, n <- d }
         c := color(n, t)
         paint(b, c)
     }";
@@ -4769,7 +4770,8 @@ fn a_screen_keeps_the_handler_between_its_shared_and_paint_locals() {
     let time = screen.time.as_ref().unwrap();
     assert_eq!(time.text, "t");
     assert_eq!(spelled(source, time.span), "t");
-    let [State(state), Local(_), Handle(handler), Local(_)] = screen.items.as_slice() else {
+    let [State(state), Local(_), Handle(handler), Step(step), Local(_)] = screen.items.as_slice()
+    else {
         panic!()
     };
     assert!(state.annotation.is_some());
@@ -4777,11 +4779,16 @@ fn a_screen_keeps_the_handler_between_its_shared_and_paint_locals() {
     assert!(matches!(handler.body.items.as_slice(),
         [BodyItem::Local(_), BodyItem::Write(write)] if write.target.text == "n"
     ));
+    assert_eq!(spelled(source, step.period.span), "1 / rate");
+    assert_eq!(spelled(source, step.guard.as_ref().unwrap().span), "n > 0");
+    assert!(matches!(step.body.items.as_slice(),
+        [BodyItem::Local(_), BodyItem::Write(write)] if write.target.text == "n"
+    ));
     assert_eq!(spelled(source, screen.result.span), "paint(b, c)");
 }
 
 #[test]
-fn a_screen_has_one_final_value_and_at_most_one_handler() {
+fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     assert_eq!(
         form_error("screen size { state n = 1 }").0,
         FormDiagnosticKind::BodyResultCount { found: 0 }
@@ -4793,6 +4800,7 @@ fn a_screen_has_one_final_value_and_at_most_one_handler() {
     for source in [
         "screen size { size\nx := 1 }",
         "screen size { handle e {}, handle e {}, size }",
+        "screen size { step every a {}, step every b {}, size }",
     ] {
         assert!(matches!(
             form_error(source).0,
@@ -4802,6 +4810,8 @@ fn a_screen_has_one_final_value_and_at_most_one_handler() {
     for source in [
         "screen size at [t] { size }",
         "screen size { handle e { size }, size }",
+        "screen size { step every dt { size }, size }",
+        "screen size { step { n <- 1 }, size }",
         "module x { screen size { size } }",
     ] {
         let errors = ast::parse_document(source).unwrap_err();

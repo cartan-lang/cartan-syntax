@@ -2241,6 +2241,10 @@
                     },
                     {
                       "type": "SYMBOL",
+                      "name": "screen_step"
+                    },
+                    {
+                      "type": "SYMBOL",
                       "name": "local"
                     },
                     {
@@ -2284,6 +2288,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "handle_block"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "screen_step"
                           },
                           {
                             "type": "SYMBOL",
@@ -2412,12 +2420,69 @@
           "name": "body",
           "content": {
             "type": "SYMBOL",
-            "name": "handle_body"
+            "name": "screen_update"
           }
         }
       ]
     },
-    "handle_body": {
+    "screen_step": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "step"
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "every"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "period",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_expression_header"
+          }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "while"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "guard",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_expression_header"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "FIELD",
+          "name": "body",
+          "content": {
+            "type": "SYMBOL",
+            "name": "screen_update"
+          }
+        }
+      ]
+    },
+    "screen_update": {
       "type": "SEQ",
       "members": [
         {
@@ -10452,6 +10517,13 @@
           "content": {
             "type": "STRING",
             "value": "handle"
+          }
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "every"
           }
         }
       ]

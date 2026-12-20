@@ -11,8 +11,8 @@ fn formats(source: &str, expected: &str) {
 #[test]
 fn a_screen_indents_its_handler_and_keeps_call_syntax() {
     formats(
-        "screen[w,h]at  t{\nstate x:Bool=false\nhandle e{\nd:=delta(e)\nx<-d< -1\n}\nhandle(w,h,x,t)\n}",
-        "screen [w, h] at t {\n    state x: Bool = false\n    handle e {\n        d := delta(e)\n        x <- d < -1\n    }\n    handle(w, h, x, t)\n}",
+        "screen[w,h]at  t{\nstate x:Bool=false\nhandle e{\nd:=delta(e)\nx<-d< -1\n}\nstep every 1/60 while x{x<-false}\nhandle(w,h,x,t)\n}",
+        "screen [w, h] at t {\n    state x: Bool = false\n    handle e {\n        d := delta(e)\n        x <- d < -1\n    }\n    step every 1 / 60 while x { x <- false }\n    handle(w, h, x, t)\n}",
     );
 }
 

@@ -347,7 +347,7 @@ pub enum SignaturePosition {
 }
 
 /// An anonymous screen binds its dimensions and optional clock inside
-/// the braces. The result follows every declaration and handler.
+/// the braces. The result follows every declaration and update.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Screen {
@@ -365,6 +365,7 @@ pub enum ScreenItem {
     State(StateDeclaration),
     Local(Local),
     Handle(Handler),
+    Step(ScreenStep),
 }
 
 /// `handle e { … }` binds an event for the locals and writes in its body.
@@ -372,6 +373,16 @@ pub enum ScreenItem {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Handler {
     pub event: Name,
+    pub body: Body,
+    pub span: Span,
+}
+
+/// A periodic screen update, optionally guarded by a `while` condition.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct ScreenStep {
+    pub period: Expr,
+    pub guard: Option<Expr>,
     pub body: Body,
     pub span: Span,
 }
@@ -942,7 +953,7 @@ pub enum BinaryOperator {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Body {
     /// A value body has one result anywhere among its locals.
-    /// A screen handler holds only locals and writes.
+    /// Screen handlers and steps hold only locals and writes.
     pub items: Vec<BodyItem>,
     pub span: Span,
 }

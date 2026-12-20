@@ -158,5 +158,7 @@
 (handle_block
   "handle" @keyword
   event: (identifier) @variable.parameter)
+(screen_step
+  "every" @keyword)
 (parameter
   name: (identifier) @variable.parameter)

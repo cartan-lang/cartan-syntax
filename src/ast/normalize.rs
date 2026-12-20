@@ -654,6 +654,7 @@ impl Reader<'_> {
         let body = field(node, "body")?;
         let mut items = Vec::new();
         let mut handler = false;
+        let mut step = false;
         let mut result = None;
         for child in children(body) {
             if result.is_some() {
@@ -662,10 +663,7 @@ impl Reader<'_> {
             items.push(match child.kind.as_str() {
                 "screen_state" => ScreenItem::State(self.state(child)?),
                 "local" => ScreenItem::Local(self.local(child)?),
-                "handle_block" => {
-                    if handler {
-                        return Err(unsupported(child));
-                    }
+                "handle_block" if !handler => {
                     handler = true;
                     shape(child, &["event", "body"], &[])?;
                     ScreenItem::Handle(Handler {
@@ -674,6 +672,17 @@ impl Reader<'_> {
                         span: span(child),
                     })
                 }
+                "screen_step" if !step => {
+                    step = true;
+                    shape(child, &["period", "guard", "body"], &[])?;
+                    ScreenItem::Step(ScreenStep {
+                        period: self.expr(field(child, "period")?)?,
+                        guard: child.child("guard").map(|e| self.expr(e)).transpose()?,
+                        body: self.body(field(child, "body")?)?,
+                        span: span(child),
+                    })
+                }
+                "handle_block" | "screen_step" => return Err(unsupported(child)),
                 _ => {
                     result = Some(self.expr(child)?);
                     continue;
@@ -1456,9 +1465,9 @@ impl Reader<'_> {
     }
 
     fn body(&self, node: &Node) -> Result<Body> {
-        let handler = match node.kind.as_str() {
+        let update = match node.kind.as_str() {
             "body" => false,
-            "handle_body" => true,
+            "screen_update" => true,
             _ => return Err(unsupported(node)),
         };
         let mut items = Vec::new();
@@ -1466,14 +1475,14 @@ impl Reader<'_> {
         for child in children(node) {
             items.push(match child.kind.as_str() {
                 "local" => BodyItem::Local(Box::new(self.local(child)?)),
-                "write" if handler => BodyItem::Write(Box::new(self.write(child)?)),
+                "write" if update => BodyItem::Write(Box::new(self.write(child)?)),
                 _ => {
                     results += 1;
                     BodyItem::Result(self.expr(child)?)
                 }
             });
         }
-        if !handler && results != 1 {
+        if !update && results != 1 {
             return Err(form(
                 node,
                 FormDiagnosticKind::BodyResultCount { found: results },
