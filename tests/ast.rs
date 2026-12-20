@@ -309,32 +309,6 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
             assert_expr_spans(source, left);
             assert_expr_spans(source, right);
         }
-        ExprKind::Configurable { settings, body } => {
-            for atom in settings {
-                assert_eq!(
-                    &source[atom.operator_span.start..atom.operator_span.end],
-                    ":"
-                );
-                assert_expr_spans(source, &atom.value);
-            }
-            assert_body_spans(source, body);
-        }
-        ExprKind::Configure {
-            kind,
-            target,
-            settings,
-            operator_span,
-        } => {
-            assert_eq!(
-                &source[operator_span.start..operator_span.end],
-                match kind {
-                    ConfigureKind::Colon => ":",
-                    ConfigureKind::Dot => ".",
-                }
-            );
-            assert_expr_spans(source, target);
-            assert_expr_spans(source, settings);
-        }
         ExprKind::Body(body) => assert_body_spans(source, body),
         ExprKind::For(comprehension) | ExprKind::Each(comprehension) => {
             assert_pattern_spans(source, &comprehension.binder);
@@ -570,7 +544,6 @@ fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
         "fiber Cell<k> = (v: Real)",
         "step { x := 1\n p <- x }",
         "x = reduce a := 0 for i in 0..2 while true { a + i }",
-        "x = reduce a := 0 for i in 0..2 : { max_iter: 2 } { a + i }",
         "x = fold a := 0 for i in 0..2 { a + i }",
         "x = reduce a := 0 { a }",
         "x = f'(1)",
@@ -963,8 +936,6 @@ fn computed_map_keys_keep_complete_expressions_and_separator_spans() {
         "a >= b",
         "a == b",
         "if condition { \"a\" } else { \"b\" }",
-        "key: settings",
-        "key: {setting: 1}",
         "{a: 1}",
         "{a: 1, key => value}",
         "{local := key\n local}",
@@ -1324,169 +1295,6 @@ fn a_parenthesized_expression_is_applied_when_arguments_follow_it_at_once() {
 fn a_bar_without_two_operands_is_refused() {
     for source in ["| a", "a |", "a || b", "a | | b"] {
         assert!(ast::parse_expression(source).is_err(), "{source}");
-    }
-}
-
-#[test]
-fn configurable_constructor_preserves_atoms_body_order_and_braces() {
-    let source = ":base\n :{a: 1} :over {\n value := a + 1\n value\n tail := 2\n}";
-    let expr = expression(source);
-    assert_eq!(
-        expr.span,
-        Span {
-            start: 0,
-            end: source.len()
-        }
-    );
-    let ExprKind::Configurable { settings, body } = expr.kind else {
-        panic!()
-    };
-    assert_eq!(settings.len(), 3);
-    assert!(matches!(&settings[0].value.kind, ExprKind::Name(name) if name.text == "base"));
-    assert!(matches!(settings[1].value.kind, ExprKind::Map(_)));
-    assert!(matches!(&settings[2].value.kind, ExprKind::Name(name) if name.text == "over"));
-    assert_eq!(
-        &source[body.span.start..body.span.end],
-        "{\n value := a + 1\n value\n tail := 2\n}"
-    );
-    assert!(matches!(
-        &body.items[..],
-        [BodyItem::Local(_), BodyItem::Result(_), BodyItem::Local(_)]
-    ));
-    for source in [
-        ":{} {1}",
-        ":(base <> over) {c}",
-        ":ns::settings {c}",
-        ":choose(x) {c}",
-        ":settings[i] {c}",
-        ":{c:1} {:other {c}}",
-    ] {
-        assert!(
-            matches!(expression(source).kind, ExprKind::Configurable { .. }),
-            "{source}"
-        );
-    }
-    let source = "base = {c: 1}\nf(x) = :base :{d: 2} {local := x + c\n local + d}\nvalue = f(3):{c: 4}.{d: live}";
-    let document = ast::parse_document(source).unwrap();
-    assert_eq!(document.items.len(), 3);
-    let ItemKind::Function(function) = &document.items[1].kind else {
-        panic!()
-    };
-    assert!(matches!(function.body.kind, ExprKind::Configurable { .. }));
-    assert_expr_spans(source, &function.body);
-    let ItemKind::Binding(binding) = &document.items[2].kind else {
-        panic!()
-    };
-    assert!(matches!(
-        binding.value.kind,
-        ExprKind::Configure {
-            kind: ConfigureKind::Dot,
-            ..
-        }
-    ));
-    assert_expr_spans(source, &binding.value);
-}
-
-#[test]
-fn configuration_chains_bind_left_and_keep_atom_call_index_and_dot_literal() {
-    let source = "value :base :settings[i].{a: live} :next";
-    let ExprKind::Configure {
-        kind: ConfigureKind::Colon,
-        target,
-        settings,
-        ..
-    } = expression(source).kind
-    else {
-        panic!()
-    };
-    assert!(matches!(settings.kind, ExprKind::Name(name) if name.text == "next"));
-    let ExprKind::Configure {
-        kind: ConfigureKind::Dot,
-        target,
-        settings,
-        ..
-    } = target.kind
-    else {
-        panic!()
-    };
-    assert!(matches!(settings.kind, ExprKind::Map(_)));
-    let ExprKind::Configure {
-        kind: ConfigureKind::Colon,
-        target,
-        settings,
-        ..
-    } = target.kind
-    else {
-        panic!()
-    };
-    assert!(matches!(settings.kind, ExprKind::Index { .. }));
-    assert!(matches!(
-        target.kind,
-        ExprKind::Configure {
-            kind: ConfigureKind::Colon,
-            ..
-        }
-    ));
-    for source in [
-        "value:make(x)",
-        "value:ns::settings",
-        "value:(base<>over)",
-        "value.{}",
-        "(:{c:1}{c}):{c:2}.{c:live}",
-        "value\n .{a:1}\n :next",
-    ] {
-        assert!(
-            matches!(expression(source).kind, ExprKind::Configure { .. }),
-            "{source}"
-        );
-    }
-    let ExprKind::Binary {
-        operator: BinaryOperator::Add,
-        right,
-        ..
-    } = expression("a + value:settings").kind
-    else {
-        panic!()
-    };
-    assert!(matches!(right.kind, ExprKind::Configure { .. }));
-}
-
-#[test]
-fn configurable_forms_preserve_supported_values_and_reject_malformed_ones() {
-    // Scope, types and configurable settings are graph decisions, not syntax checks.
-    expression(":{x: (:base {y}), y: if flag { a } else { b }} {missing}");
-    for source in [":base {}", ":base {1,2}"] {
-        let errors = ast::parse_expression(source).unwrap_err();
-        assert!(
-            matches!(
-                &errors[..],
-                [Error::Form(FormDiagnostic {
-                    kind: FormDiagnosticKind::BodyResultCount { .. },
-                    ..
-                })]
-            ),
-            "{source}: {errors:?}"
-        );
-    }
-    for source in [
-        ":",
-        ":base",
-        "value.",
-        "value.(settings)",
-        "value.name",
-        ":base {x := 1",
-    ] {
-        let tree = cartan_syntax::parse_expression(source);
-        assert!(tree.has_errors(), "{source}");
-        let errors = ast::parse_expression(source).unwrap_err();
-        assert_eq!(
-            errors,
-            tree.diagnostics
-                .into_iter()
-                .map(Error::Grammar)
-                .collect::<Vec<_>>(),
-            "{source}"
-        );
     }
 }
 
@@ -1858,6 +1666,7 @@ fn signature_parameters_keep_ordered_slots_result_and_spans() {
     // Zero and one argument slots keep their parentheses.
     let zero = function("f(g: () -> Real) = g()");
     assert!(signature(&zero.parameters[0]).arguments.is_empty());
+    assert!(matches!(zero.body.kind, ExprKind::Call { arguments, .. } if arguments.is_empty()));
     let one = function("f(g: (Int) -> Real, h: (Real, Int, Real) -> Int) = 1");
     assert_eq!(signature(&one.parameters[0]).arguments.len(), 1);
     assert_eq!(signature(&one.parameters[1]).arguments.len(), 3);
@@ -4664,18 +4473,6 @@ fn an_unconditional_step_and_a_pure_match_keep_their_forms() {
         &parsed.items[0].kind,
         ItemKind::Step(Step { body: StepBody::Writes(writes), .. }) if writes.is_empty()
     ));
-    // a configured value in a step arm stands in parentheses, and one
-    // opening a line under a plain write continues it
-    let source = "step { match o { a(x) { u <- (f(x) : fast) }, b { :exit } } }\nstep { u <- f(u)\n  : fast }\n";
-    let parsed = document(source);
-    let ItemKind::Step(Step {
-        body: StepBody::Writes(writes),
-        ..
-    }) = &parsed.items[1].kind
-    else {
-        panic!()
-    };
-    assert!(matches!(&writes[0].value.kind, ExprKind::Configure { .. }));
 }
 
 #[test]

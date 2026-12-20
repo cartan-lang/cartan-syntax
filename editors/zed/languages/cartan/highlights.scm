@@ -24,11 +24,9 @@
   "run"
   "state"
   "step"
-  "tap"
   "texture"
   "use"
   "while"
-  "with"
 ] @keyword
 
 [
@@ -37,7 +35,6 @@
   "+"
   "-"
   "->"
-  "."
   ".."
   "..="
   "/"

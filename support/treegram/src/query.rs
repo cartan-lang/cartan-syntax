@@ -14,6 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::print::op_text;
 use crate::rule::{is_hidden, Body, Form, Grammar, Rule};
 
 /// What one visible named node holds: the fields it states with the
@@ -54,7 +55,7 @@ impl Grammar {
             }
             if let Body::Climb(c) = &d.body {
                 for op in &c.ops {
-                    if op_prints(op.form.text()) {
+                    if op_prints(op_text(op)) {
                         r.named.insert(op.node.clone());
                     }
                 }
@@ -69,7 +70,7 @@ impl Grammar {
             let Body::Climb(c) = &d.body else { continue };
             let whole = self.produces(&Rule::Sym(d.name.clone()));
             for op in &c.ops {
-                if !op_prints(op.form.text()) {
+                if !op_prints(op_text(op)) {
                     continue;
                 }
                 let n = r.nodes.entry(op.node.clone()).or_default();
@@ -160,7 +161,7 @@ impl Grammar {
                 Body::Climb(c) => {
                     self.walk(&c.primary, out, seen);
                     for op in &c.ops {
-                        if op_prints(op.form.text()) {
+                        if op_prints(op_text(op)) {
                             out.children.insert(op.node.clone());
                         }
                     }
@@ -186,20 +187,6 @@ impl Grammar {
                     out.children.insert(n.clone());
                 }
             },
-            Rule::Without(ex) => {
-                // the expression rule with those operator nodes left
-                // out, which is the rule the printer writes as an
-                // exclusion copy with every node aliased back
-                let mut inner = NodeType::default();
-                self.walk_def(&ex.expr, &mut inner, seen);
-                for node in &ex.excluded {
-                    inner.children.remove(node);
-                }
-                out.children.extend(inner.children);
-                for (f, types) in inner.fields {
-                    out.fields.entry(f).or_default().extend(types);
-                }
-            }
             Rule::Field(name, inner) => {
                 let types = self.produces_in(inner, seen);
                 out.fields.entry(name.clone()).or_default().extend(types);
@@ -228,17 +215,6 @@ impl Grammar {
             | Rule::Ahead(_)
             | Rule::Refuse(..)
             | Rule::Lookahead(_) => {}
-        }
-    }
-}
-
-impl Form {
-    /// The text the operator matches beside its operands.
-    fn text(&self) -> &Rule {
-        match self {
-            Form::Prefix { head, .. } => head,
-            Form::Infix { op, .. } => op,
-            Form::Postfix { tail, .. } => tail,
         }
     }
 }

@@ -251,8 +251,3 @@ following the [dependency delivery](ast-interface.md#dependency-delivery) rule;
 its `Cargo.lock` is the record of the revision it consumes. Name resolution,
 overload selection, type checking and graph construction remain outside syntax. Integration and execution evidence belongs to the
 consuming components.
-
-## Current limitations
-
-- Namespace bodies and Tap bodies parse to a CST but are unsupported in the
-  AST.

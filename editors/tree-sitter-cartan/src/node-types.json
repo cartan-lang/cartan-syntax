@@ -44,18 +44,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -108,10 +96,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -144,10 +128,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -161,10 +141,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -261,18 +237,6 @@
           "named": true
         },
         {
-          "type": "config_expression",
-          "named": true
-        },
-        {
-          "type": "configurable_expression",
-          "named": true
-        },
-        {
-          "type": "configure_dot_expression",
-          "named": true
-        },
-        {
           "type": "each_expression",
           "named": true
         },
@@ -325,10 +289,6 @@
           "named": true
         },
         {
-          "type": "payload_expression",
-          "named": true
-        },
-        {
           "type": "periodic_expression",
           "named": true
         },
@@ -361,10 +321,6 @@
           "named": true
         },
         {
-          "type": "tap_expression",
-          "named": true
-        },
-        {
           "type": "template_string",
           "named": true
         },
@@ -379,402 +335,8 @@
         {
           "type": "unary_expression",
           "named": true
-        },
-        {
-          "type": "with_expression",
-          "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "arm_local",
-    "named": true,
-    "fields": {
-      "pattern": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "bare_list_pattern",
-            "named": true
-          },
-          {
-            "type": "constructor_pattern",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "list_pattern",
-            "named": true
-          },
-          {
-            "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
-            "named": true
-          },
-          {
-            "type": "site_pattern",
-            "named": true
-          }
-        ]
-      },
-      "type": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "type_annotation",
-            "named": true
-          }
-        ]
-      },
-      "value": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "arm_write",
-    "named": true,
-    "fields": {
-      "target": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      },
-      "value": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -853,18 +415,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -917,10 +467,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -953,10 +499,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -970,10 +512,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -1097,18 +635,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -1161,10 +687,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -1197,10 +719,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -1214,10 +732,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -1324,18 +838,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -1388,10 +890,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -1424,10 +922,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -1441,10 +935,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -1493,18 +983,6 @@
         },
         {
           "type": "conditional_expression",
-          "named": true
-        },
-        {
-          "type": "config_expression",
-          "named": true
-        },
-        {
-          "type": "configurable_expression",
-          "named": true
-        },
-        {
-          "type": "configure_dot_expression",
           "named": true
         },
         {
@@ -1564,10 +1042,6 @@
           "named": true
         },
         {
-          "type": "payload_expression",
-          "named": true
-        },
-        {
           "type": "periodic_expression",
           "named": true
         },
@@ -1600,10 +1074,6 @@
           "named": true
         },
         {
-          "type": "tap_expression",
-          "named": true
-        },
-        {
           "type": "template_string",
           "named": true
         },
@@ -1617,10 +1087,6 @@
         },
         {
           "type": "unary_expression",
-          "named": true
-        },
-        {
-          "type": "with_expression",
           "named": true
         },
         {
@@ -1680,18 +1146,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -1744,10 +1198,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -1780,10 +1230,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -1797,10 +1243,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -1846,18 +1288,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -1910,10 +1340,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -1946,10 +1372,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -1963,10 +1385,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -2082,14 +1500,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -2142,10 +1552,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -2178,10 +1584,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -2195,10 +1597,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -2296,18 +1694,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -2360,10 +1746,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -2396,10 +1778,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -2413,10 +1791,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -2501,14 +1875,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -2593,10 +1959,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -2610,10 +1972,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -2624,466 +1982,6 @@
         "types": [
           {
             "type": "body",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "config_expression",
-    "named": true,
-    "fields": {
-      "config": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          }
-        ]
-      },
-      "operator": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": ":",
-            "named": false
-          }
-        ]
-      },
-      "target": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "configurable_expression",
-    "named": true,
-    "fields": {
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "body",
-            "named": true
-          }
-        ]
-      },
-      "config": {
-        "multiple": true,
-        "required": true,
-        "types": [
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          }
-        ]
-      },
-      "operator": {
-        "multiple": true,
-        "required": true,
-        "types": [
-          {
-            "type": ":",
-            "named": false
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "configure_dot_expression",
-    "named": true,
-    "fields": {
-      "config": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "map",
-            "named": true
-          }
-        ]
-      },
-      "operator": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": ".",
-            "named": false
-          }
-        ]
-      },
-      "target": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -3239,18 +2137,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -3303,10 +2189,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -3339,10 +2221,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -3356,10 +2234,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -3405,14 +2279,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -3430,10 +2296,6 @@
           },
           {
             "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "header_open_range",
             "named": true
           },
           {
@@ -3462,6 +2324,10 @@
           },
           {
             "type": "number",
+            "named": true
+          },
+          {
+            "type": "open_range",
             "named": true
           },
           {
@@ -3501,10 +2367,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -3518,10 +2380,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -3688,36 +2546,6 @@
           }
         ]
       },
-      "config": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          }
-        ]
-      },
       "driver": {
         "multiple": false,
         "required": false,
@@ -3759,14 +2587,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -3784,10 +2604,6 @@
           },
           {
             "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "header_open_range",
             "named": true
           },
           {
@@ -3816,6 +2632,10 @@
           },
           {
             "type": "number",
+            "named": true
+          },
+          {
+            "type": "open_range",
             "named": true
           },
           {
@@ -3855,10 +2675,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -3872,10 +2688,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -3931,14 +2743,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -4023,10 +2827,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -4041,10 +2841,6 @@
           {
             "type": "unary_expression",
             "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
           }
         ]
       },
@@ -4058,16 +2854,6 @@
           },
           {
             "type": "reduce",
-            "named": false
-          }
-        ]
-      },
-      "operator": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": ":",
             "named": false
           }
         ]
@@ -4113,14 +2899,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -4205,10 +2983,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -4222,10 +2996,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -4287,18 +3057,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -4351,10 +3109,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -4387,10 +3141,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -4404,10 +3154,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -4453,14 +3199,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -4478,10 +3216,6 @@
           },
           {
             "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "header_open_range",
             "named": true
           },
           {
@@ -4510,6 +3244,10 @@
           },
           {
             "type": "number",
+            "named": true
+          },
+          {
+            "type": "open_range",
             "named": true
           },
           {
@@ -4549,10 +3287,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -4566,10 +3300,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -4637,18 +3367,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -4701,10 +3419,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -4737,10 +3451,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -4754,10 +3464,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -4830,342 +3536,6 @@
         "types": [
           {
             "type": "identifier",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "header_open_range",
-    "named": true,
-    "fields": {
-      "end": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
-          }
-        ]
-      },
-      "operator": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "..",
-            "named": false
-          },
-          {
-            "type": "..=",
-            "named": false
-          }
-        ]
-      },
-      "start": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -5248,18 +3618,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -5312,10 +3670,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -5348,10 +3702,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -5365,10 +3715,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -5488,18 +3834,6 @@
           "named": true
         },
         {
-          "type": "config_expression",
-          "named": true
-        },
-        {
-          "type": "configurable_expression",
-          "named": true
-        },
-        {
-          "type": "configure_dot_expression",
-          "named": true
-        },
-        {
           "type": "each_expression",
           "named": true
         },
@@ -5556,10 +3890,6 @@
           "named": true
         },
         {
-          "type": "payload_expression",
-          "named": true
-        },
-        {
           "type": "periodic_expression",
           "named": true
         },
@@ -5592,10 +3922,6 @@
           "named": true
         },
         {
-          "type": "tap_expression",
-          "named": true
-        },
-        {
           "type": "template_string",
           "named": true
         },
@@ -5609,10 +3935,6 @@
         },
         {
           "type": "unary_expression",
-          "named": true
-        },
-        {
-          "type": "with_expression",
           "named": true
         }
       ]
@@ -5738,18 +4060,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -5802,10 +4112,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -5838,10 +4144,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -5855,10 +4157,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -5925,18 +4223,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -5989,10 +4275,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -6025,10 +4307,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -6042,10 +4320,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -6105,18 +4379,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -6169,10 +4431,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -6205,10 +4463,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -6222,10 +4476,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -6416,14 +4666,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -6508,10 +4750,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -6525,10 +4763,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -6763,18 +4997,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -6827,10 +5049,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -6863,10 +5081,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -6880,10 +5094,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -6943,18 +5153,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -7007,10 +5205,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -7043,10 +5237,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -7060,10 +5250,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -7176,18 +5362,6 @@
           "named": true
         },
         {
-          "type": "config_expression",
-          "named": true
-        },
-        {
-          "type": "configurable_expression",
-          "named": true
-        },
-        {
-          "type": "configure_dot_expression",
-          "named": true
-        },
-        {
           "type": "each_expression",
           "named": true
         },
@@ -7240,10 +5414,6 @@
           "named": true
         },
         {
-          "type": "payload_expression",
-          "named": true
-        },
-        {
           "type": "periodic_expression",
           "named": true
         },
@@ -7276,10 +5446,6 @@
           "named": true
         },
         {
-          "type": "tap_expression",
-          "named": true
-        },
-        {
           "type": "template_string",
           "named": true
         },
@@ -7293,10 +5459,6 @@
         },
         {
           "type": "unary_expression",
-          "named": true
-        },
-        {
-          "type": "with_expression",
           "named": true
         }
       ]
@@ -7369,18 +5531,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -7433,10 +5583,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -7469,10 +5615,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -7486,196 +5628,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "payload_expression",
-    "named": true,
-    "fields": {
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          }
-        ]
-      },
-      "target": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -7727,18 +5679,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -7791,10 +5731,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -7827,10 +5763,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -7844,10 +5776,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -7959,18 +5887,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -8023,10 +5939,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -8059,10 +5971,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -8076,10 +5984,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -8179,18 +6083,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -8243,10 +6135,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -8279,10 +6167,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -8296,10 +6180,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -8403,18 +6283,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -8467,10 +6335,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -8503,10 +6367,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -8520,10 +6380,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -8583,18 +6439,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -8647,10 +6491,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -8683,10 +6523,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -8700,10 +6536,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -8769,18 +6601,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -8833,10 +6653,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -8869,10 +6685,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -8886,10 +6698,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -8941,18 +6749,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -9005,10 +6801,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -9041,10 +6833,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -9058,10 +6846,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -9198,18 +6982,6 @@
           "named": true
         },
         {
-          "type": "config_expression",
-          "named": true
-        },
-        {
-          "type": "configurable_expression",
-          "named": true
-        },
-        {
-          "type": "configure_dot_expression",
-          "named": true
-        },
-        {
           "type": "each_expression",
           "named": true
         },
@@ -9270,10 +7042,6 @@
           "named": true
         },
         {
-          "type": "payload_expression",
-          "named": true
-        },
-        {
           "type": "periodic_expression",
           "named": true
         },
@@ -9314,10 +7082,6 @@
           "named": true
         },
         {
-          "type": "tap_expression",
-          "named": true
-        },
-        {
           "type": "template_string",
           "named": true
         },
@@ -9331,10 +7095,6 @@
         },
         {
           "type": "unary_expression",
-          "named": true
-        },
-        {
-          "type": "with_expression",
           "named": true
         },
         {
@@ -9419,18 +7179,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -9483,10 +7231,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -9519,10 +7263,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -9536,10 +7276,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -9601,14 +7337,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -9693,10 +7421,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -9710,10 +7434,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -9759,14 +7479,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -9851,10 +7563,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -9868,10 +7576,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -9942,18 +7646,6 @@
           "named": true
         },
         {
-          "type": "config_expression",
-          "named": true
-        },
-        {
-          "type": "configurable_expression",
-          "named": true
-        },
-        {
-          "type": "configure_dot_expression",
-          "named": true
-        },
-        {
           "type": "each_expression",
           "named": true
         },
@@ -10010,10 +7702,6 @@
           "named": true
         },
         {
-          "type": "payload_expression",
-          "named": true
-        },
-        {
           "type": "periodic_expression",
           "named": true
         },
@@ -10046,10 +7734,6 @@
           "named": true
         },
         {
-          "type": "tap_expression",
-          "named": true
-        },
-        {
           "type": "template_string",
           "named": true
         },
@@ -10063,10 +7747,6 @@
         },
         {
           "type": "unary_expression",
-          "named": true
-        },
-        {
-          "type": "with_expression",
           "named": true
         }
       ]
@@ -10246,15 +7926,15 @@
       "required": false,
       "types": [
         {
-          "type": "arm_local",
-          "named": true
-        },
-        {
-          "type": "arm_write",
-          "named": true
-        },
-        {
           "type": "command",
+          "named": true
+        },
+        {
+          "type": "local",
+          "named": true
+        },
+        {
+          "type": "write",
           "named": true
         }
       ]
@@ -10470,14 +8150,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -10562,10 +8234,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -10579,10 +8247,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -10634,14 +8298,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -10726,10 +8382,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -10743,10 +8395,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -10827,14 +8475,6 @@
             "named": true
           },
           {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -10887,10 +8527,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -10923,10 +8559,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -10941,10 +8573,6 @@
           {
             "type": "unary_expression",
             "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
           }
         ]
       },
@@ -10955,88 +8583,6 @@
           {
             "type": "format_spec",
             "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "tap_expression",
-    "named": true,
-    "fields": {
-      "binder": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "constructor_pattern",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "list_pattern",
-            "named": true
-          },
-          {
-            "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
-            "named": true
-          }
-        ]
-      },
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "body",
-            "named": true
-          }
-        ]
-      },
-      "config": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          }
-        ]
-      },
-      "operator": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": ":",
-            "named": false
           }
         ]
       }
@@ -11122,18 +8668,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -11186,10 +8720,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -11222,10 +8752,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -11239,10 +8765,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -11370,18 +8892,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -11434,10 +8944,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -11470,10 +8976,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -11487,10 +8989,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -11647,18 +9145,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -11711,10 +9197,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -11747,10 +9229,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -11764,10 +9242,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -11787,344 +9261,6 @@
           "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "with_expression",
-    "named": true,
-    "fields": {
-      "control": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
-          }
-        ]
-      },
-      "target": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -12182,18 +9318,6 @@
             "named": true
           },
           {
-            "type": "config_expression",
-            "named": true
-          },
-          {
-            "type": "configurable_expression",
-            "named": true
-          },
-          {
-            "type": "configure_dot_expression",
-            "named": true
-          },
-          {
             "type": "each_expression",
             "named": true
           },
@@ -12246,10 +9370,6 @@
             "named": true
           },
           {
-            "type": "payload_expression",
-            "named": true
-          },
-          {
             "type": "periodic_expression",
             "named": true
           },
@@ -12282,10 +9402,6 @@
             "named": true
           },
           {
-            "type": "tap_expression",
-            "named": true
-          },
-          {
             "type": "template_string",
             "named": true
           },
@@ -12299,10 +9415,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          },
-          {
-            "type": "with_expression",
             "named": true
           }
         ]
@@ -12347,10 +9459,6 @@
   },
   {
     "type": "->",
-    "named": false
-  },
-  {
-    "type": ".",
     "named": false
   },
   {
@@ -12615,10 +9723,6 @@
     "named": true
   },
   {
-    "type": "tap",
-    "named": false
-  },
-  {
     "type": "texture",
     "named": false
   },
@@ -12636,10 +9740,6 @@
   },
   {
     "type": "while",
-    "named": false
-  },
-  {
-    "type": "with",
     "named": false
   },
   {

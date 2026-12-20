@@ -177,8 +177,6 @@ pub enum Rule {
     IfBody,
     /// A primed head with no argument list.
     PrimedCall,
-    /// A configuration zone holding no Map, name or selection.
-    ConfigAtom,
     /// A recurrence's accumulator with no `:=` and seed.
     FoldSeed,
     /// A recurrence's driver with no `in`.
@@ -194,8 +192,6 @@ pub enum Rule {
     /// A step `if` with no `else` after its last branch: an update falls
     /// through no branch.
     StepElse,
-    /// A `tap` with no braced writes.
-    TapBody,
     /// A tagged literal's hole holding no expression.
     TemplateHole,
     /// A tagged literal's hole with no closing `}`.
@@ -229,14 +225,12 @@ impl Rule {
         Rule::RunBody,
         Rule::IfBody,
         Rule::PrimedCall,
-        Rule::ConfigAtom,
         Rule::FoldSeed,
         Rule::FoldIn,
         Rule::FoldBody,
         Rule::MatchArms,
         Rule::ArmBody,
         Rule::StepElse,
-        Rule::TapBody,
         Rule::TemplateHole,
         Rule::TemplateClose,
     ];

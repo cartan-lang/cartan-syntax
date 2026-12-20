@@ -9,9 +9,8 @@
 //! the `conflicts` list, which are how tree-sitter's GLR parser settles
 //! an ambiguity the ordered-choice interpreter settles by the order the
 //! alternatives are written in. **The interpreter alone reads**
-//! `NotAhead`, `NotAheadSoft`, `Expect`, `Refuse` and `Without`, which are lookahead,
-//! diagnostics and an exclusion tree-sitter states through precedence
-//! or through recovery. Each variant says which reader it belongs to.
+//! `NotAhead`, `NotAheadSoft`, `Ahead`, `Expect`, `Refuse` and `Recover`
+//! for lookahead, diagnostics and recovery.
 
 use crate::pattern::Pat;
 
@@ -73,12 +72,6 @@ pub enum Rule {
     /// refused match's fields among those it reports. The printer
     /// omits it.
     Refuse(Box<Rule>, Label),
-    /// The expression rule named, parsed with these operator nodes
-    /// excluded, in this expression and in the operands of its
-    /// operators, up to the next ordinary rule. The printer prints the
-    /// reference alone, to an exclusion copy named for the exclusion's
-    /// label.
-    Without(Exclusion),
     /// Printer only: the zero-width check the grammar's
     /// [`Grammar::lookaheads`] entry of this name states, which an
     /// external scanner makes for tree-sitter where the interpreter's
@@ -91,21 +84,6 @@ pub enum Rule {
     /// whole — becomes an `ERROR` node and the failure a diagnostic,
     /// and the parse goes on. The printer prints the first rule alone.
     Recover(Box<Rule>, Box<Rule>),
-}
-
-/// An expression rule read with some of its operator nodes left out
-/// ([`Rule::Without`]).
-#[derive(Clone, Debug, PartialEq)]
-pub struct Exclusion {
-    /// The expression rule.
-    pub expr: String,
-    /// The operator nodes left out.
-    pub excluded: Vec<String>,
-    /// The name tree-sitter's copy of the rule is printed under: the
-    /// copy is `{expr}_{label}`, and each of its operator nodes
-    /// `{node}_{label}`. Every exclusion with one label states the same
-    /// rule.
-    pub label: String,
 }
 
 /// **A diagnostic a grammar states, by the number it gave it.** The
@@ -152,8 +130,7 @@ pub enum Form {
 }
 
 /// One operator of a [`Climb`]: the node it builds, its precedence and
-/// associativity, and its shape. `dynamic` is a `prec.dynamic` the
-/// printer adds to the tree-sitter rule, and nothing else reads.
+/// associativity, and its shape.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Op {
     pub node: String,
@@ -162,7 +139,6 @@ pub struct Op {
     pub prec: i32,
     pub assoc: Assoc,
     pub form: Form,
-    pub dynamic: i32,
 }
 
 /// The expression rule: the primary forms, and an operator table.
@@ -325,12 +301,7 @@ fn literals(r: &Rule, out: &mut Vec<String>) {
         | Rule::Expect(r, _)
         | Rule::Refuse(r, _)
         | Rule::Recover(r, _) => literals(r, out),
-        Rule::Token(_)
-        | Rule::Blank
-        | Rule::Pat(_)
-        | Rule::Sym(_)
-        | Rule::Without(_)
-        | Rule::Lookahead(_) => {}
+        Rule::Token(_) | Rule::Blank | Rule::Pat(_) | Rule::Sym(_) | Rule::Lookahead(_) => {}
     }
 }
 
@@ -423,16 +394,6 @@ pub fn refusing(r: impl Into<Rule>, label: Label) -> Rule {
     Rule::Refuse(Box::new(r.into()), label)
 }
 
-/// [`Rule::Without`]: `expr` with `nodes` left out, its tree-sitter copy
-/// named for `label`.
-pub fn without(label: &str, expr: &str, nodes: &[&str]) -> Rule {
-    Rule::Without(Exclusion {
-        expr: expr.to_string(),
-        excluded: nodes.iter().map(|s| s.to_string()).collect(),
-        label: label.to_string(),
-    })
-}
-
 /// [`Rule::Lookahead`]: the check the grammar's lookahead `name` states.
 pub fn lookahead(name: &str) -> Rule {
     Rule::Lookahead(name.to_string())
@@ -471,7 +432,6 @@ pub fn prefix(node: &str, prec: i32, head: impl Into<Rule>, operand: &str) -> Op
             operand: operand.to_string(),
             root: None,
         },
-        dynamic: 0,
     }
 }
 
@@ -493,7 +453,6 @@ pub fn infix(
             op: op.into(),
             right: right.to_string(),
         },
-        dynamic: 0,
     }
 }
 
@@ -508,7 +467,6 @@ pub fn postfix(node: &str, prec: i32, target: &str, tail: impl Into<Rule>) -> Op
             tail: tail.into(),
             targets: None,
         },
-        dynamic: 0,
     }
 }
 
@@ -520,11 +478,6 @@ impl Op {
 
     pub fn assoc(mut self, a: Assoc) -> Op {
         self.assoc = a;
-        self
-    }
-
-    pub fn dynamic(mut self, n: i32) -> Op {
-        self.dynamic = n;
         self
     }
 

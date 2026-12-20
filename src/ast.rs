@@ -476,12 +476,9 @@ pub enum StepAction {
     Command(Command),
 }
 
-/// `:zones size(u)` or `:exit`: a session command a step arm runs when
-/// selected, or a `run` block supplies as a default, with the one value it
-/// is given, read with no configuration zone of its own. Syntax states its
-/// written structure; which commands stand where and what their arguments
-/// mean, analysis and the session state. The span runs from the `:` through
-/// the argument.
+/// A command in a step arm or a `run` block, with an optional argument.
+/// The span runs from the colon through the last token in `:exit` or
+/// `:zones size(u)`. Analysis and the session determine its meaning.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Command {
@@ -728,17 +725,6 @@ pub enum ExprKind {
         /// The `|` alone.
         operator_span: Span,
     },
-    Configurable {
-        /// Nonempty, in source order; every atom has its own introducing colon.
-        settings: Vec<SettingsAtom>,
-        body: Body,
-    },
-    Configure {
-        kind: ConfigureKind,
-        target: Box<Expr>,
-        settings: Box<Expr>,
-        operator_span: Span,
-    },
     Range {
         start: Option<Box<Expr>>,
         end: Option<Box<Expr>>,
@@ -905,21 +891,6 @@ pub struct Precision {
 pub enum Notation {
     Sci,
     Eng,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct SettingsAtom {
-    pub value: Expr,
-    /// The introducing colon alone, excluding continuation whitespace.
-    pub operator_span: Span,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub enum ConfigureKind {
-    Colon,
-    Dot,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

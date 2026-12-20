@@ -187,8 +187,7 @@ pub fn parse(g: &Grammar, src: &str, root: &str, limit: usize) -> Parse {
     Parse { root, diags }
 }
 
-/// An ordinary rule's memo key: no exclusion is in force, and the variant
-/// says whether it is read inside a token or as an extra.
+/// An ordinary rule's memo variant distinguishes tokens and extras.
 fn named_key(i: usize, pos: usize, ctx: Ctx) -> MemoKey {
     let variant = if ctx.in_token {
         -2
@@ -197,7 +196,7 @@ fn named_key(i: usize, pos: usize, ctx: Ctx) -> MemoKey {
     } else {
         -1
     };
-    (i, pos, 0, variant)
+    (i, pos, variant)
 }
 
 fn error_node(start: usize, end: usize) -> Node {
@@ -234,9 +233,9 @@ struct HardDiag {
 type Soft = Option<(Vec<Node>, usize)>;
 type Outcome = Result<Soft, Hard>;
 
-/// (rule, position, exclusion, variant): what a remembered match is
+/// (rule, position, variant): what a remembered match is
 /// keyed by ([`Engine::memo`]).
-type MemoKey = (usize, usize, usize, i64);
+type MemoKey = (usize, usize, i64);
 
 /// What the rule being matched inherits from its surroundings.
 #[derive(Clone, Copy, Default)]
@@ -246,8 +245,6 @@ struct Ctx {
     /// Matching an extra: no extras are skipped, and nodes are built,
     /// since a named extra stands in the tree as tree-sitter keeps it.
     bare: bool,
-    /// The index of the exclusion set in force, 0 for none.
-    exclude: usize,
 }
 
 impl Ctx {
@@ -297,9 +294,7 @@ struct Engine<'g, 's> {
     op_nodes: FxMap<&'g str, usize>,
     keywords: FxSet<String>,
     word: Option<&'g Pat>,
-    /// The exclusion sets in force somewhere, interned; entry 0 is empty.
-    excludes: Vec<Vec<String>>,
-    /// (rule, position, exclusion, variant) → outcome, and whether the
+    /// (rule, position, variant) → outcome, and whether the
     /// parse was recording the tokens it missed when it reached it. A
     /// parse ends with about one and a half entries per byte of the text
     /// it read, so the table is asked for that room at the outset rather
@@ -360,7 +355,6 @@ impl<'g, 's> Engine<'g, 's> {
             op_nodes,
             keywords: g.keywords().into_iter().collect(),
             word: g.word_pattern(),
-            excludes: vec![Vec::new()],
             memo: FxMap::with_capacity_and_hasher(src.len(), Default::default()),
             extras_at: FxMap::with_capacity_and_hasher(src.len() / 4, Default::default()),
             furthest: 0,
@@ -600,7 +594,6 @@ impl<'g, 's> Engine<'g, 's> {
                 let ctx = Ctx {
                     in_token: false,
                     bare: true,
-                    exclude: 0,
                 };
                 if let Ok(Some((ns, end))) = self.rule(x, pos, ctx, None, None) {
                     if end > pos {
@@ -756,7 +749,6 @@ impl<'g, 's> Engine<'g, 's> {
             Rule::Blank | Rule::Lookahead(_) => Ok(Some((Vec::new(), pos))),
             Rule::Str(s) => Ok(self.literal(s, pos, false, ctx, field)),
             Rule::Pat(p) => Ok(self.pattern(p, pos, false, ctx, field, None)),
-            Rule::Without(ex) => self.without(&ex.expr, &ex.excluded, pos, ctx, field, scope),
             Rule::Token(r) => self.token(r, pos, ctx, field, scope),
             Rule::Immediate(r) => self.immediate(r, pos, ctx, field, scope),
             Rule::Alias(r, name) => self.alias(r, name, pos, ctx, field, scope),
@@ -778,20 +770,6 @@ impl<'g, 's> Engine<'g, 's> {
             | Rule::PrecDynamic(..)
             | Rule::Field(..) => unreachable!("read by Engine::rule"),
         }
-    }
-
-    fn without(
-        &mut self,
-        name: &str,
-        nodes: &[String],
-        pos: usize,
-        ctx: Ctx,
-        field: Option<&str>,
-        scope: Option<&Scope>,
-    ) -> Outcome {
-        let ex = self.intern(nodes);
-        let inner = Ctx { exclude: ex, ..ctx };
-        self.sym(name, pos, inner, field, scope)
     }
 
     /// The first alternative that matches.
@@ -1095,16 +1073,6 @@ impl<'g, 's> Engine<'g, 's> {
         Ok(Some((nodes, p)))
     }
 
-    fn intern(&mut self, nodes: &[String]) -> usize {
-        match self.excludes.iter().position(|e| e == nodes) {
-            Some(i) => i,
-            None => {
-                self.excludes.push(nodes.to_vec());
-                self.excludes.len() - 1
-            }
-        }
-    }
-
     /// A named rule at `pos`. The enclosing scope reaches in for the
     /// sake of diagnostics alone: a match is remembered by position and
     /// a diagnostic is never remembered, so the memo stays sound.
@@ -1144,13 +1112,7 @@ impl<'g, 's> Engine<'g, 's> {
         if let Some(hit) = self.recall(&key, field) {
             return Ok(hit);
         }
-        // an ordinary rule starts a fresh exclusion scope
-        let inner = Ctx {
-            in_token: ctx.in_token,
-            bare: ctx.bare,
-            exclude: 0,
-        };
-        match self.named_body(i, r, pos, inner, scope) {
+        match self.named_body(i, r, pos, ctx, scope) {
             Ok(hit) => self.named_node(key, hit, ctx, field),
             failed => failed,
         }
@@ -1246,7 +1208,7 @@ impl<'g, 's> Engine<'g, 's> {
         rooted: Option<&str>,
         field: Option<&str>,
     ) -> Outcome {
-        let key = (ci, pos, ctx.exclude, self.climb_variant(ci, min, rooted));
+        let key = (ci, pos, self.climb_variant(ci, min, rooted));
         if let Some(hit) = self.recall(&key, field) {
             return Ok(hit);
         }
@@ -1276,10 +1238,6 @@ impl<'g, 's> Engine<'g, 's> {
             .iter()
             .position(|o| o.node == node)
             .expect("an operator node")
-    }
-
-    fn excluded(&self, ctx: Ctx, node: &str) -> bool {
-        self.excludes[ctx.exclude].iter().any(|n| n == node)
     }
 
     /// A left operand — a prefix operator's or a primary — and then the
@@ -1333,9 +1291,6 @@ impl<'g, 's> Engine<'g, 's> {
             else {
                 continue;
             };
-            if self.excluded(ctx, &op.node) {
-                continue;
-            }
             let Some((mut nodes, p)) = self.rule(head, pos, ctx, None, None)? else {
                 continue;
             };
@@ -1371,7 +1326,7 @@ impl<'g, 's> Engine<'g, 's> {
         nodes: &mut Vec<Node>,
     ) -> Result<Option<usize>, Hard> {
         for op in &c.ops {
-            if op.prec < min || self.excluded(ctx, &op.node) {
+            if op.prec < min {
                 continue;
             }
             let applied = match &op.form {
@@ -1560,7 +1515,6 @@ impl<'g, 's> Engine<'g, 's> {
         let token_ctx = Ctx {
             in_token: true,
             bare: false,
-            exclude: 0,
         };
         let mut best = p;
         for &i in lexical {

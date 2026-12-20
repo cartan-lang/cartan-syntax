@@ -911,8 +911,8 @@ impl Reader<'_> {
         }
         children(node)
             .map(|item| match item.kind.as_str() {
-                "arm_local" => self.local(item).map(StepAction::Local),
-                "arm_write" => self.write(item).map(StepAction::Write),
+                "local" => self.local(item).map(StepAction::Local),
+                "write" => self.write(item).map(StepAction::Write),
                 "command" => self.command(item).map(StepAction::Command),
                 _ => Err(unsupported(item)),
             })
@@ -1534,13 +1534,12 @@ impl Reader<'_> {
             "product" => self.product(node),
             "but_expression" => self.update(node),
             "list" => self.list(node),
-            "range_expression" | "open_range" | "header_open_range" | "range_from" | "range_to"
-            | "full_range" => self.range(node),
+            "range_expression" | "open_range" | "range_from" | "range_to" | "full_range" => {
+                self.range(node)
+            }
             "periodic_expression" => self.periodic(node),
             "periodic_range" => self.periodic_range(node),
             "map" => self.map(node),
-            "configurable_expression" => self.configurable(node),
-            "config_expression" | "configure_dot_expression" => self.configure(node),
             "body" => self.body(node).map(ExprKind::Body),
             "for_expression" | "each_expression" => self.comprehension(node),
             "fold_expression" => self.reduction(node),
@@ -1831,50 +1830,6 @@ impl Reader<'_> {
             separator_span: Span {
                 start: separator.end - written.len(),
                 end: separator.end,
-            },
-        })
-    }
-
-    fn configurable(&self, node: &Node) -> Result<ExprKind> {
-        shape(node, &["operator", "config", "body"], &[])?;
-        let values: Vec<_> = node.children_named("config").collect();
-        let operators: Vec<_> = node.children_named("operator").collect();
-        if values.is_empty() || values.len() != operators.len() {
-            return Err(unsupported(node));
-        }
-        let settings = values
-            .into_iter()
-            .zip(operators)
-            .map(|(value, operator)| {
-                Ok(SettingsAtom {
-                    value: self.expr(value)?,
-                    operator_span: Span {
-                        start: operator.end - 1,
-                        end: operator.end,
-                    },
-                })
-            })
-            .collect::<Result<_>>()?;
-        Ok(ExprKind::Configurable {
-            settings,
-            body: self.body(field(node, "body")?)?,
-        })
-    }
-
-    fn configure(&self, node: &Node) -> Result<ExprKind> {
-        shape(node, &["target", "config", "operator"], &[])?;
-        let operator = field(node, "operator")?;
-        Ok(ExprKind::Configure {
-            kind: if node.kind == "config_expression" {
-                ConfigureKind::Colon
-            } else {
-                ConfigureKind::Dot
-            },
-            target: Box::new(self.expr(field(node, "target")?)?),
-            settings: Box::new(self.expr(field(node, "config")?)?),
-            operator_span: Span {
-                start: operator.end - 1,
-                end: operator.end,
             },
         })
     }

@@ -59,12 +59,10 @@ static const char *const KEYWORDS[] = {
   "run",
   "state",
   "step",
-  "tap",
   "texture",
   "true",
   "use",
   "while",
-  "with",
   0,
 };
 
@@ -139,15 +137,14 @@ static int literal(TSLexer *lexer) {
       break;
     case 46:
       step(lexer);
-      found = 11;
       switch (lexer->lookahead) {
         case 46:
           step(lexer);
-          found = 12;
+          found = 11;
           switch (lexer->lookahead) {
             case 61:
               step(lexer);
-              found = 13;
+              found = 12;
               break;
           }
           break;
@@ -155,111 +152,111 @@ static int literal(TSLexer *lexer) {
       break;
     case 47:
       step(lexer);
-      found = 14;
+      found = 13;
       switch (lexer->lookahead) {
         case 47:
           step(lexer);
-          found = 15;
+          found = 14;
           break;
       }
       break;
     case 58:
       step(lexer);
-      found = 16;
+      found = 15;
       switch (lexer->lookahead) {
         case 58:
           step(lexer);
-          found = 17;
+          found = 16;
           break;
         case 61:
           step(lexer);
-          found = 18;
+          found = 17;
           break;
       }
       break;
     case 59:
       step(lexer);
-      found = 19;
+      found = 18;
       break;
     case 60:
       step(lexer);
-      found = 20;
+      found = 19;
       switch (lexer->lookahead) {
         case 45:
           step(lexer);
-          found = 21;
+          found = 20;
           break;
         case 61:
           step(lexer);
-          found = 22;
+          found = 21;
           break;
         case 62:
           step(lexer);
-          found = 23;
+          found = 22;
           break;
       }
       break;
     case 61:
       step(lexer);
-      found = 24;
+      found = 23;
       switch (lexer->lookahead) {
         case 61:
           step(lexer);
-          found = 25;
+          found = 24;
           break;
         case 62:
           step(lexer);
-          found = 26;
+          found = 25;
           break;
       }
       break;
     case 62:
       step(lexer);
-      found = 27;
+      found = 26;
       switch (lexer->lookahead) {
         case 61:
           step(lexer);
-          found = 28;
+          found = 27;
           break;
       }
       break;
     case 63:
       step(lexer);
-      found = 29;
+      found = 28;
       switch (lexer->lookahead) {
         case 63:
           step(lexer);
-          found = 30;
+          found = 29;
           break;
       }
       break;
     case 64:
       step(lexer);
-      found = 31;
+      found = 30;
       break;
     case 91:
       step(lexer);
-      found = 32;
+      found = 31;
       break;
     case 93:
       step(lexer);
-      found = 33;
+      found = 32;
       break;
     case 94:
       step(lexer);
-      found = 34;
+      found = 33;
       break;
     case 123:
       step(lexer);
-      found = 35;
+      found = 34;
       break;
     case 124:
       step(lexer);
-      found = 36;
+      found = 35;
       break;
     case 125:
       step(lexer);
-      found = 37;
+      found = 36;
       break;
   }
   return found;
@@ -306,8 +303,6 @@ static int continuation_at(TSLexer *lexer) {
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       case 1:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
-      case 31:
-        return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       case 2:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       default:
@@ -315,43 +310,41 @@ static int continuation_at(TSLexer *lexer) {
     }
   }
   switch (literal(lexer)) {
-    case 36:
+    case 35:
       return CONTINUATION;
-    case 25:
+    case 24:
       return CONTINUATION;
     case 1:
       return CONTINUATION;
-    case 22:
-      return CONTINUATION;
-    case 28:
-      return CONTINUATION;
-    case 20:
+    case 21:
       return CONTINUATION;
     case 27:
       return CONTINUATION;
-    case 30:
+    case 19:
+      return CONTINUATION;
+    case 26:
+      return CONTINUATION;
+    case 29:
       return CONTINUATION;
     case 7:
       return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_1 : NO_CONTINUATION;
-    case 23:
+    case 22:
       return CONTINUATION;
     case 9:
       return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_2 : NO_CONTINUATION;
     case 6:
       return CONTINUATION_3;
-    case 15:
-      return CONTINUATION;
     case 14:
       return CONTINUATION;
-    case 31:
+    case 13:
       return CONTINUATION;
-    case 34:
+    case 30:
       return CONTINUATION;
-    case 16:
+    case 33:
+      return CONTINUATION;
+    case 15:
       return CONTINUATION_4;
-    case 11:
-      return CONTINUATION;
-    case 26:
+    case 25:
       return CONTINUATION;
   }
   return NO_CONTINUATION;
@@ -373,7 +366,6 @@ static bool begins_expression(Next next) {
     case 22:
     case 26:
     case 27:
-    case 28:
       return true;
     case 0:
       return true;
@@ -386,11 +378,10 @@ static bool begins_expression(Next next) {
     case 4:
     case 7:
     case 9:
+    case 11:
     case 12:
-    case 13:
-    case 16:
-    case 32:
-    case 35:
+    case 31:
+    case 34:
       if (true) return true;
   }
   return ((next.first >= 48 && next.first <= 57) ||
@@ -398,7 +389,7 @@ static bool begins_expression(Next next) {
 }
 
 static bool holds_no_operand(Next next) {
-  return !begins_expression(next) || (!next.word && next.literal == 35);
+  return !begins_expression(next) || (!next.word && next.literal == 34);
 }
 
 static bool continues_expression(Next next) {
@@ -408,7 +399,6 @@ static bool continues_expression(Next next) {
     case 2:
     case 18:
     case 20:
-    case 31:
       return true;
     case 0:
       return false;
@@ -426,21 +416,18 @@ static bool continues_expression(Next next) {
     case 12:
     case 13:
     case 14:
-    case 15:
-    case 16:
-    case 20:
+    case 19:
+    case 21:
     case 22:
-    case 23:
-    case 25:
+    case 24:
+    case 26:
     case 27:
     case 28:
     case 29:
     case 30:
     case 31:
-    case 32:
-    case 34:
+    case 33:
     case 35:
-    case 36:
       if (true) return true;
   }
   return false;
@@ -459,7 +446,7 @@ static bool abuts_expression(Next next) {
 }
 
 static bool holds_bare_operand(Next next) {
-  return begins_expression(next) && !continues_expression(next) && !abuts_expression(next) && !((!next.word && next.literal == 4) || (!next.word && next.literal == 32) || (!next.word && next.literal == 35));
+  return begins_expression(next) && !continues_expression(next) && !abuts_expression(next) && !((!next.word && next.literal == 4) || (!next.word && next.literal == 31) || (!next.word && next.literal == 34));
 }
 
 void *tree_sitter_cartan_external_scanner_create(void) { return NULL; }

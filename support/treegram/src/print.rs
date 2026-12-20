@@ -15,7 +15,7 @@
 //! newlines a rule allows with `repeat` of the token print as nothing.
 
 use crate::json::Json;
-use crate::rule::{Assoc, Body, Climb, Def, Exclusion, Form, Grammar, Op, Rule};
+use crate::rule::{Assoc, Body, Climb, Def, Form, Grammar, Op, Rule};
 
 /// The `grammar.js` text of a grammar.
 pub fn print(g: &Grammar) -> String {
@@ -188,11 +188,9 @@ pub(crate) fn externals(g: &Grammar) -> Vec<External> {
 
 /// What tree-sitter reads of a grammar: its extras, its external
 /// tokens, and every rule in order — name, the prose above it in
-/// `grammar.js`, and its body — with the exclusion copies the grammar
-/// asks for beside the climbs they copy.
+/// `grammar.js`, and its body.
 struct Presentation<'g> {
     g: &'g Grammar,
-    copies: Vec<Copy>,
     extras: Vec<Js>,
     externals: Vec<External>,
     rules: Vec<(String, String, Js)>,
@@ -202,7 +200,6 @@ impl<'g> Presentation<'g> {
     fn of(g: &'g Grammar) -> Presentation<'g> {
         let mut p = Presentation {
             g,
-            copies: copies(g),
             extras: Vec::new(),
             externals: externals(g),
             rules: Vec::new(),
@@ -229,7 +226,7 @@ impl<'g> Presentation<'g> {
 
     /// The rules a definition prints as: one for an ordinary rule, and
     /// for a climb the expression rule followed by one rule per
-    /// operator node, then the same again for each exclusion copy of it.
+    /// operator node.
     fn printed_rules(&self, d: &Def) -> Vec<(String, String, Js)> {
         match &d.body {
             Body::Rule(r) => vec![(
@@ -237,66 +234,28 @@ impl<'g> Presentation<'g> {
                 d.doc.clone(),
                 self.js(r).unwrap_or_else(blank),
             )],
-            Body::Climb(c) => {
-                let mut out = self.climb_rules(&d.name, &d.doc, c, None);
-                for copy in self.copies.iter().filter(|c| c.ex.expr == d.name) {
-                    let excluded: Vec<String> =
-                        copy.ex.excluded.iter().map(|n| format!("`{n}`")).collect();
-                    let doc = format!(
-                        "`{}` without {}:\n\
-                         the rule a reference through `without` in the grammar's source\n\
-                         reads — a loop header's expression, whose brace and colon belong\n\
-                         to the header. Every node is aliased to its name in `{}`, so\n\
-                         the tree is the same tree; the precedences are lifted to\n\
-                         `2p + 1` so the header's reading wins wherever the two could\n\
-                         take the same text.",
-                        d.name,
-                        excluded.join(" and "),
-                        d.name
-                    );
-                    out.extend(self.climb_rules(&d.name, &doc, c, Some(copy)));
-                }
-                out
-            }
+            Body::Climb(c) => self.climb_rules(&d.name, &d.doc, c),
         }
     }
 
-    fn climb_rules(
-        &self,
-        name: &str,
-        doc: &str,
-        c: &Climb,
-        copy: Option<&Copy>,
-    ) -> Vec<(String, String, Js)> {
+    fn climb_rules(&self, name: &str, doc: &str, c: &Climb) -> Vec<(String, String, Js)> {
         let mut alts: Vec<Js> = match &c.primary {
             Rule::Choice(rs) => rs.iter().filter_map(|r| self.js(r)).collect(),
             r => self.js(r).into_iter().collect(),
         };
-        let excluded = |node: &str| copy.is_some_and(|c| c.ex.excluded.iter().any(|n| n == node));
         let mut nodes: Vec<&str> = Vec::new();
         for op in &c.ops {
             // an operator whose text is the interpreter's alone — a
             // refusal — has nothing for tree-sitter to read
-            if self.seq_items(op_text(op)).is_empty() || excluded(&op.node) {
+            if self.seq_items(op_text(op)).is_empty() {
                 continue;
             }
             if !nodes.contains(&op.node.as_str()) {
                 nodes.push(&op.node);
-                alts.push(node_ref(&op.node, copy));
+                alts.push(Js::sym(&op.node));
             }
         }
-        let own = |n: &str| match copy {
-            Some(c) => format!("{n}_{}", c.ex.label),
-            None => n.to_string(),
-        };
-        // a copy outranks the original wherever the two could both take a
-        // word — a header's expression followed by a bare body — since the
-        // interpreter's climb is greedy in the same place
-        let choice = match copy {
-            Some(_) => Js::call("prec", vec![Js::num(1), Js::call("choice", alts)]),
-            None => Js::call("choice", alts),
-        };
-        let mut out = vec![(own(name), doc.to_string(), choice)];
+        let mut out = vec![(name.to_string(), doc.to_string(), Js::call("choice", alts))];
         for node in nodes {
             let ops: Vec<_> = c.ops.iter().filter(|o| o.node == node).collect();
             let docs: Vec<&str> = ops
@@ -309,7 +268,7 @@ impl<'g> Presentation<'g> {
                 if self.seq_items(op_text(op)).is_empty() {
                     continue;
                 }
-                let expr = climb_sym(name, copy);
+                let expr = Js::sym(name);
                 let body = match &op.form {
                     Form::Prefix {
                         head,
@@ -318,7 +277,7 @@ impl<'g> Presentation<'g> {
                     } => {
                         let mut items = self.seq_items(head);
                         let operand_rule = match root {
-                            Some(node) => node_ref(node, copy),
+                            Some(node) => Js::sym(node),
                             None => expr,
                         };
                         items.push(Js::call("field", vec![Js::str(operand), operand_rule]));
@@ -336,29 +295,13 @@ impl<'g> Presentation<'g> {
                         targets,
                     } => {
                         let t = match targets {
-                            Some(ks) => Js::call(
-                                "choice",
-                                ks.iter()
-                                    .filter(|k| !excluded(k))
-                                    .map(|k| {
-                                        if c.ops.iter().any(|o| &o.node == k) {
-                                            node_ref(k, copy)
-                                        } else {
-                                            Js::sym(k)
-                                        }
-                                    })
-                                    .collect(),
-                            ),
+                            Some(ks) => Js::call("choice", ks.iter().map(|k| Js::sym(k)).collect()),
                             None => expr,
                         };
                         let mut items = vec![Js::call("field", vec![Js::str(target), t])];
                         items.extend(self.seq_items(tail));
                         Js::call("seq", items)
                     }
-                };
-                let body = match copy {
-                    Some(c) => rename(body, name, c),
-                    None => body,
                 };
                 // the interpreter reads a prefix operator's operand at the
                 // operator's own precedence, so an operator of that
@@ -370,19 +313,7 @@ impl<'g> Presentation<'g> {
                     (_, Assoc::None) => "prec",
                     (_, Assoc::Left) => "prec.left",
                 };
-                // in a copy, every precedence is lifted to `2p + 1`: the
-                // operators keep their order among themselves, and each
-                // stands above its original wherever the two could take
-                // the same text
-                let p = match copy {
-                    Some(_) => 2 * op.prec + 1,
-                    None => op.prec,
-                };
-                let mut form = Js::call(prec, vec![Js::num(p), body]);
-                if op.dynamic != 0 {
-                    form = Js::call("prec.dynamic", vec![Js::num(op.dynamic), form]);
-                }
-                forms.push(form);
+                forms.push(Js::call(prec, vec![Js::num(op.prec), body]));
             }
             if forms.is_empty() {
                 continue;
@@ -392,11 +323,7 @@ impl<'g> Presentation<'g> {
             } else {
                 Js::call("choice", forms)
             };
-            let doc = match copy {
-                Some(_) => String::new(),
-                None => docs.join("\n"),
-            };
-            out.push((own(node), doc, rule));
+            out.push((node.to_string(), docs.join("\n"), rule));
         }
         out
     }
@@ -428,7 +355,6 @@ impl<'g> Presentation<'g> {
             Rule::Pat(p) => Js::Pat(p.to_regex()),
             Rule::Sym(n) => Js::sym(n),
             Rule::Lookahead(n) => Js::sym(n),
-            Rule::Without(ex) => Js::sym(&copy_name(ex)),
             // a sequence inside a sequence, and a choice inside a choice,
             // print flat: the nesting says nothing tree-sitter reads
             Rule::Seq(rs) => {
@@ -491,116 +417,6 @@ impl<'g> Presentation<'g> {
             }
             Rule::Expect(r, _) | Rule::Recover(r, _) => self.js(r)?,
         })
-    }
-}
-
-/// An exclusion copy of a climb: a `Without` somewhere in the grammar
-/// asks for an expression rule with some operator nodes left out, which
-/// the printer writes as a second set of rules — `{expr}_{label}` and
-/// one `{node}_{label}` per remaining operator, each aliased back to the
-/// original name at its reference — so tree-sitter parses a loop header
-/// with the same reduced grammar the interpreter does.
-#[derive(Clone, Debug, PartialEq)]
-struct Copy {
-    ex: Exclusion,
-    /// The copy's rule name: the climb's name and the label.
-    name: String,
-}
-
-/// Every distinct exclusion the grammar asks for, in order of first
-/// appearance. Two exclusions with one label must state one rule.
-fn copies(g: &Grammar) -> Vec<Copy> {
-    let mut out: Vec<Copy> = Vec::new();
-    let mut visit = |r: &Rule| {
-        withouts(
-            r,
-            &mut |ex| match out.iter().find(|c| c.ex.label == ex.label) {
-                Some(c) => assert!(
-                    c.ex == *ex,
-                    "the exclusion label `{}` names two different exclusions",
-                    ex.label
-                ),
-                None => out.push(Copy {
-                    ex: ex.clone(),
-                    name: copy_name(ex),
-                }),
-            },
-        )
-    };
-    for d in &g.rules {
-        match &d.body {
-            Body::Rule(r) => visit(r),
-            Body::Climb(c) => {
-                visit(&c.primary);
-                for op in &c.ops {
-                    visit(op_text(op));
-                }
-            }
-        }
-    }
-    out
-}
-
-fn withouts(r: &Rule, f: &mut impl FnMut(&Exclusion)) {
-    match r {
-        Rule::Without(ex) => f(ex),
-        Rule::Seq(rs) | Rule::Choice(rs) => rs.iter().for_each(|r| withouts(r, f)),
-        Rule::Repeat(r)
-        | Rule::Repeat1(r)
-        | Rule::Optional(r)
-        | Rule::Prec(_, r)
-        | Rule::PrecLeft(_, r)
-        | Rule::PrecRight(_, r)
-        | Rule::PrecDynamic(_, r)
-        | Rule::Token(r)
-        | Rule::Immediate(r)
-        | Rule::Field(_, r)
-        | Rule::Alias(r, _)
-        | Rule::NotAhead(r)
-        | Rule::NotAheadSoft(r)
-        | Rule::Ahead(r)
-        | Rule::Expect(r, _)
-        | Rule::Refuse(r, _)
-        | Rule::Recover(r, _) => withouts(r, f),
-        Rule::Blank | Rule::Str(_) | Rule::Pat(_) | Rule::Sym(_) | Rule::Lookahead(_) => {}
-    }
-}
-
-/// The name of the exclusion copy a `Without` refers to.
-fn copy_name(ex: &Exclusion) -> String {
-    format!("{}_{}", ex.expr, ex.label)
-}
-
-/// A symbol reference inside a climb's own rules: the copy's name where
-/// a copy is being printed.
-fn climb_sym(name: &str, copy: Option<&Copy>) -> Js {
-    match copy {
-        Some(c) => Js::sym(&c.name),
-        None => Js::sym(name),
-    }
-}
-
-/// A reference to an operator node from inside a climb: in a copy, the
-/// copy's node aliased to the original.
-fn node_ref(node: &str, copy: Option<&Copy>) -> Js {
-    match copy {
-        Some(c) => Js::call(
-            "alias",
-            vec![Js::sym(&format!("{node}_{}", c.ex.label)), Js::sym(node)],
-        ),
-        None => Js::sym(node),
-    }
-}
-
-/// Every `$.name` leaf of a climb's own text renamed to the copy's, so
-/// an operator's head that holds expressions of its own reads them in
-/// the same reduced grammar.
-fn rename(j: Js, name: &str, copy: &Copy) -> Js {
-    match j {
-        Js::Sym(s) if s == name => Js::sym(&copy.name),
-        Js::Call(n, args) => Js::Call(n, args.into_iter().map(|a| rename(a, name, copy)).collect()),
-        Js::List(items) => Js::List(items.into_iter().map(|a| rename(a, name, copy)).collect()),
-        leaf => leaf,
     }
 }
 
@@ -692,21 +508,14 @@ impl Js {
                     "FIELD",
                     vec![("name", Json::str(name)), ("content", r.to_json())],
                 ),
-                ("alias", [r, target]) => {
-                    let (named, value) = match target {
-                        Js::Sym(name) => (true, name),
-                        Js::Str(name) => (false, name),
-                        other => panic!("an alias names a symbol or a string, not {other:?}"),
-                    };
-                    rule(
-                        "ALIAS",
-                        vec![
-                            ("content", r.to_json()),
-                            ("named", Json::Bool(named)),
-                            ("value", Json::str(value)),
-                        ],
-                    )
-                }
+                ("alias", [r, Js::Str(value)]) => rule(
+                    "ALIAS",
+                    vec![
+                        ("content", r.to_json()),
+                        ("named", Json::Bool(false)),
+                        ("value", Json::str(value)),
+                    ],
+                ),
                 (prec, [n, r]) if prec.starts_with("prec") => {
                     let kind = match prec {
                         "prec" => "PREC",

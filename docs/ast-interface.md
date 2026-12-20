@@ -9,20 +9,18 @@ topics: [syntax, interface, frontend]
 
 # Workload source AST interface
 
-`cartan-syntax` owns parsing and syntax-form validation for the five current
-numerical workloads and the import and configurable source subsets. An abstract syntax tree (AST) represents written constructs
-independently of concrete grammar production names.
+`cartan-syntax` parses Cartan source and checks its form. The abstract syntax
+tree (AST) represents written constructs independently of concrete grammar
+production names.
 The existing [CST interface](component.md) remains available for editor tooling
 and broader grammar inspection.
 
 ## Boundary
 
 Syntax owns source parsing, normalization, source locations and syntax-form
-errors. The compiler owns name resolution,
-type checking, configurable semantics, overload selection, domain interpretation
-and computational graph construction. Retained configurable
-syntax does not imply runtime function values, returned functions or dynamic
-callees. Syntax normalizes function-signature parameter annotations without
+errors. The compiler owns name resolution, type checking, overload selection,
+domain interpretation and computational graph construction. Syntax
+normalizes function-signature parameter annotations without
 selecting overloads or binding static function arguments.
 
 The compiler consumes this AST; the application also consumes syntax facts
@@ -63,7 +61,7 @@ The source constructs are:
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
 | Patterns | Name, wildcard, list, positional site pattern with its enclosing annotation retained, constructor, named components and brace entries, all nesting. |
-| Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, configurable constructor/application, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
+| Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Value body | Locals and exactly one result in source order. The result can appear anywhere in the body. |
 | Screen | `ItemKind::Screen` retains a size pattern, an optional clock name, ordered private declarations, locals, an optional handler and an optional step, followed by one result expression. |
 | Update block | `ItemKind::Step` for `step { ... }` with the braced body span: ordered writes, or locals and one step `match` whose arms hold writes, locals and commands, preserving names, values, patterns and spans. |
@@ -377,13 +375,11 @@ branch is `ExprKind::Body`, spanning its braces. `else if` chains without
 further braces, `if a { x } else if b { y } else { z }`, the alternative being
 the inner conditional. Without `else` the alternative is absent.
 
-The condition is read in the header zone, as a loop header and a `match`
-scrutinee are, so the brace after it always opens the consequence and is never
-a payload on the condition. The braces make the conditional a complete primary
-expression: `if c { a } else { b } + 1` adds one to the whole conditional, and
-no `else` is ever left for an inner `if` to take. The consequence's brace stands
-on the condition's line and the alternative's on the `else` line; a missing one
-is the grammar diagnostic `Rule::IfBody`. `else` is a continuation word, so a
+The braces make the conditional a complete primary expression. In
+`if c { a } else { b } + 1`, the addition applies to the whole conditional.
+An inner `if` cannot take the outer `else`. The consequence's brace stands
+on the condition's line and the alternative's on the `else` line. A missing
+brace gives the grammar diagnostic `Rule::IfBody`. `else` is a continuation word, so a
 line opening with `else` after the consequence's closing brace continues the
 conditional.
 
@@ -530,8 +526,8 @@ step {
 
 A step `if` holds one `StepIfArm { condition, actions, body_span, span }` for
 each `if` and `else if`, in source order and never none, and its required
-`else` as `StepElse`. Each branch's actions are a step arm's, and its condition
-stands in the header zone, as a conditional expression's does. `else if`
+`else` as `StepElse`. Each branch holds the same actions as a step match arm.
+Its condition is an ordinary expression. `else if`
 chains without further braces, and `else` is a continuation word, so a line
 opening with `else` continues the `if`. A branch's span runs from its `if`, or
 from the `else` of an `else if`; the `else`'s from its word. A branch with no
@@ -553,16 +549,10 @@ step {
 }
 ```
 
-A command opens its item, so a value in a step arm, a local's, a write's or a
-command argument's, takes no configuration zone of its own: a `:` opening the
-next line is the next command. A configured value there stands in
-parentheses, `u <- (f(v) : fast)`.
-
-Command names are ordinary identifiers: Syntax reserves no command word and
-states no command's meaning. Which variant has an arm, an arm both writing
-and running a command, which commands exist, their arguments' types, a
-condition's type and the write targets are analysis checks; each is located
-by the spans above.
+A colon opening a new line in a step arm starts the next command.
+Command names are ordinary identifiers. Analysis checks variant coverage,
+whether an arm may both write and run a command, which commands exist,
+argument and condition types, and write targets.
 
 ## Run blocks
 
@@ -582,7 +572,7 @@ run {
 block, as it holds no `step`. A documentation string before a `run` block is
 `MisplacedDocumentation`, as before a `step`.
 
-## Maps and configurables
+## Maps
 
 The brace-literal source interface uses
 `ExprKind::Map(Vec<MapEntry>)` for static `name: value` entries and computed
@@ -624,18 +614,6 @@ existing additive precedence and left associativity: `a <> b <> c` means
 `(a <> b) <> c`, and `a <> b + c` means `(a <> b) + c`. Syntax does not validate
 operand types or implement strict joins, key compatibility or right bias.
 
-`scale(2.0)(x)` and `(if c { f } else { g })(x)` use
-`ExprKind::Apply { function, arguments }`: an expression applied to arguments.
-`function` is a call, another application, or the expression inside
-parentheses, and the span covers the whole application. Applications chain to
-the left, so `make(a)(b)(c)` applies the result of `make(a)(b)`. The argument
-parenthesis is immediate, as a named call's is, so `(f) (x)` is two values. A
-named call stays `ExprKind::Call`, a roster in head position stays a
-constructor, `(A | B)(B)`, and an indexed value or a product value is not
-applied. Whether the head gives a function, and what applying it means, belong
-to the compiler. The CST node is `apply_expression` with the fields `head` and
-`arguments`.
-
 `a | b` uses `ExprKind::Merge { left, right, operator_span }`, the keyed overlay
 the language's collection rules
 define. It is the loosest operator, below the range, `??` and `but`, and groups
@@ -654,37 +632,21 @@ head, `(A | B)(B)`. A roster with mixed separators in that position is therefore
 read as a product value, and the arguments after it are what the grammar
 refuses.
 
-`:base :over {body}` uses `ExprKind::Configurable { settings, body }`.
-The nonempty ordered `Vec<SettingsAtom>` retains each atom's `value: Expr` and
-introducing colon `operator_span`, including the leading colon. The `Body`
-retains its own braces and ordered locals plus exactly one result, as for an
-ordinary body. Single-atom forms include `:{c: 1} {c}`, `:base {c}` and
-`:(base <> over) {c}`. Each atom uses the existing configuration-atom grammar:
-named map, bare/qualified name, named call, index or parenthesized expression.
-Joins inside atoms require parentheses. Each repeated atom has its own colon;
-there is no implicit synthetic join node or synthetic operator span.
+## Function application
 
-`value:settings` and `value.{key: expression}` use
-`ExprKind::Configure { kind, target, settings, operator_span }`, where `kind` is
-`ConfigureKind::Colon` or `ConfigureKind::Dot`. Both chain left at postfix
-precedence, above arithmetic. Calls and indices within a colon atom bind to that
-atom: `value:make(x):choices[i]` has two assignment links. A following literal-dot
-link applies to the configured target. Dot accepts only a literal map in this
-slice. Named-dot, parenthesized-dot and trailing-dot forms remain unsupported;
-no source spelling for named closing is inferred. The `operator_span` fields
-cover only the written `:`, `.` or `<>`, excluding continuation whitespace.
-Other expression spans retain the complete written form and grouping.
+A bare `f` is an `ExprKind::Name`. The call `f()` is an `ExprKind::Call` with
+an empty argument list. A roster in head position makes a constructor,
+as in `(A | B)(B)`.
 
-These forms preserve source only. The compiler owns setting/default scopes, type
-inference and fitting, duplicate/unknown-key diagnostics, joins, live substitution,
-interface closing, configurable consumption and the prohibition on configurable
-values nested inside settings. Syntax preserves such nested expressions when
-otherwise supported so the compiler can diagnose them. No execution support
-follows from AST acceptance.
-
-Constructor chains and literal closing preserve written configurable forms.
-Their meaning belongs to the compiler. Syntax
-acceptance does not establish evaluation or expansion support.
+`scale(2.0)(x)` and `(if c { f } else { g })(x)` use
+`ExprKind::Apply { function, arguments }`. The span covers the whole
+application. The head can be a call, another application or a grouped
+expression. An indexed value or a product cannot stand directly as the head.
+Applications chain to the left, so `make(a)(b)(c)` applies the result of
+`make(a)(b)`. The opening parenthesis must immediately follow the head,
+as in a named call. The compiler decides whether the head gives a function
+and what applying it means. The CST node is `apply_expression` with the
+fields `head` and `arguments`.
 
 ## Normalization and diagnostics
 
@@ -742,7 +704,7 @@ item, so `[1\n -2\n 3]` keeps three items and `[1\n + 2]` is the one item
 
 Only the value annotations described above, the imports above,
 and the listed expression forms are normalized. General `fold`,
-guard/configuration clauses on reductions and inline-description pattern heads
+guards on reductions and inline-description pattern heads
 return unsupported errors. `UnsupportedConstruct` gives the refused node's
 kind and, for a labelled part of a construct, the label of its field, which
 names the part whatever its value is: a reduction's `while` clause is

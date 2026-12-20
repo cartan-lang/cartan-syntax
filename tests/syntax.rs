@@ -171,17 +171,20 @@ fn a_description_spans_lines_and_refuses_mixed_separators_where_a_type_stands() 
     }
     // where a value can stand, the comma is a product value's, and the
     // arguments after the paren are what is refused
-    let tree = parse_document("x = (A: Real | B: Real, C: Real)(A: 1.0)");
+    let tree = parse_document("x = (A: Real | B, C: Real)(A: 1.0)");
     let [diagnostic] = tree.diagnostics.as_slice() else {
         panic!("{:?}", tree.diagnostics);
     };
-    assert!(matches!(
-        diagnostic.kind,
-        DiagnosticKind::Stated {
-            rule: Rule::ItemEnd,
-            ..
-        }
-    ));
+    assert!(
+        matches!(
+            diagnostic.kind,
+            DiagnosticKind::Stated {
+                rule: Rule::ItemEnd,
+                ..
+            }
+        ),
+        "{diagnostic:?}"
+    );
 }
 
 #[test]
@@ -271,8 +274,6 @@ fn preserves_binding_pattern_and_postfix_distinctions() {
     assert_eq!(nodes(&tree.root, "list_pattern").len(), 1);
     let tree = expression("f[1]");
     assert_eq!(value(&tree).kind, "index_expression");
-    let tree = expression("f [1]");
-    assert_eq!(value(&tree).kind, "payload_expression");
     assert!(parse_expression("f (1)").has_errors());
 }
 

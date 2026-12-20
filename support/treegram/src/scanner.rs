@@ -412,7 +412,6 @@ impl<'g> Reader<'g> {
                 empty
             }
             Rule::Sym(name) => self.first_of(name, out, seen),
-            Rule::Without(ex) => self.first_of(&ex.expr, out, seen),
             Rule::Seq(rs) => {
                 for r in rs {
                     if !self.first(r, out, seen) {
@@ -848,7 +847,6 @@ fn nullable(r: &Rule, named: &BTreeMap<String, bool>) -> bool {
         Rule::Str(s) => s.is_empty(),
         Rule::Pat(p) => pat_first(p).1,
         Rule::Sym(n) => named.get(n).copied().unwrap_or(false),
-        Rule::Without(ex) => named.get(&ex.expr).copied().unwrap_or(false),
         Rule::Seq(rs) => rs.iter().all(|r| nullable(r, named)),
         Rule::Choice(rs) => rs.iter().any(|r| nullable(r, named)),
         Rule::Repeat1(r)
@@ -993,12 +991,7 @@ fn visible_rules<'r>(r: &'r Rule, out: &mut Vec<&'r Rule>) {
         | Rule::Recover(r, _) => visible_rules(r, out),
         // a token's inside is no token of its own
         Rule::Token(_) | Rule::Immediate(_) => {}
-        Rule::Blank
-        | Rule::Str(_)
-        | Rule::Pat(_)
-        | Rule::Sym(_)
-        | Rule::Without(_)
-        | Rule::Lookahead(_) => {}
+        Rule::Blank | Rule::Str(_) | Rule::Pat(_) | Rule::Sym(_) | Rule::Lookahead(_) => {}
     }
 }
 

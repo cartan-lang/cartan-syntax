@@ -23,8 +23,8 @@
 //! no continuation, so `[0..4\n ..8]` keeps its two axes. A range is
 //! complete at its operator, `0..` being the open range, so `..` takes no
 //! newline after it either. A word operator that may open a line —
-//! `with`, `but`, `and`, `or`, `else` — takes one whitespace character
-//! after the word in its token, so `without = 2` on a fresh line is still
+//! `but`, `and`, `or`, `else` — takes one whitespace character
+//! after the word in its token, so `button = 2` on a fresh line is still
 //! a binding. **`+` and `-` follow the word operators' rule**: followed by
 //! whitespace at a line start they continue the line above, so a sum may
 //! be written one term to a line; written against their operand they are
@@ -33,16 +33,9 @@
 //!
 //! # What the interpreter alone states
 //!
-//! A header's expression — a loop's, a conditional's condition and a
-//! `match` scrutinee — is parsed without the payload and configuration
-//! zones (`without`), so the brace after `fold u := u0`, `for i in space`
-//! or `if c` begins its body; tree-sitter
-//! states the same preference with `prec.dynamic`. The parser's own
-//! diagnostics — the one a missing `=` after a port's name is reported
-//! as — stand in `expecting` and `refusing`, each labelled with the
-//! syntax-local rule ([`crate::diagnostic::Rule`]) for a host to present.
-//! Tree-sitter, which has error
-//! recovery of its own, prints the rule without them.
+//! `expecting` and `refusing` label diagnostics with a syntax rule
+//! ([`crate::diagnostic::Rule`]) for a host to present. Tree-sitter
+//! has its own error recovery and omits these labels.
 
 use std::sync::OnceLock;
 
@@ -137,15 +130,11 @@ const ADD: i32 = 8;
 const MUL: i32 = 9;
 const NEG: i32 = 10;
 const POWER: i32 = 11;
-/// `with` and `but`: attachment, below the four zones.
-const ATTACH: i32 = 12;
-/// `key of value` — the component read,
-/// above attachment and every arithmetic operator, so its operand is
-/// the postfix zone's own: `0 of f(x)` reads the call's component and
-/// `0 of v + 1` adds one to the component.
+/// Product update binds more tightly than arithmetic.
+const BUT: i32 = 12;
+/// Component reads bind above updates and below calls.
 const OF: i32 = 13;
-/// The postfix zones — call, subscript, configuration, payload, the
-/// argument mark — chaining left.
+/// Postfix calls, subscripts and argument marks chain left.
 const POSTFIX: i32 = 14;
 
 // ---- helpers ------------------------------------------------------------
@@ -197,45 +186,33 @@ fn port(kind: &str) -> Rule {
     ])
 }
 
-/// A local's form, its value read as `value`: a pattern, an optional stated
-/// fiber, `:=` and the value.
-fn local(value: Rule) -> Rule {
+fn local() -> Rule {
     seq(vec![
         choice(vec![
             seq(vec![
                 field("pattern", sym("site_pattern")),
-                colon(),
+                cont(":"),
                 field("type", sym("type_annotation")),
             ]),
             field("pattern", sym("bare_list_pattern")),
             seq(vec![
                 field("pattern", sym("_pattern")),
-                optional(seq(vec![colon(), field("type", sym("type_annotation"))])),
+                optional(seq(vec![cont(":"), field("type", sym("type_annotation"))])),
             ]),
         ]),
         ":=".into(),
         nl(),
-        field("value", value),
+        field("value", expr()),
     ])
 }
 
-/// A write's form, its value read as `value`.
-fn write(value: Rule) -> Rule {
+fn write() -> Rule {
     seq(vec![
         field("target", sym("identifier")),
         "<-".into(),
         nl(),
-        field("value", value),
+        field("value", expr()),
     ])
-}
-
-/// An expression without a configuration zone of its own, where a colon
-/// after the value means something else: a template hole's format, or the
-/// next command of a step arm, since a configuration zone's colon may open
-/// a line. A configured value is parenthesized or bound above there. One
-/// copy serves both.
-fn unconfigured() -> Rule {
-    without("unconfigured", "_expression", &["config_expression"])
 }
 
 /// A braced kind's members, any number of them, separated by commas or
@@ -322,54 +299,6 @@ const NO_OPERAND: &str = "_no_operand";
 /// continue the header's, which is where the interpreter's greedy
 /// reading of the header ends.
 const OPERAND: &str = "_bare_operand";
-
-/// A loop header's expression: the brace and the colon after it belong
-/// to the header.
-fn header_expr() -> Rule {
-    without(
-        "header",
-        "_expression",
-        &["payload_expression", "config_expression"],
-    )
-}
-
-/// The colon a brace's three readings share: a Map entry's, a Map
-/// pattern's and a local's stated fiber, together with the
-/// configuration zone's, which stands on any expression and so on a
-/// brace item too. It is the colon that carries its leading newlines,
-/// so a configuration zone may open a line. **The four
-/// take one token because tree-sitter's lexer reads one token where
-/// two match the same text**, and the reading whose rule spells the
-/// other token ends at the colon: that is how `c: Real := 2` lost its
-/// reading as a local inside a body. Every colon outside a brace — a
-/// parameter's, a binding's, a component's — is the plain token, which
-/// is what keeps the configuration zone from competing for those.
-fn colon() -> Rule {
-    cont(":")
-}
-
-/// One link of the `:` configuration zone: the colon and the atom
-/// after it. The `not_ahead` is the interpreter's lookahead, which
-/// tree-sitter, being GLR, prints without: the colon of a `:=` is one
-/// character of a local's declaration rather than the opening of a
-/// configuration zone, so `c: Real := 2` reads as the annotated local
-/// it declares. Without it the reading of
-/// `{ c: Real := 2 … }` as a Map takes the colon, and `_config_atom`'s
-/// sentence is a hard failure that ends the parse before the reading
-/// as a body is tried. Tree-sitter settles the same brace with the
-/// `_pattern`/`map_entry` conflicts below.
-fn config_link() -> Rule {
-    seq(vec![
-        field("operator", colon()),
-        not_ahead("="),
-        field("config", sym("_config_atom")),
-    ])
-}
-
-/// The `:` configuration chain a header takes before its brace.
-fn config_chain() -> Rule {
-    repeat(config_link())
-}
 
 /// A comprehension's body: braced, or bare where the bare form is
 /// unambiguous, its absence stated as
@@ -473,10 +402,10 @@ fn descriptions(guard: Option<Rule>, least_one: bool, refuse: bool) -> Vec<Rule>
 }
 
 /// **An axis open at one end or both**: `..`, `..e`,
-/// `..=e` and `s..`, its ends read by `end`. A start and the operator
+/// `..=e` and `s..`. A start and the operator
 /// open a range too, and the range takes the end where one follows:
 /// the open form stands where none does, so it yields to the range.
-fn open_range(range_op: &Rule, end: fn() -> Rule, start: fn(Rule) -> Rule, prec: i32) -> Rule {
+fn open_range(range_op: &Rule) -> Rule {
     choice(vec![
         // `..` and `..e` are the full range's and the range to's spelling
         // too, and where both stand the open axis is the reading, as the
@@ -485,7 +414,7 @@ fn open_range(range_op: &Rule, end: fn() -> Rule, start: fn(Rule) -> Rule, prec:
         prec_dynamic(
             1,
             prec_right(
-                prec,
+                RANGE,
                 seq(vec![
                     // Only probe the rooted expression at a possible periodic
                     // prefix. Probing other expressions can memoize matches
@@ -493,17 +422,20 @@ fn open_range(range_op: &Rule, end: fn() -> Rule, start: fn(Rule) -> Rule, prec:
                     not_ahead_soft(seq(vec![ahead(".."), sym("periodic_range")])),
                     field("operator", range_op.clone()),
                     choice(vec![
-                        seq(vec![not_ahead("{"), field("end", end())]),
+                        seq(vec![not_ahead("{"), field("end", expr())]),
                         lookahead(NO_OPERAND),
                     ]),
                 ]),
             ),
         ),
-        start(seq(vec![
-            field("start", end()),
-            field("operator", range_op.clone()),
-            lookahead(NO_OPERAND),
-        ])),
+        prec(
+            -1,
+            seq(vec![
+                field("start", expr()),
+                field("operator", range_op.clone()),
+                lookahead(NO_OPERAND),
+            ]),
+        ),
     ])
 }
 
@@ -515,8 +447,7 @@ fn comprehension_word(word: &str) -> Comprehension {
     }
 }
 
-/// `for` and `each` share one header, clause for clause
-///.
+/// `for` and `each` share one header, clause for clause.
 fn comprehension(word: &str, doc: &str) -> Def {
     def(
         &format!("{word}_expression"),
@@ -532,7 +463,7 @@ fn comprehension(word: &str, doc: &str) -> Def {
             nl(),
             field(
                 if word == "for" { "space" } else { "collection" },
-                choice(vec![sym("header_open_range"), header_expr()]),
+                choice(vec![sym("open_range"), expr()]),
             ),
             comprehension_body(),
         ]),
@@ -613,11 +544,6 @@ fn build() -> Grammar {
               trees with the interpreter's on one-line fixtures, which is\n\
               evidence of agreement on those fixtures and no more.\n\
               \n\
-              An item is a binding, a port, a function, an update block or a\n\
-              use, and every composite expression reads in four zones —\n\
-              `head(constitutive) : config { payload } with control` — in that\n\
-              fixed order and any number of turns.\n\
-              \n\
               A newline is a token here, and separates wherever a comma does,\n\
               at every depth. A line continues where it has not finished\n\
               speaking — after an operator, an opener or a keyword wanting an\n\
@@ -628,8 +554,8 @@ fn build() -> Grammar {
               with no continuation, and the newline is whitespace elsewhere.\n\
               A token that only begins an expression is no continuation, so\n\
               `[0..4\\n ..8]` keeps its two axes. A word operator opening a\n\
-              line — `with`, `but`, `and`, `or` — continues it only with\n\
-              whitespace after the word, which is what keeps `without = 2` on\n\
+              line — `but`, `and`, `or` — continues it only with\n\
+              whitespace after the word, which is what keeps `button = 2` on\n\
               a fresh line a binding, and `+` and `-` do the same: `+ b` opening\n\
               a line continues a sum, while `-2` written against its operand\n\
               begins a fresh item, so `[1\\n -2\\n 3]` keeps its three items."
@@ -644,19 +570,6 @@ fn build() -> Grammar {
             // A texture's body is either a braced body or an expression,
             // and the closing paren can share a newline with the caller.
             vec!["texture_expression".into(), "_expression".into()],
-            // an open range's end may be a brace in the text, and the
-            // header's body is one too: the interpreter reads no brace
-            // there, and the parse that leaves the header a body stands.
-            // The header's open axis, `3..` and `..e`, is spelled as the
-            // range from and the range to of the header's expression (the
-            // `header` exclusion copy); the open axis's dynamic precedence
-            // keeps it
-            vec!["range_from_header".into(), "header_open_range".into()],
-            vec!["range_to_header".into(), "header_open_range".into()],
-            // `: name` may end there or continue into `(args)` or `[i]`,
-            // and which it is shows only at the token after the name; the
-            // dynamic precedence on the call and the index settles it
-            vec!["_config_atom".into(), "_expression".into()],
             // a brace item opens the same way as a pattern and as an
             // expression, and the `:=` is what tells a local from a bare
             // item: the three parenthesized patterns are spelled exactly
@@ -694,9 +607,8 @@ fn build() -> Grammar {
             // a brace item and a Map entry open alike — a name, a colon,
             // a name — and the `:=` after the fiber is what tells the
             // annotated local from the entry
-            vec!["_expression".into(), "_pattern".into(), "map_entry".into()],
+            vec!["_pattern".into(), "map_entry".into()],
             vec![
-                "_expression".into(),
                 "_pattern".into(),
                 "map_sub_pattern".into(),
                 "map_entry".into(),
@@ -705,10 +617,6 @@ fn build() -> Grammar {
             // to and an open axis alike; the open axis's dynamic
             // precedence keeps it
             vec!["range_to".into(), "open_range".into()],
-            // a name after a Map entry opens the next entry and a brace
-            // item's expression alike, and the colon of the entry and
-            // of the configuration zone is spelled alike
-            vec!["_expression".into(), "map_entry".into()],
             // an annotation's parens open a fiber and a function's
             // signature alike, and the `->` after them decides
             vec!["fiber_type".into(), "signature_type".into()],
@@ -1297,8 +1205,8 @@ fn build() -> Grammar {
                     "step".into(),
                     nl(),
                     contextual("every"),
-                    field("period", header_expr()),
-                    optional(seq(vec![nl(), "while".into(), nl(), field("guard", header_expr())])),
+                    field("period", expr()),
+                    optional(seq(vec![nl(), "while".into(), nl(), field("guard", expr())])),
                     nl(),
                     field("body", sym("screen_update")),
                 ]),
@@ -1375,7 +1283,7 @@ fn build() -> Grammar {
                 seq(vec![
                     "match".into(),
                     nl(),
-                    field("scrutinee", header_expr()),
+                    field("scrutinee", expr()),
                     expecting("{", Stated::MatchArms.label()),
                     items(choice(vec![
                         seq(vec![sym("step_arm"), optional(sym("step_else"))]),
@@ -1387,17 +1295,14 @@ fn build() -> Grammar {
             def(
                 "step_if",
                 "`if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else {\n\
-                 u <- advance(u) }` — the conditional that decides an update. Each\n\
-                 condition stands in the header's own zone, as a conditional\n\
-                 expression's does, and each branch's braces hold the actions the\n\
-                 branch takes when it is the first whose condition holds: the\n\
-                 actions a step `match` arm takes. `else if` chains without further\n\
+                 u <- advance(u) }` chooses the first branch whose condition holds.\n\
+                 Its braces hold the same actions as a step `match` arm. `else if` chains without further\n\
                  braces. **The final `else` is required**, so every update takes\n\
                  one branch and none falls through.",
                 seq(vec![
                     "if".into(),
                     nl(),
-                    field("condition", header_expr()),
+                    field("condition", expr()),
                     expecting(field("body", sym("step_actions")), Stated::IfBody.label()),
                     expecting(cont_word("else"), Stated::StepElse.label()),
                     expecting(
@@ -1430,13 +1335,10 @@ fn build() -> Grammar {
             ),
             def(
                 "step_actions",
-                "A step arm's or branch's braces: `:=` locals, `<-` writes and `:`\n\
-                 commands in source order. **Commands stand only here**, where no\n\
-                 value is read, so a `:` opening an item is a command's and never\n\
-                 a configuration.",
+                "A step arm or branch holds locals, writes and commands in source order.",
                 seq(vec![
                     "{".into(),
-                    items(choice(vec![sym("arm_local"), sym("arm_write"), sym("command")])),
+                    items(choice(vec![sym("local"), sym("write"), sym("command")])),
                     "}".into(),
                 ]),
             ),
@@ -1450,7 +1352,7 @@ fn build() -> Grammar {
                 seq(vec![
                     ":".into(),
                     field("name", sym("identifier")),
-                    optional(field("argument", unconfigured())),
+                    optional(field("argument", expr())),
                 ]),
             ),
             // ---- expressions -------------------------------------------
@@ -1499,7 +1401,6 @@ fn build() -> Grammar {
                 "the expression, in one table: the primary forms, then every\n\
                  operator with its precedence — tightest last",
                 choice(vec![
-                    sym("configurable_expression"),
                     sym("function_expression"),
                     sym("texture_expression"),
                     sym("call_expression"),
@@ -1518,7 +1419,6 @@ fn build() -> Grammar {
                     sym("parenthesized_expression"),
                     sym("map"),
                     sym("body"),
-                    sym("tap_expression"),
                     sym("for_expression"),
                     sym("each_expression"),
                     sym("fold_expression"),
@@ -1536,7 +1436,7 @@ fn build() -> Grammar {
                         .doc("unary `+`, standing wherever unary `-` does, so `+0.5` and `-0.5`\nread alike. A line opening with `+` and whitespace continues the line\nabove, the continuation token taking it as the binary operator; `+x`\nwritten against its operand at a line start is this sign."),
                     prefix("periodic_range", RANGE + 1, seq(vec![field("operator", ".."), not_ahead("{")]), "axis")
                         .operand_root("range_expression")
-                        .doc("`..a..b` — a periodic axis. The bounded range after the leading\n`..` takes the expression context's precedence and exclusions. For\nexample, `..0..n + 1` wraps `0..(n + 1)` and `for i in ..0..n { i }`\nleaves the brace for the comprehension body. `a..b periodic` is\nthe equivalent postfix spelling."),
+                        .doc("`..a..b` — a periodic axis. The bounded range after the leading\n`..` follows ordinary precedence. For example,\n`..0..n + 1` wraps `0..(n + 1)` and `for i in ..0..n { i }`\nleaves the brace for the comprehension body. `a..b periodic` is\nthe equivalent postfix spelling."),
                     prefix("range_to", RANGE, seq(vec![field("operator", range_op.clone()), not_ahead("{")]), "end")
                         .doc("`..e` / `..=e` — a range with no start, an ordinary value as any\nrange is: `r = ..e`, `f(..=e)`. Its end reads at the range's own\nprecedence, so `..n - 1` is `..(n - 1)`. Where a bounded range follows\nthe `..`, the whole is the periodic axis `..a..b` instead."),
                     infix("range_expression", RANGE, Assoc::Left, "left", seq(vec![field("operator", range_op.clone()), not_ahead("{")]), "right")
@@ -1559,10 +1459,8 @@ fn build() -> Grammar {
                     infix("binary_expression", MUL, Assoc::Left, "left", seq(vec![field("operator", choice(vec![cont("*"), cont("//"), cont("/"), cont("@")])), nl()]), "right")
                         .doc("`@` is the action operator: infix at the\nmultiplicative level, left-associative, so `g @ a @ b` is the scalar\nand `(R1 * R2) @ v` composes then acts"),
                     infix("binary_expression", POWER, Assoc::Right, "left", seq(vec![field("operator", cont("^")), nl()]), "right"),
-                    infix("with_expression", ATTACH, Assoc::Left, "target", seq(vec![cont_word("with"), nl()]), "control")
-                        .doc("`view with control` — attachment, chainable, never a child. The\ncontrol takes the postfix zones of its own — `with scrub(g) : cfg { … }`\n— and not a further `with`, so the chain stays flat."),
-                    infix("but_expression", ATTACH, Assoc::Left, "target", seq(vec![cont_word("but"), nl()]), "override")
-                        .doc("`base but override` — the product-fiber component update\n: the value on the left with the components the\noverride names replaced, at `with`'s precedence and grouping left."),
+                    infix("but_expression", BUT, Assoc::Left, "target", seq(vec![cont_word("but"), nl()]), "override")
+                        .doc("`base but override` replaces the named components of a product. Updates group left."),
                     postfix("absent_expression", POSTFIX, "value", "?")
                         .doc("`f(x?, y)` — the argument mark: a postfix `?` says\nthe slot it stands on licenses absence. It rides the postfix chain,\nso a call result marks too — `points(vec(x, y)?)`."),
                     postfix("index_expression", POSTFIX, "target", field("index", sym("subscript"))),
@@ -1577,32 +1475,6 @@ fn build() -> Grammar {
                     )
                     .assoc(Assoc::Right)
                     .doc("`S of u`, `0 of v`, `a of c`, `(i, j) of m` — the component read\n. It stands above every arithmetic and\ncomparison operator and above unary minus, so `0 of v + 1` adds one\nto the component and `-0 of v` negates it, and its operand is a\npostfix-level expression, so `0 of f(x)` and `0 of v[s]` read as\nwritten. It groups right, so `0 of S of u` reads the product's\ncomponent and then that value's."),
-                    postfix(
-                        "config_expression",
-                        POSTFIX,
-                        "target",
-                        config_link(),
-                    )
-                    .targets(&["config_expression"])
-                    .dynamic(1)
-                    .doc("`e : map` — configuration, ascribed against a registry signature.\nIt chains, and a later key wins. A link of the chain\ntakes a dynamic precedence, so `e : a : b[i]` is two links with `b[i]`\nthe second atom rather than one link whose atom is `(a : b)[i]`."),
-                    postfix(
-                        "config_expression",
-                        POSTFIX,
-                        "target",
-                        config_link(),
-                    ),
-                    postfix(
-                        "configure_dot_expression",
-                        POSTFIX,
-                        "target",
-                        seq(vec![field("operator", cont(".")), field("config", sym("map"))]),
-                    )
-                    .doc("`value.{key: expression}` — literal settings closing; links chain left"),
-                    postfix("payload_expression", POSTFIX, "target", field("body", sym("body")))
-                        .doc("`head(…) { items }` — call sugar for a trailing List argument; a\nbrace whose first item is a `port <-` write is the writes a control\nhead takes, which a later analysis stage decides"),
-                    postfix("payload_expression", POSTFIX, "target", field("body", sym("list")))
-                        .doc("`head [a, b]` — a payload of one row, exactly `head { [a, b] }`\n. The bracket opens on the head's line, as the\nbrace does, so `head` and a `[` on the next line stay two items.\nThe index takes its `[` immediately after its target, so `xs[i]`\nreads the element and `xs [i]` is this zone."),
                 ],
             ),
             def(
@@ -1700,14 +1572,7 @@ fn build() -> Grammar {
             ),
             def(
                 "variant_argument",
-                "`A: 1.0` — the variant a sum fiber's constructor names and the\n\
-                 payload it holds. **A variant argument's colon is\n\
-                 tight**: it follows the name immediately, and `name : value`\n\
-                 with whitespace before the colon is a configuration zone on the\n\
-                 expression `name`, read by the positional\n\
-                 argument list. That is what tells the configured payload in\n\
-                 `f(block : { pad: 1 } { 1 }, \"t\")` from a constructor in both\n\
-                 readers (D:20).",
+                "`A: 1.0` selects a Sum variant and supplies its payload.\nThe colon must follow the name immediately.",
                 seq(vec![
                     field("name", sym("identifier")),
                     immediate(":"),
@@ -1718,17 +1583,11 @@ fn build() -> Grammar {
             def("primes", "", immediate(Rule::Pat(p::plus(Pat::Ch('\''))))),
             def(
                 "argument_list",
-                "the constitutive zone is positional; configuration rides after\n\
-                 ':'. A slot may open with a run of `:` marks — the call-site\n\
-                 derivative's slot, its colon count the order;\n\
-                 the dynamic precedence keeps `f(a : style)` an ascription on `a`\n\
-                 rather than `a` beside a marked second slot. The `(` is\n\
-                 immediate, so a call's parens follow its head with no space\n\
-                 between them.",
+                "Positional arguments follow the head immediately. A leading run\nof colons marks the derivative order of a slot.",
                 seq(vec![
                     immediate("("),
                     items(choice(vec![
-                        prec_dynamic(-1, seq(vec![field("mark", sym("mark")), expr()])),
+                        seq(vec![field("mark", sym("mark")), expr()]),
                         expr(),
                     ])),
                     ")".into(),
@@ -1769,56 +1628,11 @@ fn build() -> Grammar {
                  missing end. Elsewhere the same ranges are ordinary values\n\
                  through `range_to`, `range_from` and `full_range`. `..=` with no\n\
                  end has nothing to reach, which a later analysis stage says.",
-                open_range(&range_op, expr, |r| prec(-1, r), RANGE),
-            ),
-            def(
-                "header_open_range",
-                "The open axis a `for` header's collection states alone,\n\
-                 `for i in .. { … }`, `for i in 3.. { … }`: its ends are the\n\
-                 header's own expressions, and a missing end reads no brace,\n\
-                 which is the header's body.",
-                // the header's expression is the climb's exclusion copy,
-                // whose precedences treegram lifts to `2p + 1`: the open
-                // start ties the range there, and the conflict below
-                // leaves the two to the text that follows
-                open_range(&range_op, header_expr, |r| prec(2 * RANGE + 1, r), 2 * RANGE + 1),
-            ),
-            def(
-                "configurable_expression",
-                "`:base :over { body }` — ordered settings atoms and a value body",
-                seq(vec![
-                    repeat1(config_link()),
-                    nl(),
-                    field("body", sym("body")),
-                ]),
-            ),
-            def(
-                "_config_atom",
-                "a name, and what a name reaches: an index picks a style out of a\n\
-                 list of them and a call asks a function for one.\n\
-                 The chain stops before a brace, which belongs to the head, and\n\
-                 the call and the index bind to the atom rather than to the\n\
-                 ascription that holds it: `el : styles[i]` picks a style, where\n\
-                 `(el : styles)[i]` would index a dressed element.",
-                expecting(
-                    choice(vec![
-                        sym("map"),
-                        prec_dynamic(1, sym("index_expression")),
-                        prec_dynamic(1, sym("call_expression")),
-                        sym("qualified_identifier"),
-                        sym("identifier"),
-                        sym("parenthesized_expression"),
-                    ]),
-                    Stated::ConfigAtom.label(),
-                ),
+                open_range(&range_op),
             ),
             def(
                 "fold_expression",
-                "`reduce s := s0 for x in seq { body }` — a reduction, whose body\n\
-                 gives the accumulator's next value from each element in turn.\n\
-                 The rule also reads a `fold` keyword, a `while` guard and a\n\
-                 configuration zone, which the source AST refuses. The dynamic\n\
-                 precedence gives the brace to the body.",
+                "`reduce s := s0 for x in seq { body }` computes the next\naccumulator from each element. The source AST rejects `fold`\nand guards.",
                 prec_dynamic(
                     1,
                     seq(vec![
@@ -1827,7 +1641,7 @@ fn build() -> Grammar {
                         field("accumulator", sym("identifier")),
                         expecting(":=", Stated::FoldSeed.label()),
                         nl(),
-                        field("seed", header_expr()),
+                        field("seed", expr()),
                         optional(seq(vec![
                             nl(),
                             "for".into(),
@@ -1835,10 +1649,9 @@ fn build() -> Grammar {
                             field("element", sym("binder_list")),
                             expecting("in", Stated::FoldIn.label()),
                             nl(),
-                            field("driver", choice(vec![sym("header_open_range"), header_expr()])),
+                            field("driver", choice(vec![sym("open_range"), expr()])),
                         ])),
-                        optional(seq(vec![nl(), "while".into(), nl(), field("guard", header_expr())])),
-                        config_chain(),
+                        optional(seq(vec![nl(), "while".into(), nl(), field("guard", expr())])),
                         expecting(field("body", sym("body")), Stated::FoldBody.label()),
                     ]),
                 ),
@@ -1846,10 +1659,8 @@ fn build() -> Grammar {
             def(
                 "conditional_expression",
                 "`if c { a } else { b }` — the conditional, a member of the header\n\
-                 family beside `match` and `for`. The condition stands in the\n\
-                 header's own zone, so the brace after it always opens the\n\
-                 consequence and is never a payload on the condition. **Each branch\n\
-                 is a braced body**, holding `:=` locals beside\n\
+                 family beside `match` and `for`. Each branch\n\
+                 is a braced body, holding `:=` locals beside\n\
                  its one result, and its brace stands on the line the condition\n\
                  or the `else` ends. `else if` chains without further braces,\n\
                  `if a { x } else if b { y } else { z }`. Without the `else` clause\n\
@@ -1863,7 +1674,7 @@ fn build() -> Grammar {
                 seq(vec![
                     "if".into(),
                     nl(),
-                    field("condition", header_expr()),
+                    field("condition", expr()),
                     expecting(field("consequence", sym("body")), Stated::IfBody.label()),
                     optional(seq(vec![
                         cont_word("else"),
@@ -1881,9 +1692,7 @@ fn build() -> Grammar {
                 "match_expression",
                 "`match s { A(x) { x }, B(v) { norm(v) } }` — the sum fiber's\n\
                  reader, the header family's member beside `if` and `for`.\n\
-                 The scrutinee stands in the header's own zone,\n\
-                 so the brace after it holds the arms rather than a payload on\n\
-                 the scrutinee, and the arms separate as body items do, one per\n\
+                 The arms follow the scrutinee and separate one per\n\
                  line or by commas. A trailing `else` arm stands where no\n\
                  variant's arm did; that every variant has an arm or an `else`\n\
                  stands, elaboration states against the declared roster.",
@@ -1892,7 +1701,7 @@ fn build() -> Grammar {
                     seq(vec![
                         "match".into(),
                         nl(),
-                        field("scrutinee", header_expr()),
+                        field("scrutinee", expr()),
                         expecting(
                             "{",
                             Stated::MatchArms.label(),
@@ -1964,13 +1773,7 @@ fn build() -> Grammar {
                 "for",
                 "`for [i, j] in space { body }` and `for I in space body` — the\n\
                  comprehension, a member of the header family.\n\
-                 The braced body has the higher dynamic precedence,\n\
-                 which is how the grammar states the loop-header zone rule: a\n\
-                 brace after the space is the comprehension's body, never a\n\
-                 payload on the space. The brace is optional, as it is on a\n\
-                 function definition — a bare body may not open with `(`, `[` or\n\
-                 an operator, since juxtaposition is whitespace-insensitive here\n\
-                 and the space would take them.",
+                 A bare body cannot begin with `(`, `[` or a continuation operator.",
             ),
             comprehension(
                 "each",
@@ -1995,7 +1798,7 @@ fn build() -> Grammar {
             def(
                 "_pattern",
                 "A pattern — what stands wherever a name is bound: a\n\
-                 local, a `for` binder, a parameter, a control binder and a\n\
+                 local, a `for` binder, a parameter and a\n\
                  top-level item. A name binds the value whole, `_` binds nothing,\n\
                  `[i, j]` reads a static list's positions,\n\
                  `Cons(d, s, tau)` reads a declared product's components in the\n\
@@ -2086,11 +1889,7 @@ fn build() -> Grammar {
             ),
             def(
                 "named_pattern",
-                "`(at: p, grab: q)`, `(0: x, 2: z)` — components by key, any subset\n\
-                 in any order. It mirrors the value form a readout writes for an\n\
-                 unnamed product, it is the form the gesture\n\
-                 products take, and an integer key reads a `vec` or a `Complex`\n\
-                 by position.",
+                "`(mass: m, energy: e)` and `(0: x, 2: z)` select components\nby name or position in any order.",
                 seq(vec!["(".into(), items1(sym("named_sub_pattern")), ")".into()]),
             ),
             def(
@@ -2120,7 +1919,7 @@ fn build() -> Grammar {
                 choice(vec![
                     seq(vec![
                         field("key", sym("identifier")),
-                        colon(),
+                        cont(":"),
                         nl(),
                         field("pattern", sym("_pattern")),
                     ]),
@@ -2190,10 +1989,7 @@ fn build() -> Grammar {
             ),
             def(
                 "product_component",
-                "the component wins over reading the key as an expression with a\n\
-                 configuration after it. A parenthesized run of\n\
-                 positions in key position is a component's position written out,\n\
-                 `m but ((0, 1): 1.0)` one entry of a `Mat`; a key is never a site.",
+                "A component by name or position. A pair of positions names\na matrix entry, as in `m but ((0, 1): 1.0)`.",
                 prec(
                     POSTFIX + 1,
                     seq(vec![
@@ -2228,24 +2024,6 @@ fn build() -> Grammar {
                     "]".into(),
                 ]),
             ),
-            def(
-                "tap_expression",
-                "`tap (g)? (: config)* { p <- e, … }` — the gesture-triggered writes,\n\
-                 which are the whole of the control. The config zone stands between\n\
-                 the head and its writes, as it does on a `fold`. The optional\n\
-                 binder is the form the rest of the control roster takes\n\
-                : `g` is bound to the gesture, and the body\n\
-                 reads it by dot. `scrub(g)`, `hover(g)` and `wheel(g)` reach the\n\
-                 same reading through `call_expression` under a juxtaposed writes\n\
-                 brace, since those heads are ordinary names where `tap` is a\n\
-                 keyword.",
-                seq(vec![
-                    "tap".into(),
-                    optional(seq(vec!["(".into(), field("binder", sym("_pattern")), ")".into()])),
-                    config_chain(),
-                    expecting(field("body", sym("body")), Stated::TapBody.label()),
-                ]),
-            ),
             // ---- braces --------------------------------------------------
             def(
                 "map",
@@ -2256,19 +2034,14 @@ fn build() -> Grammar {
             ),
             def(
                 "map_entry",
-                "`name: v` or `expression => v` — one literal entry. A name, a colon and a value\n\
-                 is also a body item configuring that name, `{ w: style }`, and\n\
-                 the entry's dynamic precedence settles the brace toward the Map\n\
-                . It stands on the entry rather than on the brace so\n\
-                 that it grows with the entries, one configuration link being\n\
-                 dynamic itself.",
+                "A literal entry has a static name (`name: v`) or a computed\nkey (`expression => v`).",
                 prec_dynamic(
                     2,
                     seq(vec![
                         // A brace-pattern local is a body item, not an
                         // expression key. Leave it to `local` before the
                         // speculative expression can read nested pattern
-                        // fields as configuration/type annotations.
+                        // fields as type annotations.
                         not_ahead(seq(vec![sym("map_pattern"), ":=".into()])),
                         // The interpreter tries a Map before a body. Recognize
                         // an annotated local before its type can be read as a
@@ -2282,7 +2055,7 @@ fn build() -> Grammar {
                         // Tree-sitter omits lookahead and keeps its GLR readings.
                         not_ahead(seq(vec![
                             sym("identifier"),
-                            colon(),
+                            cont(":"),
                             not_ahead_soft(seq(vec![
                                 expr(),
                                 ahead(choice(vec![
@@ -2296,12 +2069,9 @@ fn build() -> Grammar {
                         choice(vec![
                             seq(vec![
                                 field("key", sym("identifier")),
-                                field("separator", colon()),
+                                field("separator", cont(":")),
                                 nl(),
                                 field("value", expr()),
-                                // A configuration expression may itself be a
-                                // computed key: `key: settings => value`.
-                                not_ahead(cont("=>")),
                             ]),
                             seq(vec![
                                 field("key", expr()),
@@ -2315,8 +2085,7 @@ fn build() -> Grammar {
             ),
             def(
                 "body",
-                "A braced body can hold `:=` locals, expressions and `<-`\n\
-                 writes. The enclosing construct determines which items it accepts.",
+                "A value body holds locals and one result. Recognize `p <- e`\nfor rejection so it cannot become the comparison `p < -e`.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![sym("local"), sym("write"), expr()])),
@@ -2325,40 +2094,14 @@ fn build() -> Grammar {
             ),
             def(
                 "local",
-                "`x := e` and `Cons(d, s, _) := u` — a local, whose left side is a\n\
-                 pattern. The parenthesized patterns begin the way an\n\
-                 expression does, and the `:=` is what tells a local from a bare\n\
-                 item. A local states an optional fiber after `:`, `a: Real := 3`,\n\
-                 and the value it binds is held to it; the\n\
-                 lowering states that the annotation stands on a bare name, since\n\
-                 a pattern already states what the value is. The annotation's\n\
-                 colon is the one a Map entry and a configuration zone take, so\n\
-                 a brace opening `{ c: Real := 2` shifts one token for all\n\
-                 three readings and keeps them alive to the `:=` that settles\n\
-                 them. A positional tuple stands only with the fiber it reads\n\
-                 stated after it, `(rho, _, pre): Primitive := p`\n\
-                .",
-                local(expr()),
+                "A local binds a pattern with `:=`. A name can have a stated\nkind, as in `c: Real := 2`.",
+                local(),
             ),
             def(
                 "write",
                 "`p <- e` — this port takes that expression's value, one batch.\n\
                  A write names a whole State.",
-                write(expr()),
-            ),
-            def(
-                "arm_local",
-                "A local in a step arm, as any local, its value read without a\n\
-                 configuration zone of its own so that a command opening the next\n\
-                 line is the next action.",
-                local(unconfigured()),
-            ),
-            def(
-                "arm_write",
-                "A write in a step arm, as any write, its value read without a\n\
-                 configuration zone of its own so that a command opening the next\n\
-                 line is the next action.",
-                write(unconfigured()),
+                write(),
             ),
             // ---- tokens --------------------------------------------------
             def(
@@ -2443,7 +2186,8 @@ fn build() -> Grammar {
             ),
             def(
                 "escape",
-                "`\\n`, `\\\"`, `{{` and `}}` — one character written as two inside\n\
+                "`\n\
+                 `, `\\\"`, `{{` and `}}` — one character written as two inside\n\
                  `f\"…\"`. The backslash escapes are the quoted literal's\n\
                  and the doubled braces are the tagged literal's own,\n\
                  since a single brace opens a hole.",
@@ -2455,16 +2199,12 @@ fn build() -> Grammar {
             ),
             def(
                 "substitution",
-                "`{e}` and `{e:.3}` — one hole of a tagged literal: an expression,\n\
-                 and the format its value is written in. The configuration zone\n\
-                 is left out of the hole's expression, since the colon inside a\n\
-                 hole opens the format: a configured value is bound above the\n\
-                 literal and named here.",
+                "`{e}` and `{e:.3}` are template holes with an optional format.",
                 seq(vec![
                     immediate("{"),
                     nl(),
                     expecting(
-                        field("expr", unconfigured()),
+                        field("expr", expr()),
                         Stated::TemplateHole.label(),
                     ),
                     optional(field("spec", sym("format_spec"))),
@@ -2474,13 +2214,7 @@ fn build() -> Grammar {
             ),
             def(
                 "format_spec",
-                "`:.3`, `:sci`, `:eng` and `:.3sci` — the format a hole's value is\n\
-                 written in: `fmt`'s two keys and nothing more, the digits after\n\
-                 the point and the notation. It stands immediately after the\n\
-                 expression, with no space before the colon, which is what tells\n\
-                 it from the configuration zone's colon. Which texts are formats,\n\
-                 a later analysis stage states, so a spelling that is none is named in a\n\
-                 sentence rather than left to the closing brace.",
+                "The optional format follows the expression immediately.\nAnalysis checks the requested precision and notation.",
                 immediate(Rule::Pat(p::seq(vec![
                     Pat::Ch(':'),
                     p::plus(p::class("._", &[('A', 'Z'), ('a', 'z'), ('0', '9')])),
@@ -2523,9 +2257,7 @@ fn build() -> Grammar {
             def("boolean", "", choice(vec!["true".into(), "false".into()])),
             def(
                 "none",
-                "`none` — the None unit kind's sole value: the\n\
-                 literal a hover writes at the pointer's leaving, and the one a\n\
-                 durable absent port carries in its text.",
+                "`none` is the sole value of None.",
                 "none".into(),
             ),
         ],
