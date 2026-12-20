@@ -4809,6 +4809,64 @@ fn a_step_body_refuses_items_outside_its_forms() {
 }
 
 #[test]
+fn a_screen_keeps_the_handler_between_its_shared_and_paint_locals() {
+    use ScreenItem::*;
+    let source = "screen [w, h] {
+        state n: Int = 0
+        b := box(w, h)
+        handle e { d := hit(b, e), n <- n + d }
+        c := color(n)
+        paint(b, c)
+    }";
+    let parsed = document(source);
+    assert!(parsed.items[0].names().is_empty());
+    let ItemKind::Screen(screen) = &parsed.items[0].kind else {
+        panic!()
+    };
+    assert_eq!(spelled(source, screen.size.span), "[w, h]");
+    let [State(state), Local(_), Handle(handler), Local(_)] = screen.items.as_slice() else {
+        panic!()
+    };
+    assert!(state.annotation.is_some());
+    assert_eq!(handler.event.text, "e");
+    assert!(matches!(handler.body.items.as_slice(),
+        [BodyItem::Local(_), BodyItem::Write(write)] if write.target.text == "n"
+    ));
+    assert_eq!(spelled(source, screen.result.span), "paint(b, c)");
+}
+
+#[test]
+fn a_screen_has_one_final_value_and_at_most_one_handler() {
+    assert_eq!(
+        form_error("screen size { state n = 1 }").0,
+        FormDiagnosticKind::BodyResultCount { found: 0 }
+    );
+    assert!(matches!(
+        form_error("screen size { n <- 1 }").0,
+        FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "write"
+    ));
+    for source in [
+        "screen size { size\nx := 1 }",
+        "screen size { handle e {}, handle e {}, size }",
+    ] {
+        assert!(matches!(
+            form_error(source).0,
+            FormDiagnosticKind::UnsupportedConstruct { .. }
+        ));
+    }
+    for source in [
+        "screen size { handle e { size }, size }",
+        "module x { screen size { size } }",
+    ] {
+        let errors = ast::parse_document(source).unwrap_err();
+        assert!(
+            matches!(errors.as_slice(), [Error::Grammar(_), ..]),
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn a_run_block_keeps_its_commands_in_order() {
     let source = "run {\n    :zones size(cons)\n    :zones off\n}\n";
     let parsed = document(source);

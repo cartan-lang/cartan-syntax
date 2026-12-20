@@ -66,6 +66,7 @@ The source constructs are:
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, configurable constructor/application, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Value body | Locals, private State declarations and exactly one result in source order. The result can appear anywhere in the body. |
 | Block | `block { … }` keeps children and event matches in order. `on child as v { … }` retains a child name or call, a binding and a response body. |
+| Screen | `ItemKind::Screen` retains a size pattern, ordered private declarations, locals and an optional handler, followed by one result expression. |
 | Update block | `ItemKind::Step` for `step { ... }` with the braced body span: ordered writes, or locals and one step `match` whose arms hold writes, locals and commands, preserving names, values, patterns and spans. |
 
 Operators use enums, while names and number spellings remain strings.
@@ -463,6 +464,18 @@ Arms separate by commas or newlines, and since `else` is a continuation word an
 duplicate arms, parentheses against the roster, the scrutinee's type, arm
 result meets and selected-arm demand are analysis checks; an empty or else-only
 `match` normalizes.
+
+## Screens
+
+`screen size { … }` binds one name and `screen [w, h] { … }` destructures
+the size. The screen introduces no document name. Its `ScreenItem` values
+retain `state x = e` declarations, `:=` locals and at most one `handle e { … }`
+in source order. The handler binds one event name. Its body holds only
+locals and `<-` writes. The screen's final expression is its result.
+
+Screens stand at document level. Analysis checks their count, the size
+pattern's shape, write targets and result kind. Both `screen` and `handle`
+remain ordinary names in equations and calls.
 
 ## Update blocks
 

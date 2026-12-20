@@ -71,6 +71,13 @@
 
 (port_declaration
   name: (identifier) @variable.special)
+(screen_state
+  name: (identifier) @variable.special)
+(screen_block
+  "screen" @keyword)
+(handle_block
+  "handle" @keyword
+  event: (identifier) @variable.parameter)
 (parameter
   name: (identifier) @variable.parameter)
 (on_expression

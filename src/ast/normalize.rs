@@ -79,9 +79,10 @@ fn declarations(
                         | ItemKind::SumKind(_)
                         | ItemKind::Module(_)
                         | ItemKind::Protocol(_) => item.prose = Some(written),
-                        ItemKind::Use(_) | ItemKind::Step(_) | ItemKind::Run(_) => {
-                            errors.push(misplaced(written, Some(item.span)))
-                        }
+                        ItemKind::Use(_)
+                        | ItemKind::Step(_)
+                        | ItemKind::Screen(_)
+                        | ItemKind::Run(_) => errors.push(misplaced(written, Some(item.span))),
                     }
                 }
                 items.push(item);
@@ -623,6 +624,7 @@ impl Reader<'_> {
                     body: self.expr(field(node, "body")?)?,
                 })
             }
+            "screen_block" => ItemKind::Screen(self.screen(node)?),
             "step_block" => {
                 shape(node, &["body"], &[])?;
                 let body = field(node, "body")?;
@@ -651,6 +653,46 @@ impl Reader<'_> {
             kind,
             prose: None,
             span: span(node),
+        })
+    }
+
+    fn screen(&self, node: &Node) -> Result<Screen> {
+        shape(node, &["size", "body"], &[])?;
+        let body = field(node, "body")?;
+        let mut items = Vec::new();
+        let mut handler = false;
+        let mut result = None;
+        for child in children(body) {
+            if result.is_some() {
+                return Err(unsupported(child));
+            }
+            items.push(match child.kind.as_str() {
+                "screen_state" => ScreenItem::State(self.state(child)?),
+                "local" => ScreenItem::Local(self.local(child)?),
+                "handle_block" => {
+                    if handler {
+                        return Err(unsupported(child));
+                    }
+                    handler = true;
+                    shape(child, &["event", "body"], &[])?;
+                    ScreenItem::Handle(Handler {
+                        event: self.name(field(child, "event")?)?,
+                        body: self.body_in(field(child, "body")?, BodyRole::Response)?,
+                        span: span(child),
+                    })
+                }
+                _ => {
+                    result = Some(self.expr(child)?);
+                    continue;
+                }
+            });
+        }
+        Ok(Screen {
+            size: self.pattern(field(node, "size")?)?,
+            items,
+            result: result
+                .ok_or_else(|| form(body, FormDiagnosticKind::BodyResultCount { found: 0 }))?,
+            body_span: span(body),
         })
     }
 
@@ -1424,7 +1466,7 @@ impl Reader<'_> {
     }
 
     fn body_in(&self, node: &Node, role: BodyRole) -> Result<Body> {
-        if node.kind != "body" {
+        if !matches!(node.kind.as_str(), "body" | "handle_body") {
             return Err(unsupported(node));
         }
         let mut items = Vec::new();

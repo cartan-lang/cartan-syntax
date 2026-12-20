@@ -26,3 +26,6 @@
 
 (step_block
   "step" @name) @item
+
+(screen_block
+  "screen" @name) @item

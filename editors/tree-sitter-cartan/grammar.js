@@ -91,7 +91,13 @@ module.exports = grammar({
     _item_line: ($) => $._item,
 
     _item: ($) =>
-      choice($._definition, $.port_declaration, $.step_block, $.run_block),
+      choice(
+        $.screen_block,
+        $._definition,
+        $.port_declaration,
+        $.step_block,
+        $.run_block,
+      ),
 
     _definition: ($) =>
       choice(
@@ -603,6 +609,81 @@ module.exports = grammar({
         ")",
         field("arrow", "->"),
         field("result", $.type_annotation),
+      ),
+
+    // `screen size { … }` or `screen [w, h] { … }` binds the drawable size.
+    screen_block: ($) =>
+      seq(
+        token("screen"),
+        field("size", choice($.identifier, $.list_pattern)),
+        field("body", $.screen_body),
+      ),
+
+    // Private State, locals and at most one handler precede a final expression.
+    screen_body: ($) =>
+      seq(
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            choice(
+              $.screen_state,
+              $.handle_block,
+              $.local,
+              $.write,
+              $._expression,
+            ),
+            repeat(
+              seq(
+                repeat1(choice(",", $._newline)),
+                choice(
+                  $.screen_state,
+                  $.handle_block,
+                  $.local,
+                  $.write,
+                  $._expression,
+                ),
+              ),
+            ),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
+      ),
+
+    // `state x = e` inside a screen.
+    screen_state: ($) =>
+      seq(
+        field("kind", "state"),
+        field("name", $.identifier),
+        optional(seq(":", field("type", $.type_annotation))),
+        "=",
+        field("value", $._expression),
+      ),
+
+    // `handle e { … }` binds one input event.
+    handle_block: ($) =>
+      seq(
+        token("handle"),
+        field("event", $.identifier),
+        field("body", $.handle_body),
+      ),
+
+    // An input handler's locals and writes in source order.
+    handle_body: ($) =>
+      seq(
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            choice($.local, $.write),
+            repeat(
+              seq(repeat1(choice(",", $._newline)), choice($.local, $.write)),
+            ),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
       ),
 
     // `step { p <- e, … }` declares an unconditional update, and
@@ -2706,8 +2787,9 @@ module.exports = grammar({
 
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
-    // The introducer of a child handler can also be a name.
-    identifier: ($) => choice($._word, token("on")),
+    // The introducers of screens and handlers can also be names.
+    identifier: ($) =>
+      choice($._word, token("on"), token("screen"), token("handle")),
 
     // the fractional part takes at least one digit, so the dots of
     // `0..10` belong to the range and not to the number; `1.0` is the

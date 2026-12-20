@@ -161,7 +161,7 @@ fn contextual(word: &str) -> Rule {
     seq(vec![
         ahead(Rule::Pat(p::seq(vec![
             p::text(word),
-            p::class(" \t\n\r", &[]),
+            p::class(" \t\n\r[", &[]),
         ]))),
         token(Rule::from(word)),
         nl(),
@@ -183,6 +183,17 @@ fn items(r: Rule) -> Rule {
             repeat(seq(vec![repeat1(sep()), r])),
             repeat(sep()),
         ])),
+    ])
+}
+
+fn port(kind: &str) -> Rule {
+    seq(vec![
+        field("kind", kind),
+        field("name", sym("identifier")),
+        optional(seq(vec![":".into(), field("type", sym("type_annotation"))])),
+        expecting("=", Stated::PortValue.label()),
+        nl(),
+        field("value", expr()),
     ])
 }
 
@@ -778,6 +789,7 @@ fn build() -> Grammar {
                 "_item",
                 "",
                 choice(vec![
+                    sym("screen_block"),
                     sym("_definition"),
                     sym("port_declaration"),
                     sym("step_block"),
@@ -871,19 +883,7 @@ fn build() -> Grammar {
                  `state x: Vector<Real, 2>|None = vec(0, 0)`, and its value is\n\
                  held to it. What a default or an initializer may read, analysis\n\
                  states.",
-                {
-                    let port = |kind: &str| {
-                        vec![
-                            field("kind", kind),
-                            field("name", sym("identifier")),
-                            optional(seq(vec![":".into(), field("type", sym("type_annotation"))])),
-                            expecting("=", Stated::PortValue.label()),
-                            nl(),
-                            field("value", expr()),
-                        ]
-                    };
-                    choice(vec![seq(port(PARAM)), seq(port("state"))])
-                },
+                choice(vec![port(PARAM), port("state")]),
             ),
             def(
                 "fiber_declaration",
@@ -1250,6 +1250,53 @@ fn build() -> Grammar {
                     ")".into(),
                     field("arrow", "->"),
                     field("result", sym("type_annotation")),
+                ]),
+            ),
+            def(
+                "screen_block",
+                "`screen size { … }` or `screen [w, h] { … }` binds the drawable size.",
+                seq(vec![
+                    contextual("screen"),
+                    field("size", choice(vec![sym("identifier"), sym("list_pattern")])),
+                    nl(),
+                    field("body", sym("screen_body")),
+                ]),
+            ),
+            def(
+                "screen_body",
+                "Private State, locals and at most one handler precede a final expression.",
+                seq(vec![
+                    "{".into(),
+                    items(choice(vec![
+                        sym("screen_state"),
+                        sym("handle_block"),
+                        sym("local"),
+                        // Refuse a misplaced write as such during normalization.
+                        // Otherwise `x <- 1` reads as `x < -1`.
+                        sym("write"),
+                        expr(),
+                    ])),
+                    "}".into(),
+                ]),
+            ),
+            def("screen_state", "`state x = e` inside a screen.", port("state")),
+            def(
+                "handle_block",
+                "`handle e { … }` binds one input event.",
+                seq(vec![
+                    contextual("handle"),
+                    field("event", sym("identifier")),
+                    nl(),
+                    field("body", sym("handle_body")),
+                ]),
+            ),
+            def(
+                "handle_body",
+                "An input handler's locals and writes in source order.",
+                seq(vec![
+                    "{".into(),
+                    items(choice(vec![sym("local"), sym("write")])),
+                    "}".into(),
                 ]),
             ),
             def(
@@ -2465,8 +2512,13 @@ fn build() -> Grammar {
             def("_word", "", Rule::Pat(word)),
             def(
                 "identifier",
-                "The introducer of a child handler can also be a name.",
-                choice(vec![sym("_word"), token(Rule::from("on"))]),
+                "The introducers of screens and handlers can also be names.",
+                choice(vec![
+                    sym("_word"),
+                    token(Rule::from("on")),
+                    token(Rule::from("screen")),
+                    token(Rule::from("handle")),
+                ]),
             ),
             def(
                 "number",

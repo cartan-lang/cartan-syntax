@@ -65,6 +65,7 @@ pub enum ItemKind {
     Protocol(Protocol),
     Function(Function),
     Step(Step),
+    Screen(Screen),
     Run(Run),
 }
 
@@ -82,7 +83,7 @@ impl Item {
             Sum(sum) | SumKind(sum) => &sum.name,
             Struct(shape) => &shape.name,
             Protocol(protocol) => &protocol.name,
-            Use(_) | Step(_) | Run(_) => return Vec::new(),
+            Use(_) | Step(_) | Screen(_) | Run(_) => return Vec::new(),
         }]
     }
 }
@@ -343,6 +344,35 @@ pub enum SignaturePosition {
     SumPayload,
     /// A payload-kind match arm head.
     MatchPayload,
+}
+
+/// An anonymous screen. Its size pattern binds the dimensions inside
+/// the braces. The result follows every declaration and handler.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Screen {
+    pub size: Pattern,
+    pub items: Vec<ScreenItem>,
+    pub result: Expr,
+    pub body_span: Span,
+}
+
+/// Items before the screen's final expression, in source order.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub enum ScreenItem {
+    State(StateDeclaration),
+    Local(Local),
+    Handle(Handler),
+}
+
+/// `handle e { … }` binds an event for the locals and writes in its body.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Handler {
+    pub event: Name,
+    pub body: Body,
+    pub span: Span,
 }
 
 /// A `step { ... }` block containing unconditional writes, or a final step
