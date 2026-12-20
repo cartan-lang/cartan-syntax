@@ -346,12 +346,13 @@ pub enum SignaturePosition {
     MatchPayload,
 }
 
-/// An anonymous screen. Its size pattern binds the dimensions inside
+/// An anonymous screen binds its dimensions and optional clock inside
 /// the braces. The result follows every declaration and handler.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Screen {
     pub size: Pattern,
+    pub time: Option<Name>,
     pub items: Vec<ScreenItem>,
     pub result: Expr,
     pub body_span: Span,

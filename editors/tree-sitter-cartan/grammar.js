@@ -610,11 +610,12 @@ module.exports = grammar({
         field("result", $.type_annotation),
       ),
 
-    // `screen size { … }` or `screen [w, h] { … }` binds the drawable size.
+    // `screen size { … }` or `screen [w, h] at t { … }` binds the drawable size and optionally the time.
     screen_block: ($) =>
       seq(
         token("screen"),
         field("size", choice($.identifier, $.list_pattern)),
+        optional(seq(token("at"), field("time", $.identifier))),
         field("body", $.screen_body),
       ),
 
@@ -2748,8 +2749,9 @@ module.exports = grammar({
 
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
-    // The introducers of screens and handlers can also be names.
-    identifier: ($) => choice($._word, token("screen"), token("handle")),
+    // The words introducing screens, clocks and handlers can also be names.
+    identifier: ($) =>
+      choice($._word, token("screen"), token("at"), token("handle")),
 
     // the fractional part takes at least one digit, so the dots of
     // `0..10` belong to the range and not to the number; `1.0` is the

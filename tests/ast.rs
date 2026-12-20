@@ -4753,11 +4753,11 @@ fn a_step_body_refuses_items_outside_its_forms() {
 #[test]
 fn a_screen_keeps_the_handler_between_its_shared_and_paint_locals() {
     use ScreenItem::*;
-    let source = "screen [w, h] {
+    let source = "screen [w, h] at t {
         state n: Int = 0
         b := box(w, h)
         handle e { d := hit(b, e), n <- n + d }
-        c := color(n)
+        c := color(n, t)
         paint(b, c)
     }";
     let parsed = document(source);
@@ -4766,6 +4766,9 @@ fn a_screen_keeps_the_handler_between_its_shared_and_paint_locals() {
         panic!()
     };
     assert_eq!(spelled(source, screen.size.span), "[w, h]");
+    let time = screen.time.as_ref().unwrap();
+    assert_eq!(time.text, "t");
+    assert_eq!(spelled(source, time.span), "t");
     let [State(state), Local(_), Handle(handler), Local(_)] = screen.items.as_slice() else {
         panic!()
     };
@@ -4797,6 +4800,7 @@ fn a_screen_has_one_final_value_and_at_most_one_handler() {
         ));
     }
     for source in [
+        "screen size at [t] { size }",
         "screen size { handle e { size }, size }",
         "module x { screen size { size } }",
     ] {

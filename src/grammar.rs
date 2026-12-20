@@ -1252,10 +1252,11 @@ fn build() -> Grammar {
             ),
             def(
                 "screen_block",
-                "`screen size { … }` or `screen [w, h] { … }` binds the drawable size.",
+                "`screen size { … }` or `screen [w, h] at t { … }` binds the drawable size and optionally the time.",
                 seq(vec![
                     contextual("screen"),
                     field("size", choice(vec![sym("identifier"), sym("list_pattern")])),
+                    optional(seq(vec![contextual("at"), field("time", sym("identifier"))])),
                     nl(),
                     field("body", sym("screen_body")),
                 ]),
@@ -2474,10 +2475,11 @@ fn build() -> Grammar {
             def("_word", "", Rule::Pat(word)),
             def(
                 "identifier",
-                "The introducers of screens and handlers can also be names.",
+                "The words introducing screens, clocks and handlers can also be names.",
                 choice(vec![
                     sym("_word"),
                     token(Rule::from("screen")),
+                    token(Rule::from("at")),
                     token(Rule::from("handle")),
                 ]),
             ),

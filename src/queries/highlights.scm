@@ -75,6 +75,9 @@
   name: (identifier) @variable.special)
 (screen_block
   "screen" @keyword)
+(screen_block
+  "at" @keyword
+  time: (identifier) @variable.parameter)
 (handle_block
   "handle" @keyword
   event: (identifier) @variable.parameter)

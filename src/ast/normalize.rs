@@ -650,7 +650,7 @@ impl Reader<'_> {
     }
 
     fn screen(&self, node: &Node) -> Result<Screen> {
-        shape(node, &["size", "body"], &[])?;
+        shape(node, &["size", "time", "body"], &[])?;
         let body = field(node, "body")?;
         let mut items = Vec::new();
         let mut handler = false;
@@ -682,6 +682,7 @@ impl Reader<'_> {
         }
         Ok(Screen {
             size: self.pattern(field(node, "size")?)?,
+            time: node.child("time").map(|time| self.name(time)).transpose()?,
             items,
             result: result
                 .ok_or_else(|| form(body, FormDiagnosticKind::BodyResultCount { found: 0 }))?,

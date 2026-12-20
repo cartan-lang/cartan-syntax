@@ -9159,6 +9159,16 @@
             "named": true
           }
         ]
+      },
+      "time": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
       }
     }
   },
@@ -12101,6 +12111,10 @@
   },
   {
     "type": "and",
+    "named": false
+  },
+  {
+    "type": "at",
     "named": false
   },
   {
