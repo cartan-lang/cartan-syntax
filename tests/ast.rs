@@ -114,10 +114,6 @@ fn assert_body_spans(source: &str, body: &Body) {
                 assert_pattern_spans(source, &local.pattern);
                 assert_expr_spans(source, &local.value);
             }
-            BodyItem::State(state) => {
-                assert_name_span(source, &state.name);
-                assert_expr_spans(source, &state.initializer);
-            }
             BodyItem::Write(write) => {
                 assert_name_span(source, &write.target);
                 assert_expr_spans(source, &write.value);
@@ -339,16 +335,7 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
             assert_expr_spans(source, target);
             assert_expr_spans(source, settings);
         }
-        ExprKind::Body(body) | ExprKind::Block(body) => assert_body_spans(source, body),
-        ExprKind::On {
-            child,
-            binding,
-            body,
-        } => {
-            assert_expr_spans(source, child);
-            assert_name_span(source, binding);
-            assert_body_spans(source, body);
-        }
+        ExprKind::Body(body) => assert_body_spans(source, body),
         ExprKind::For(comprehension) | ExprKind::Each(comprehension) => {
             assert_pattern_spans(source, &comprehension.binder);
             assert_expr_spans(source, &comprehension.collection);
@@ -575,51 +562,6 @@ fn preserves_annotations_site_patterns_and_source_spelling() {
     };
     // Unknown types and machine-nonfinite numeric values are analysis concerns.
     assert_eq!(binding.value.kind, ExprKind::Number("1e99".into()));
-}
-
-#[test]
-fn block_responses_distinguish_a_write_silence_and_an_explicit_none() {
-    let expr = expression(
-        "block {
-        state x: Real|None := none
-        on child(x) as v { x <- v }
-        match local(e) { Up(p) { x <- p::x, none }, else {} }
-    }",
-    );
-    let ExprKind::Block(block) = expr.kind else {
-        panic!()
-    };
-    let [BodyItem::State(state), BodyItem::Result(on), BodyItem::Result(event)] = &block.items[..]
-    else {
-        panic!()
-    };
-    assert!(state.annotation.is_some());
-    let ExprKind::On { binding, body, .. } = &on.kind else {
-        panic!()
-    };
-    assert_eq!(binding.text, "v");
-    assert!(matches!(&body.items[..], [BodyItem::Write(_)]));
-    let ExprKind::Match(m) = &event.kind else {
-        panic!()
-    };
-    let ExprKind::Body(up) = &m.arms[0].body.kind else {
-        panic!()
-    };
-    assert!(matches!(
-        &up.items[..],
-        [
-            BodyItem::Write(_),
-            BodyItem::Result(Expr {
-                kind: ExprKind::None,
-                ..
-            })
-        ]
-    ));
-    assert!(
-        matches!(&m.otherwise.as_ref().unwrap().body.kind, ExprKind::Body(b) if b.items.is_empty())
-    );
-    assert!(ast::parse_expression("block { on x as y { y, x <- y } }").is_err());
-    assert!(ast::parse_expression("match e { Up(p) { x <- p }, else {} }").is_err());
 }
 
 #[test]

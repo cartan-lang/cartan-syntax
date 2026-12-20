@@ -644,8 +644,6 @@ fn build() -> Grammar {
             // A texture's body is either a braced body or an expression,
             // and the closing paren can share a newline with the caller.
             vec!["texture_expression".into(), "_expression".into()],
-            // `on` can also begin an ordinary call or name a value.
-            vec!["on_expression".into(), "identifier".into()],
             // an open range's end may be a brace in the text, and the
             // header's body is one too: the interpreter reads no brace
             // there, and the parse that leaves the header a body stands.
@@ -1442,21 +1440,6 @@ fn build() -> Grammar {
             ),
             // ---- expressions -------------------------------------------
             def(
-                "on_expression",
-                "`on child(x) as value { ... }` places a child and consumes its public results.",
-                seq(vec![
-                    contextual("on"),
-                    field("child", choice(vec![
-                        sym("call_expression"),
-                        sym("qualified_identifier"),
-                        sym("identifier"),
-                    ])),
-                    contextual("as"),
-                    field("binding", sym("identifier")),
-                    field("body", sym("body")),
-                ]),
-            ),
-            def(
                 "function_expression",
                 "`fn(x: Real) { gain * x }` — a function expression with the same
                  parameters as a named equation and a braced value body.",
@@ -2226,7 +2209,7 @@ fn build() -> Grammar {
                  be an open range, as in `[.., 0..n]`",
                 seq(vec![
                     "[".into(),
-                    items(choice(vec![sym("open_range"), sym("on_expression"), expr()])),
+                    items(choice(vec![sym("open_range"), expr()])),
                     "]".into(),
                 ]),
             ),
@@ -2321,13 +2304,7 @@ fn build() -> Grammar {
                  writes. The enclosing construct determines which items it accepts.",
                 seq(vec![
                     "{".into(),
-                    items(choice(vec![
-                        sym("local"),
-                        sym("state_local"),
-                        sym("write"),
-                        sym("on_expression"),
-                        expr(),
-                    ])),
+                    items(choice(vec![sym("local"), sym("write"), expr()])),
                     "}".into(),
                 ]),
             ),
@@ -2347,21 +2324,6 @@ fn build() -> Grammar {
                  stated after it, `(rho, _, pre): Primitive := p`\n\
                 .",
                 local(expr()),
-            ),
-            def(
-                "state_local",
-                "`state name := expr` — a local transient port, declared inside a\n\
-                 block or a function body. It states an\n\
-                 optional fiber after `:` as every other binding site does\n\
-                .",
-                seq(vec![
-                    "state".into(),
-                    field("name", sym("identifier")),
-                    optional(seq(vec![":".into(), field("type", sym("type_annotation"))])),
-                    expecting(":=", Stated::StateLocal.label()),
-                    nl(),
-                    field("value", expr()),
-                ]),
             ),
             def(
                 "write",
@@ -2515,7 +2477,6 @@ fn build() -> Grammar {
                 "The introducers of screens and handlers can also be names.",
                 choice(vec![
                     sym("_word"),
-                    token(Rule::from("on")),
                     token(Rule::from("screen")),
                     token(Rule::from("handle")),
                 ]),

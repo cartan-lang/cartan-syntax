@@ -157,7 +157,3 @@
   event: (identifier) @variable.parameter)
 (parameter
   name: (identifier) @variable.parameter)
-(on_expression
-  ["on" "as"] @keyword)
-(on_expression
-  binding: (identifier) @variable.parameter)

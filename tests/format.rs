@@ -11,16 +11,8 @@ fn formats(source: &str, expected: &str) {
 #[test]
 fn a_screen_indents_its_handler_and_keeps_call_syntax() {
     formats(
-        "screen[w,h]{\nstate x:Int=0\nhandle e{\nd:=delta(e)\nx<-x+d\n}\nhandle(w,h,x)\n}",
-        "screen [w, h] {\n    state x: Int = 0\n    handle e {\n        d := delta(e)\n        x <- x + d\n    }\n    handle(w, h, x)\n}",
-    );
-}
-
-#[test]
-fn a_block_preserves_response_order_and_ordinary_names() {
-    formats(
-        "w(on,e)=block {on f(on,e) as v{a<-v,v},match local(e){Up(p){a<-p::x},else{}}}",
-        "w(on, e) = block { on f(on, e) as v { a <- v, v }, match local(e) { Up(p) { a <- p::x }, else {} } }",
+        "screen[w,h]{\nstate x:Bool=false\nhandle e{\nd:=delta(e)\nx<-d< -1\n}\nhandle(w,h,x)\n}",
+        "screen [w, h] {\n    state x: Bool = false\n    handle e {\n        d := delta(e)\n        x <- d < -1\n    }\n    handle(w, h, x)\n}",
     );
 }
 

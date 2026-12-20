@@ -64,8 +64,7 @@ The source constructs are:
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
 | Patterns | Name, wildcard, list, positional site pattern with its enclosing annotation retained, constructor, named components and brace entries, all nesting. |
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, configurable constructor/application, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
-| Value body | Locals, private State declarations and exactly one result in source order. The result can appear anywhere in the body. |
-| Block | `block { … }` keeps children and event matches in order. `on child as v { … }` retains a child name or call, a binding and a response body. |
+| Value body | Locals and exactly one result in source order. The result can appear anywhere in the body. |
 | Screen | `ItemKind::Screen` retains a size pattern, ordered private declarations, locals and an optional handler, followed by one result expression. |
 | Update block | `ItemKind::Step` for `step { ... }` with the braced body span: ordered writes, or locals and one step `match` whose arms hold writes, locals and commands, preserving names, values, patterns and spans. |
 
@@ -736,14 +735,6 @@ continues the line above as the binary operator, so a sum or difference may be
 written one term to a line; a sign written against its operand begins a fresh
 item, so `[1\n -2\n 3]` keeps three items and `[1\n + 2]` is the one item
 `1 + 2`.
-
-In a value body or a block, `state x := initial` is a `BodyItem::State`.
-A direct match in an `ExprKind::Block` has response bodies for its arms,
-as does the consumer in `ExprKind::On`. A response can contain locals
-and writes followed by at most one result. The tree distinguishes an
-empty response from one returning `none`. The same match in a value
-expression still requires one result per arm. The words `block`, `on`
-and `as` remain ordinary identifiers outside these forms.
 
 Only the value annotations described above, the imports above,
 and the listed expression forms are normalized. General `fold`,

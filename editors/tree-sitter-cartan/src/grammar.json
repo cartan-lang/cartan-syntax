@@ -3128,62 +3128,6 @@
         }
       ]
     },
-    "on_expression": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "TOKEN",
-          "content": {
-            "type": "STRING",
-            "value": "on"
-          }
-        },
-        {
-          "type": "FIELD",
-          "name": "child",
-          "content": {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "call_expression"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "qualified_identifier"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "identifier"
-              }
-            ]
-          }
-        },
-        {
-          "type": "TOKEN",
-          "content": {
-            "type": "STRING",
-            "value": "as"
-          }
-        },
-        {
-          "type": "FIELD",
-          "name": "binding",
-          "content": {
-            "type": "SYMBOL",
-            "name": "identifier"
-          }
-        },
-        {
-          "type": "FIELD",
-          "name": "body",
-          "content": {
-            "type": "SYMBOL",
-            "name": "body"
-          }
-        }
-      ]
-    },
     "function_expression": {
       "type": "SEQ",
       "members": [
@@ -9529,10 +9473,6 @@
                     },
                     {
                       "type": "SYMBOL",
-                      "name": "on_expression"
-                    },
-                    {
-                      "type": "SYMBOL",
                       "name": "_expression"
                     }
                   ]
@@ -9564,10 +9504,6 @@
                           {
                             "type": "SYMBOL",
                             "name": "open_range"
-                          },
-                          {
-                            "type": "SYMBOL",
-                            "name": "on_expression"
                           },
                           {
                             "type": "SYMBOL",
@@ -9900,15 +9836,7 @@
                     },
                     {
                       "type": "SYMBOL",
-                      "name": "state_local"
-                    },
-                    {
-                      "type": "SYMBOL",
                       "name": "write"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "on_expression"
                     },
                     {
                       "type": "SYMBOL",
@@ -9946,15 +9874,7 @@
                           },
                           {
                             "type": "SYMBOL",
-                            "name": "state_local"
-                          },
-                          {
-                            "type": "SYMBOL",
                             "name": "write"
-                          },
-                          {
-                            "type": "SYMBOL",
-                            "name": "on_expression"
                           },
                           {
                             "type": "SYMBOL",
@@ -10086,60 +10006,6 @@
                   ]
                 }
               ]
-            }
-          ]
-        },
-        {
-          "type": "STRING",
-          "value": ":="
-        },
-        {
-          "type": "FIELD",
-          "name": "value",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_expression"
-          }
-        }
-      ]
-    },
-    "state_local": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "state"
-        },
-        {
-          "type": "FIELD",
-          "name": "name",
-          "content": {
-            "type": "SYMBOL",
-            "name": "identifier"
-          }
-        },
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SEQ",
-              "members": [
-                {
-                  "type": "STRING",
-                  "value": ":"
-                },
-                {
-                  "type": "FIELD",
-                  "name": "type",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "type_annotation"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "BLANK"
             }
           ]
         },
@@ -10543,13 +10409,6 @@
           "type": "TOKEN",
           "content": {
             "type": "STRING",
-            "value": "on"
-          }
-        },
-        {
-          "type": "TOKEN",
-          "content": {
-            "type": "STRING",
             "value": "screen"
           }
         },
@@ -10705,10 +10564,6 @@
     [
       "texture_expression",
       "_expression"
-    ],
-    [
-      "on_expression",
-      "identifier"
     ],
     [
       "range_from_header",

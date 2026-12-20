@@ -196,8 +196,6 @@ pub enum Rule {
     StepElse,
     /// A `tap` with no braced writes.
     TapBody,
-    /// A `state` local with no `:=`.
-    StateLocal,
     /// A tagged literal's hole holding no expression.
     TemplateHole,
     /// A tagged literal's hole with no closing `}`.
@@ -239,7 +237,6 @@ impl Rule {
         Rule::ArmBody,
         Rule::StepElse,
         Rule::TapBody,
-        Rule::StateLocal,
         Rule::TemplateHole,
         Rule::TemplateClose,
     ];

@@ -51,7 +51,6 @@ module.exports = grammar({
 
   conflicts: ($) => [
     [$.texture_expression, $._expression],
-    [$.on_expression, $.identifier],
     [$.range_from_header, $.header_open_range],
     [$.range_to_header, $.header_open_range],
     [$._config_atom, $._expression],
@@ -828,19 +827,6 @@ module.exports = grammar({
         ":",
         field("name", $.identifier),
         optional(field("argument", $._expression_unconfigured)),
-      ),
-
-    // `on child(x) as value { ... }` places a child and consumes its public results.
-    on_expression: ($) =>
-      seq(
-        token("on"),
-        field(
-          "child",
-          choice($.call_expression, $.qualified_identifier, $.identifier),
-        ),
-        token("as"),
-        field("binding", $.identifier),
-        field("body", $.body),
       ),
 
     // `fn(x: Real) { gain * x }` — a function expression with the same
@@ -2502,11 +2488,11 @@ module.exports = grammar({
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice($.open_range, $.on_expression, $._expression),
+            choice($.open_range, $._expression),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice($.open_range, $.on_expression, $._expression),
+                choice($.open_range, $._expression),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -2588,23 +2574,11 @@ module.exports = grammar({
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice(
-              $.local,
-              $.state_local,
-              $.write,
-              $.on_expression,
-              $._expression,
-            ),
+            choice($.local, $.write, $._expression),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice(
-                  $.local,
-                  $.state_local,
-                  $.write,
-                  $.on_expression,
-                  $._expression,
-                ),
+                choice($.local, $.write, $._expression),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -2642,19 +2616,6 @@ module.exports = grammar({
             ),
           ),
         ),
-        ":=",
-        field("value", $._expression),
-      ),
-
-    // `state name := expr` — a local transient port, declared inside a
-    // block or a function body. It states an
-    // optional fiber after `:` as every other binding site does
-    // .
-    state_local: ($) =>
-      seq(
-        "state",
-        field("name", $.identifier),
-        optional(seq(":", field("type", $.type_annotation))),
         ":=",
         field("value", $._expression),
       ),
@@ -2788,8 +2749,7 @@ module.exports = grammar({
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
     // The introducers of screens and handlers can also be names.
-    identifier: ($) =>
-      choice($._word, token("on"), token("screen"), token("handle")),
+    identifier: ($) => choice($._word, token("screen"), token("handle")),
 
     // the fractional part takes at least one digit, so the dots of
     // `0..10` belong to the range and not to the number; `1.0` is the
