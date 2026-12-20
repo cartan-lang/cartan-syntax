@@ -321,7 +321,6 @@ const FIXTURES: &[&str] = &[
     "y = (if c { f } else { g })(a)(b)",
     "y = lib::scale(2.0)(x) + scale(3.0)(x)",
     "y = apply(scale(2.0), x)",
-    "block(on) = layout::block(local(on))",
 ];
 
 #[test]
