@@ -610,7 +610,7 @@ module.exports = grammar({
         field("body", $.screen_body),
       ),
 
-    // Private State, locals, one optional handler and one optional step precede a final expression.
+    // Window settings, private State, locals, one optional handler and one optional step precede a final expression.
     screen_body: ($) =>
       seq(
         "{",
@@ -618,6 +618,7 @@ module.exports = grammar({
         optional(
           seq(
             choice(
+              $.screen_window,
               $.screen_state,
               $.handle_block,
               $.screen_step,
@@ -629,6 +630,7 @@ module.exports = grammar({
               seq(
                 repeat1(choice(",", $._newline)),
                 choice(
+                  $.screen_window,
                   $.screen_state,
                   $.handle_block,
                   $.screen_step,
@@ -643,6 +645,9 @@ module.exports = grammar({
         ),
         "}",
       ),
+
+    // `window { … }` supplies the screen's window settings.
+    screen_window: ($) => seq(token("window"), field("value", $.map)),
 
     // `state x = e` inside a screen.
     screen_state: ($) =>
@@ -1906,12 +1911,13 @@ module.exports = grammar({
 
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
-    // The words introducing screens, clocks, handlers and periods can also be names.
+    // The words introducing screens, clocks, windows, handlers and periods can also be names.
     identifier: ($) =>
       choice(
         $._word,
         token("screen"),
         token("at"),
+        token("window"),
         token("handle"),
         token("every"),
       ),

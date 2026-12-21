@@ -7078,6 +7078,10 @@
           "named": true
         },
         {
+          "type": "screen_window",
+          "named": true
+        },
+        {
           "type": "string",
           "named": true
         },
@@ -7599,6 +7603,22 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "screen_window",
+    "named": true,
+    "fields": {
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "map",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -9740,6 +9760,10 @@
   },
   {
     "type": "while",
+    "named": false
+  },
+  {
+    "type": "window",
     "named": false
   },
   {

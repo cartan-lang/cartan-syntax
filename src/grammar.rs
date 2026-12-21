@@ -150,7 +150,7 @@ fn contextual(word: &str) -> Rule {
     seq(vec![
         ahead(Rule::Pat(p::seq(vec![
             p::text(word),
-            p::class(" \t\n\r[", &[]),
+            p::class(" \t\n\r[{", &[]),
         ]))),
         token(Rule::from(word)),
         nl(),
@@ -1171,10 +1171,11 @@ fn build() -> Grammar {
             ),
             def(
                 "screen_body",
-                "Private State, locals, one optional handler and one optional step precede a final expression.",
+                "Window settings, private State, locals, one optional handler and one optional step precede a final expression.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![
+                        sym("screen_window"),
                         sym("screen_state"),
                         sym("handle_block"),
                         sym("screen_step"),
@@ -1186,6 +1187,11 @@ fn build() -> Grammar {
                     ])),
                     "}".into(),
                 ]),
+            ),
+            def(
+                "screen_window",
+                "`window { … }` supplies the screen's window settings.",
+                seq(vec![contextual("window"), field("value", sym("map"))]),
             ),
             def("screen_state", "`state x = e` inside a screen.", port("state")),
             def(
@@ -2223,11 +2229,12 @@ fn build() -> Grammar {
             def("_word", "", Rule::Pat(word)),
             def(
                 "identifier",
-                "The words introducing screens, clocks, handlers and periods can also be names.",
+                "The words introducing screens, clocks, windows, handlers and periods can also be names.",
                 choice(vec![
                     sym("_word"),
                     token(Rule::from("screen")),
                     token(Rule::from("at")),
+                    token(Rule::from("window")),
                     token(Rule::from("handle")),
                     token(Rule::from("every")),
                 ]),

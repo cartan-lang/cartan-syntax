@@ -73,6 +73,8 @@
   name: (identifier) @variable.special)
 (screen_state
   name: (identifier) @variable.special)
+(screen_window
+  "window" @keyword)
 (screen_block
   "screen" @keyword)
 (screen_block

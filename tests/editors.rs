@@ -157,6 +157,8 @@ const FIXTURES: &[&str] = &[
     "screen size { step every 1 / 120 { x <- y }, size }",
     "at(x) = x\nscreen size at t { at(t) }",
     "screen size { handle(size) }",
+    "window(x) = x\nscreen size { window {initial: size}, window(size) }",
+    "screen size { window := size\nwindow{initial: window\nmin: [1, 1]}\nwindow\n}",
     "screen(x) = x\nhandle(x) = screen(x)\nscreen size { handle := size, screen(handle) }",
     "module hydro { module euler { f(x) = x }, use euler::* }",
     "use { hydro::euler::{a, b}, hydro::f, tools }",

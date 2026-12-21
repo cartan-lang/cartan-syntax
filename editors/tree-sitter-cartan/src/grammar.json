@@ -2233,6 +2233,10 @@
                   "members": [
                     {
                       "type": "SYMBOL",
+                      "name": "screen_window"
+                    },
+                    {
+                      "type": "SYMBOL",
                       "name": "screen_state"
                     },
                     {
@@ -2281,6 +2285,10 @@
                       {
                         "type": "CHOICE",
                         "members": [
+                          {
+                            "type": "SYMBOL",
+                            "name": "screen_window"
+                          },
                           {
                             "type": "SYMBOL",
                             "name": "screen_state"
@@ -2336,6 +2344,26 @@
         {
           "type": "STRING",
           "value": "}"
+        }
+      ]
+    },
+    "screen_window": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "window"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "map"
+          }
         }
       ]
     },
@@ -7413,6 +7441,13 @@
           "content": {
             "type": "STRING",
             "value": "at"
+          }
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "window"
           }
         },
         {

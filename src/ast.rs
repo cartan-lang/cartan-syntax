@@ -362,6 +362,7 @@ pub struct Screen {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum ScreenItem {
+    Window(Expr),
     State(StateDeclaration),
     Local(Local),
     Handle(Handler),

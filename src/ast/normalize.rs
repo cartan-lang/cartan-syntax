@@ -661,6 +661,10 @@ impl Reader<'_> {
                 return Err(unsupported(child));
             }
             items.push(match child.kind.as_str() {
+                "screen_window" => {
+                    shape(child, &["value"], &[])?;
+                    ScreenItem::Window(self.expr(field(child, "value")?)?)
+                }
                 "screen_state" => ScreenItem::State(self.state(child)?),
                 "local" => ScreenItem::Local(self.local(child)?),
                 "handle_block" if !handler => {

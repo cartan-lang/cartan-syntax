@@ -465,16 +465,19 @@ result meets and selected-arm demand are analysis checks; an empty or else-only
 `screen size { … }` binds one name and `screen [w, h] { … }` destructures
 the size. Either size pattern can be followed by `at t`. `Screen.time`
 holds the clock name when present. The screen introduces no document name.
-Its `ScreenItem` values retain `state x = e` declarations, `:=` locals,
-at most one `handle e { … }` and at most one `step every dt { … }`
-in source order. The handler binds one event name. The step keeps
+Its `ScreenItem` values retain `window { … }` settings, `state x = e`
+declarations, `:=` locals, at most one `handle e { … }` and at most one
+`step every dt { … }` in source order. `ScreenItem::Window` holds the
+ordinary brace literal (`ExprKind::Map`), with its span covering the
+braces. Analysis checks the fields and rejects repeated window declarations.
+The handler binds one event name. The step keeps
 its period expression and an optional guard, as in
 `step every dt while active { … }`. Both bodies hold only locals and
 `<-` writes. The screen's final expression is its result.
 
 Screens stand at document level. Analysis checks their count, the size
-pattern's shape, write targets and result kind. `screen`, `at`, `handle` and `every`
-remain ordinary names in equations and calls.
+pattern's shape, write targets and result kind. `screen`, `at`, `window`,
+`handle` and `every` remain ordinary names in equations and calls.
 
 ## Update blocks
 

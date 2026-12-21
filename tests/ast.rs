@@ -4585,6 +4585,25 @@ fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
 }
 
 #[test]
+fn a_screen_keeps_window_literals_in_order_for_analysis() {
+    use ScreenItem::Window;
+    let source =
+        r#"screen size { window {title: f"Page {page}"}, window {min: [480, 270]}, size }"#;
+    let parsed = document(source);
+    let ItemKind::Screen(screen) = &parsed.items[0].kind else {
+        panic!()
+    };
+    let [Window(first), Window(second)] = screen.items.as_slice() else {
+        panic!()
+    };
+    let ExprKind::Map(entries) = &first.kind else {
+        panic!()
+    };
+    assert!(matches!(entries[0].value.kind, ExprKind::Template(_)));
+    assert_eq!(spelled(source, second.span), "{min: [480, 270]}");
+}
+
+#[test]
 fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     assert_eq!(
         form_error("screen size { state n = 1 }").0,
@@ -4596,6 +4615,7 @@ fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     ));
     for source in [
         "screen size { size\nx := 1 }",
+        "screen size { size\nwindow {} }",
         "screen size { handle e {}, handle e {}, size }",
         "screen size { step every a {}, step every b {}, size }",
     ] {
@@ -4606,6 +4626,9 @@ fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     }
     for source in [
         "screen size at [t] { size }",
+        "screen size { window = {}, size }",
+        "screen size { handle e { window {} }, size }",
+        "window {}",
         "screen size { handle e { size }, size }",
         "screen size { step every dt { size }, size }",
         "screen size { step { n <- 1 }, size }",
