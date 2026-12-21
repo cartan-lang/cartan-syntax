@@ -66,6 +66,7 @@ pub enum ItemKind {
     Function(Function),
     Step(Step),
     Screen(Screen),
+    Terminal(Terminal),
     Run(Run),
 }
 
@@ -83,7 +84,7 @@ impl Item {
             Sum(sum) | SumKind(sum) => &sum.name,
             Struct(shape) => &shape.name,
             Protocol(protocol) => &protocol.name,
-            Use(_) | Step(_) | Screen(_) | Run(_) => return Vec::new(),
+            Use(_) | Step(_) | Screen(_) | Terminal(_) | Run(_) => return Vec::new(),
         }]
     }
 }
@@ -344,6 +345,13 @@ pub enum SignaturePosition {
     SumPayload,
     /// A payload-kind match arm head.
     MatchPayload,
+}
+
+/// An anonymous terminal at document level.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Terminal {
+    pub body: Body,
 }
 
 /// An anonymous screen binds its dimensions and optional clock inside

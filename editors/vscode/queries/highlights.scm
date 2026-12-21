@@ -151,6 +151,8 @@
   "window" @keyword)
 (screen_block
   "screen" @keyword)
+(terminal_block
+  "terminal" @keyword)
 (screen_block
   "at" @keyword
   time: (identifier) @variable.parameter)

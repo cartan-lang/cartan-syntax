@@ -83,6 +83,7 @@ module.exports = grammar({
     _item: ($) =>
       choice(
         $.screen_block,
+        $.terminal_block,
         $._definition,
         $.port_declaration,
         $.step_block,
@@ -600,6 +601,9 @@ module.exports = grammar({
         field("arrow", "->"),
         field("result", $.type_annotation),
       ),
+
+    // `terminal { … }` supplies a value body at document level.
+    terminal_block: ($) => seq(token("terminal"), field("body", $.body)),
 
     // `screen size { … }` or `screen [w, h] at t { … }` binds the drawable size and optionally the time.
     screen_block: ($) =>
@@ -1911,11 +1915,12 @@ module.exports = grammar({
 
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
-    // The words introducing screens, clocks, windows, handlers and periods can also be names.
+    // The words introducing screens, terminals, clocks, windows, handlers and periods can also be names.
     identifier: ($) =>
       choice(
         $._word,
         token("screen"),
+        token("terminal"),
         token("at"),
         token("window"),
         token("handle"),

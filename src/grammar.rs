@@ -696,6 +696,7 @@ fn build() -> Grammar {
                 "",
                 choice(vec![
                     sym("screen_block"),
+                    sym("terminal_block"),
                     sym("_definition"),
                     sym("port_declaration"),
                     sym("step_block"),
@@ -1157,6 +1158,11 @@ fn build() -> Grammar {
                     field("arrow", "->"),
                     field("result", sym("type_annotation")),
                 ]),
+            ),
+            def(
+                "terminal_block",
+                "`terminal { … }` supplies a value body at document level.",
+                seq(vec![contextual("terminal"), field("body", sym("body"))]),
             ),
             def(
                 "screen_block",
@@ -2229,10 +2235,11 @@ fn build() -> Grammar {
             def("_word", "", Rule::Pat(word)),
             def(
                 "identifier",
-                "The words introducing screens, clocks, windows, handlers and periods can also be names.",
+                "The words introducing screens, terminals, clocks, windows, handlers and periods can also be names.",
                 choice(vec![
                     sym("_word"),
                     token(Rule::from("screen")),
+                    token(Rule::from("terminal")),
                     token(Rule::from("at")),
                     token(Rule::from("window")),
                     token(Rule::from("handle")),

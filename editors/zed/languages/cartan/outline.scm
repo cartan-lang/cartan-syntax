@@ -29,3 +29,6 @@
 
 (screen_block
   "screen" @name) @item
+
+(terminal_block
+  "terminal" @name) @item

@@ -4548,6 +4548,37 @@ fn a_step_body_refuses_items_outside_its_forms() {
 }
 
 #[test]
+fn a_terminal_holds_an_ordinary_value_body_at_document_level() {
+    let parsed = document("terminal { line\nline := 1 }");
+    assert!(parsed.items[0].names().is_empty());
+    let ItemKind::Terminal(terminal) = &parsed.items[0].kind else {
+        panic!()
+    };
+    assert!(matches!(
+        terminal.body.items.as_slice(),
+        [BodyItem::Result(_), BodyItem::Local(_)]
+    ));
+    assert_eq!(
+        form_error("terminal { n := 1 }").0,
+        FormDiagnosticKind::BodyResultCount { found: 0 }
+    );
+    for source in [
+        "terminal { handle e {}, 1 }",
+        "terminal { window {}, 1 }",
+        "terminal { step every 1 {}, 1 }",
+        "module m { terminal { 1 } }",
+    ] {
+        assert!(
+            matches!(
+                ast::parse_document(source).unwrap_err().as_slice(),
+                [Error::Grammar(_), ..]
+            ),
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
     use ScreenItem::*;
     let source = "screen [w, h] at t {

@@ -68,6 +68,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "terminal_block"
+        },
+        {
+          "type": "SYMBOL",
           "name": "_definition"
         },
         {
@@ -2130,6 +2134,26 @@
           "content": {
             "type": "SYMBOL",
             "name": "type_annotation"
+          }
+        }
+      ]
+    },
+    "terminal_block": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "terminal"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "body",
+          "content": {
+            "type": "SYMBOL",
+            "name": "body"
           }
         }
       ]
@@ -7434,6 +7458,13 @@
           "content": {
             "type": "STRING",
             "value": "screen"
+          }
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "terminal"
           }
         },
         {

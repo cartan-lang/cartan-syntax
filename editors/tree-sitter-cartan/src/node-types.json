@@ -7901,6 +7901,10 @@
           "named": true
         },
         {
+          "type": "terminal_block",
+          "named": true
+        },
+        {
           "type": "use_declaration",
           "named": true
         }
@@ -8641,6 +8645,22 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "terminal_block",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "body",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -9741,6 +9761,10 @@
   {
     "type": "string",
     "named": true
+  },
+  {
+    "type": "terminal",
+    "named": false
   },
   {
     "type": "texture",

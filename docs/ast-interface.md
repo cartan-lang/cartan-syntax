@@ -64,6 +64,7 @@ The source constructs are:
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Value body | Locals and exactly one result in source order. The result can appear anywhere in the body. |
 | Screen | `ItemKind::Screen` retains a size pattern, an optional clock name, ordered private declarations, locals, an optional handler and an optional step, followed by one result expression. |
+| Terminal | `ItemKind::Terminal` holds the ordinary value body of `terminal { … }`. The word `terminal` remains a name in equations and calls. |
 | Update block | `ItemKind::Step` for `step { ... }` with the braced body span: ordered writes, or locals and one step `match` whose arms hold writes, locals and commands, preserving names, values, patterns and spans. |
 
 Operators use enums, while names and number spellings remain strings.
@@ -116,8 +117,8 @@ an initializer may read is an analysis check.
 
 A `module` is an `ItemKind::Module` with a name and an ordered list of
 items. The members share the enclosing source text and its byte offsets.
-Modules can nest and contain declarations and selections. Ports and
-`step` and `run` blocks belong to the document.
+Modules can nest and contain declarations and selections. Ports and the
+`step`, `run`, `screen` and `terminal` blocks belong to the document.
 
 `ItemKind::Use` holds one `Use` per selection in written order. A single
 selection and a one-entry `use { … }` block have the same representation.

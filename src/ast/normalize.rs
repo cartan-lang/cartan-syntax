@@ -82,6 +82,7 @@ fn declarations(
                         ItemKind::Use(_)
                         | ItemKind::Step(_)
                         | ItemKind::Screen(_)
+                        | ItemKind::Terminal(_)
                         | ItemKind::Run(_) => errors.push(misplaced(written, Some(item.span))),
                     }
                 }
@@ -618,6 +619,12 @@ impl Reader<'_> {
                 })
             }
             "screen_block" => ItemKind::Screen(self.screen(node)?),
+            "terminal_block" => {
+                shape(node, &["body"], &[])?;
+                ItemKind::Terminal(Terminal {
+                    body: self.body(field(node, "body")?)?,
+                })
+            }
             "step_block" => {
                 shape(node, &["body"], &[])?;
                 let body = field(node, "body")?;
