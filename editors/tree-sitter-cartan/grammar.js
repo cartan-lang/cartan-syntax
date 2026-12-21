@@ -602,8 +602,13 @@ module.exports = grammar({
         field("result", $.type_annotation),
       ),
 
-    // `terminal { … }` supplies a value body at document level.
-    terminal_block: ($) => seq(token("terminal"), field("body", $.body)),
+    // `terminal { … }` can bind the terminal size, as in `terminal [cols, rows] { … }`.
+    terminal_block: ($) =>
+      seq(
+        token("terminal"),
+        optional(field("size", choice($.identifier, $.list_pattern))),
+        field("body", $.body),
+      ),
 
     // `screen size { … }` or `screen [w, h] at t { … }` binds the drawable size and optionally the time.
     screen_block: ($) =>

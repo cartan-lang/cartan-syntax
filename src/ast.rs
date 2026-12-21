@@ -347,10 +347,11 @@ pub enum SignaturePosition {
     MatchPayload,
 }
 
-/// An anonymous terminal at document level.
+/// An anonymous terminal can bind its dimensions inside the value body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Terminal {
+    pub size: Option<Pattern>,
     pub body: Body,
 }
 

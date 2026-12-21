@@ -4549,20 +4549,29 @@ fn a_step_body_refuses_items_outside_its_forms() {
 
 #[test]
 fn a_terminal_holds_an_ordinary_value_body_at_document_level() {
-    let parsed = document("terminal { line\nline := 1 }");
-    assert!(parsed.items[0].names().is_empty());
-    let ItemKind::Terminal(terminal) = &parsed.items[0].kind else {
-        panic!()
-    };
-    assert!(matches!(
-        terminal.body.items.as_slice(),
-        [BodyItem::Result(_), BodyItem::Local(_)]
-    ));
+    for size in ["", "size", "[cols, rows]"] {
+        let source = format!("terminal {size} {{ line\nline := 1 }}");
+        let parsed = document(&source);
+        let item = &parsed.items[0];
+        assert!(item.names().is_empty());
+        let ItemKind::Terminal(terminal) = &item.kind else {
+            panic!()
+        };
+        assert_eq!(
+            terminal.size.as_ref().map(|p| spelled(&source, p.span)),
+            (!size.is_empty()).then_some(size)
+        );
+        assert!(matches!(
+            terminal.body.items.as_slice(),
+            [BodyItem::Result(_), BodyItem::Local(_)]
+        ));
+    }
     assert_eq!(
         form_error("terminal { n := 1 }").0,
         FormDiagnosticKind::BodyResultCount { found: 0 }
     );
     for source in [
+        "terminal size at t { t }",
         "terminal { handle e {}, 1 }",
         "terminal { window {}, 1 }",
         "terminal { step every 1 {}, 1 }",

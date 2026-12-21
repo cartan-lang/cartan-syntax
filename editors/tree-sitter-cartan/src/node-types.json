@@ -8660,6 +8660,20 @@
             "named": true
           }
         ]
+      },
+      "size": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "list_pattern",
+            "named": true
+          }
+        ]
       }
     }
   },

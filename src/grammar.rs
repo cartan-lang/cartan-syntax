@@ -157,6 +157,10 @@ fn contextual(word: &str) -> Rule {
     ])
 }
 
+fn size_pattern() -> Rule {
+    field("size", choice(vec![sym("identifier"), sym("list_pattern")]))
+}
+
 /// A newline, or a comma: what separates the items of a bracketed run.
 fn sep() -> Rule {
     choice(vec![",".into(), sym("_newline")])
@@ -1161,15 +1165,19 @@ fn build() -> Grammar {
             ),
             def(
                 "terminal_block",
-                "`terminal { … }` supplies a value body at document level.",
-                seq(vec![contextual("terminal"), field("body", sym("body"))]),
+                "`terminal { … }` can bind the terminal size, as in `terminal [cols, rows] { … }`.",
+                seq(vec![
+                    contextual("terminal"),
+                    optional(seq(vec![size_pattern(), nl()])),
+                    field("body", sym("body")),
+                ]),
             ),
             def(
                 "screen_block",
                 "`screen size { … }` or `screen [w, h] at t { … }` binds the drawable size and optionally the time.",
                 seq(vec![
                     contextual("screen"),
-                    field("size", choice(vec![sym("identifier"), sym("list_pattern")])),
+                    size_pattern(),
                     optional(seq(vec![contextual("at"), field("time", sym("identifier"))])),
                     nl(),
                     field("body", sym("screen_body")),

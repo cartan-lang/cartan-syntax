@@ -64,7 +64,7 @@ The source constructs are:
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Value body | Locals and exactly one result in source order. The result can appear anywhere in the body. |
 | Screen | `ItemKind::Screen` retains a size pattern, an optional clock name, ordered private declarations, locals, an optional handler and an optional step, followed by one result expression. |
-| Terminal | `ItemKind::Terminal` holds the ordinary value body of `terminal { … }`. The word `terminal` remains a name in equations and calls. |
+| Terminal | `ItemKind::Terminal` holds an ordinary value body and an optional size pattern. `terminal { … }` omits the pattern. `terminal size { … }` and `terminal [cols, rows] { … }` bind it as in a screen. The word `terminal` remains a name in equations and calls. |
 | Update block | `ItemKind::Step` for `step { ... }` with the braced body span: ordered writes, or locals and one step `match` whose arms hold writes, locals and commands, preserving names, values, patterns and spans. |
 
 Operators use enums, while names and number spellings remain strings.

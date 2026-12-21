@@ -620,8 +620,12 @@ impl Reader<'_> {
             }
             "screen_block" => ItemKind::Screen(self.screen(node)?),
             "terminal_block" => {
-                shape(node, &["body"], &[])?;
+                shape(node, &["size", "body"], &[])?;
                 ItemKind::Terminal(Terminal {
+                    size: node
+                        .child("size")
+                        .map(|size| self.pattern(size))
+                        .transpose()?,
                     body: self.body(field(node, "body")?)?,
                 })
             }
