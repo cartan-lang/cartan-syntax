@@ -3739,6 +3739,23 @@ fn a_state_without_an_initializer_is_refused() {
     }
 }
 
+#[test]
+fn data_introduces_a_port_only_before_a_name() {
+    let source = "data = 3\ndatabase = data\ndata done = false # note\n";
+    let parsed = document(source);
+    let bindings = parsed.items.iter().map(|item| {
+        let ItemKind::Binding(binding) = &item.kind else {
+            panic!("{item:?}");
+        };
+        (binding.kind, spelled(source, binding.value.span))
+    });
+    assert!(bindings.eq([
+        (BindingKind::Ordinary, "3"),
+        (BindingKind::Ordinary, "data"),
+        (BindingKind::Data, "false"),
+    ]));
+}
+
 /// A State's initializer may be a braced body of locals and one result,
 /// whose span is the initializer's.
 #[test]

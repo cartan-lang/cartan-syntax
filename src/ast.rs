@@ -180,10 +180,11 @@ pub enum Imports {
 pub enum BindingKind {
     Ordinary,
     Parameter,
+    /// A root literal that an input handler may update.
+    Data,
 }
 
-/// `name = e`, `[a, b] = e` or `param n = e`: a binding or a Param, always
-/// with its value.
+/// A binding, including `param n = e` and `data done = false`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Binding {

@@ -179,7 +179,7 @@ fn items(r: Rule) -> Rule {
     ])
 }
 
-fn port(kind: &str) -> Rule {
+fn port(kind: Rule) -> Rule {
     seq(vec![
         field("kind", kind),
         field("name", sym("identifier")),
@@ -701,8 +701,8 @@ fn build() -> Grammar {
                 choice(vec![
                     sym("screen_block"),
                     sym("terminal_block"),
-                    sym("_definition"),
                     sym("port_declaration"),
+                    sym("_definition"),
                     sym("step_block"),
                     sym("run_block"),
                 ]),
@@ -787,14 +787,15 @@ fn build() -> Grammar {
             ),
             def(
                 "port_declaration",
-                "`param name = expr` / `state name: T = expr` — a `param` belongs\n\
+                "`data name = literal` declares writable document data. A\n\
+                 `param name = expr` belongs\n\
                  to the text and its value is its default; a `state` belongs to\n\
                  the run and its value is its initializer, which may be a braced\n\
                  body. A port states an optional fiber after `:`,\n\
                  `state x: Vector<Real, 2>|None = vec(0, 0)`, and its value is\n\
                  held to it. What a default or an initializer may read, analysis\n\
                  states.",
-                choice(vec![port(PARAM), port("state")]),
+                choice(vec![port(PARAM.into()), port("state".into()), port(contextual("data"))]),
             ),
             def(
                 "fiber_declaration",
@@ -1207,7 +1208,7 @@ fn build() -> Grammar {
                 "`window { … }` supplies the screen's window settings.",
                 seq(vec![contextual("window"), field("value", sym("map"))]),
             ),
-            def("screen_state", "`state x = e` inside a screen.", port("state")),
+            def("screen_state", "`state x = e` inside a screen.", port("state".into())),
             def(
                 "handle_block",
                 "`handle e { … }` binds one input event.",
@@ -2243,9 +2244,10 @@ fn build() -> Grammar {
             def("_word", "", Rule::Pat(word)),
             def(
                 "identifier",
-                "The words introducing screens, terminals, clocks, windows, handlers and periods can also be names.",
+                "The words introducing data, screens, terminals, clocks, windows, handlers and periods can also be names.",
                 choice(vec![
                     sym("_word"),
+                    token(Rule::from("data")),
                     token(Rule::from("screen")),
                     token(Rule::from("terminal")),
                     token(Rule::from("at")),

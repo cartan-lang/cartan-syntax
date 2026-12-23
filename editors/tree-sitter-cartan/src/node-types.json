@@ -5817,6 +5817,10 @@
         "required": true,
         "types": [
           {
+            "type": "data",
+            "named": false
+          },
+          {
             "type": "param",
             "named": false
           },
@@ -9631,6 +9635,10 @@
     "type": "comment",
     "named": true,
     "extra": true
+  },
+  {
+    "type": "data",
+    "named": false
   },
   {
     "type": "each",

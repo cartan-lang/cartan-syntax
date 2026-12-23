@@ -84,8 +84,8 @@ module.exports = grammar({
       choice(
         $.screen_block,
         $.terminal_block,
-        $._definition,
         $.port_declaration,
+        $._definition,
         $.step_block,
         $.run_block,
       ),
@@ -169,7 +169,8 @@ module.exports = grammar({
         "}",
       ),
 
-    // `param name = expr` / `state name: T = expr` — a `param` belongs
+    // `data name = literal` declares writable document data. A
+    // `param name = expr` belongs
     // to the text and its value is its default; a `state` belongs to
     // the run and its value is its initializer, which may be a braced
     // body. A port states an optional fiber after `:`,
@@ -187,6 +188,13 @@ module.exports = grammar({
         ),
         seq(
           field("kind", "state"),
+          field("name", $.identifier),
+          optional(seq(":", field("type", $.type_annotation))),
+          "=",
+          field("value", $._expression),
+        ),
+        seq(
+          field("kind", token("data")),
           field("name", $.identifier),
           optional(seq(":", field("type", $.type_annotation))),
           "=",
@@ -1920,10 +1928,11 @@ module.exports = grammar({
 
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
-    // The words introducing screens, terminals, clocks, windows, handlers and periods can also be names.
+    // The words introducing data, screens, terminals, clocks, windows, handlers and periods can also be names.
     identifier: ($) =>
       choice(
         $._word,
+        token("data"),
         token("screen"),
         token("terminal"),
         token("at"),

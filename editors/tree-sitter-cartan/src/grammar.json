@@ -72,11 +72,11 @@
         },
         {
           "type": "SYMBOL",
-          "name": "_definition"
+          "name": "port_declaration"
         },
         {
           "type": "SYMBOL",
-          "name": "port_declaration"
+          "name": "_definition"
         },
         {
           "type": "SYMBOL",
@@ -556,6 +556,67 @@
               "content": {
                 "type": "STRING",
                 "value": "state"
+              }
+            },
+            {
+              "type": "FIELD",
+              "name": "name",
+              "content": {
+                "type": "SYMBOL",
+                "name": "identifier"
+              }
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "STRING",
+                      "value": ":"
+                    },
+                    {
+                      "type": "FIELD",
+                      "name": "type",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "type_annotation"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            },
+            {
+              "type": "STRING",
+              "value": "="
+            },
+            {
+              "type": "FIELD",
+              "name": "value",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_expression"
+              }
+            }
+          ]
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "kind",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "STRING",
+                  "value": "data"
+                }
               }
             },
             {
@@ -7477,6 +7538,13 @@
         {
           "type": "SYMBOL",
           "name": "_word"
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "data"
+          }
         },
         {
           "type": "TOKEN",

@@ -743,7 +743,7 @@ impl Reader<'_> {
         })
     }
 
-    /// A binding, a top-level pattern or a `param` declaration.
+    /// A binding, including a Param or a data declaration.
     fn binding(&self, node: &Node) -> Result<Binding> {
         shape(node, &["name", "pattern", "type", "kind", "value"], &[])?;
         let pattern = self.typed_pattern(
@@ -755,6 +755,7 @@ impl Reader<'_> {
         let kind = match node.child("kind").map(|kind| self.text(kind)) {
             None => BindingKind::Ordinary,
             Some("param") => BindingKind::Parameter,
+            Some("data") => BindingKind::Data,
             _ => return Err(unsupported(node)),
         };
         let annotation = self.optional_annotation(node, SignaturePosition::Binding)?;

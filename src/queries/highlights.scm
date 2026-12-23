@@ -71,6 +71,8 @@
 
 (port_declaration
   name: (identifier) @variable.special)
+(port_declaration
+  "data" @keyword)
 (screen_state
   name: (identifier) @variable.special)
 (screen_window
