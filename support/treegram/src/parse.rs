@@ -285,6 +285,25 @@ impl Scope<'_> {
     }
 }
 
+/// Misses are common along a successful path. Keep their source in
+/// the grammar and render only what a diagnostic will report.
+#[derive(Clone, Copy)]
+enum Expected<'g> {
+    Literal(&'g str),
+    Pattern(&'g Pat),
+    Named(&'g str),
+}
+
+impl Expected<'_> {
+    fn render(self) -> String {
+        match self {
+            Self::Literal(s) => format!("`{s}`"),
+            Self::Pattern(p) => p.to_js(),
+            Self::Named(s) => s.trim_start_matches('_').replace('_', " "),
+        }
+    }
+}
+
 struct Engine<'g, 's> {
     g: &'g Grammar,
     src: &'s str,
@@ -306,7 +325,7 @@ struct Engine<'g, 's> {
     /// The furthest position a token was looked for and not found, and
     /// what was looked for there.
     furthest: usize,
-    expected: Vec<String>,
+    expected: Vec<Expected<'g>>,
     /// The brackets open on the current parse path, innermost last. A
     /// sequence that opens one closes it or drops it on leaving, so a
     /// remembered rule's match leaves this as it found it.
@@ -321,7 +340,7 @@ struct Engine<'g, 's> {
     hard: Option<HardDiag>,
     diags: Vec<Diag>,
     /// The alias in force, which names an aliased token in a diagnostic.
-    alias: Option<String>,
+    alias: Option<&'g str>,
     /// The depth a tree may reach ([`parse`]).
     limit: usize,
     /// The levels of nesting being read: the rules on the parse path that
@@ -375,18 +394,9 @@ impl<'g, 's> Engine<'g, 's> {
 
     // ---- diagnostics ------------------------------------------------
 
-    /// **Whether a miss at `pos` would be recorded.** A token that
-    /// fails behind the furthest position reached tells a diagnostic
-    /// nothing, and most of the tokens an ordered choice tries do fail
-    /// there; naming what was looked for costs a `String` and, for a
-    /// pattern, printing the pattern as a regex, so the name is built
-    /// only where [`Engine::miss`] would keep it.
-    fn misses(&self, pos: usize) -> bool {
-        self.recording && pos >= self.furthest
-    }
-
-    fn miss(&mut self, pos: usize, what: String) {
-        if !self.recording {
+    /// Only a miss at the furthest position reached can explain a failure.
+    fn miss(&mut self, pos: usize, what: Expected<'g>) {
+        if !self.recording || pos < self.furthest {
             return;
         }
         if pos > self.furthest {
@@ -394,19 +404,13 @@ impl<'g, 's> Engine<'g, 's> {
             self.expected.clear();
             self.unclosed = None;
         }
-        if pos != self.furthest {
-            return;
-        }
         if let Some(open) = self.open.last() {
-            let closes =
-                what.strip_prefix('`').and_then(|w| w.strip_suffix('`')) == Some(&open.close);
+            let closes = matches!(what, Expected::Literal(s) if s == open.close);
             if closes && self.unclosed.as_ref().is_none_or(|u| u.start < open.start) {
                 self.unclosed = Some(open.clone());
             }
         }
-        if !self.expected.contains(&what) {
-            self.expected.push(what);
-        }
+        self.expected.push(what);
     }
 
     /// The length of the text at `pos` a diagnostic quotes
@@ -450,7 +454,14 @@ impl<'g, 's> Engine<'g, 's> {
         // a token looked for past the last character of the text is one
         // the writer has not typed yet
         let incomplete = self.at_end(pos) && !self.expected.is_empty();
-        let mut diag = self.stuck_at(pos, None, incomplete, Said::Expected(self.expected.clone()));
+        // Different rules can print the same label. Keep the first occurrence.
+        let mut labels = Vec::new();
+        for word in self.expected.iter().copied().map(Expected::render) {
+            if !labels.contains(&word) {
+                labels.push(word);
+            }
+        }
+        let mut diag = self.stuck_at(pos, None, incomplete, Said::Expected(labels));
         diag.unclosed = self.unclosed.clone();
         diag
     }
@@ -629,7 +640,7 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn literal(
         &mut self,
-        s: &str,
+        s: &'g str,
         pos: usize,
         immediate: bool,
         ctx: Ctx,
@@ -643,9 +654,7 @@ impl<'g, 's> Engine<'g, 's> {
         let hit =
             self.src[p..].starts_with(s) && (!self.keywords.contains(s) || self.whole_word(s, p));
         if !hit {
-            if self.misses(p) {
-                self.miss(p, format!("`{s}`"));
-            }
+            self.miss(p, Expected::Literal(s));
             return None;
         }
         let end = p + s.len();
@@ -657,12 +666,12 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn pattern(
         &mut self,
-        pat: &Pat,
+        pat: &'g Pat,
         pos: usize,
         immediate: bool,
         ctx: Ctx,
         field: Option<&str>,
-        label: Option<&str>,
+        label: Option<&'g str>,
     ) -> Soft {
         let (mut nodes, p) = if immediate || !ctx.skips() {
             (Vec::new(), pos)
@@ -674,14 +683,12 @@ impl<'g, 's> Engine<'g, 's> {
         let end = match end {
             Some(e) if !(is_word && self.keywords.contains(&self.src[p..e])) => e,
             _ => {
-                if self.misses(p) {
-                    let what = match (label, &self.alias) {
-                        (Some(l), _) => l.to_string(),
-                        (None, Some(a)) => format!("`{a}`"),
-                        (None, None) => pat.to_js(),
-                    };
-                    self.miss(p, what);
-                }
+                let what = match (label, self.alias) {
+                    (Some(l), _) => Expected::Named(l),
+                    (None, Some(a)) => Expected::Literal(a),
+                    (None, None) => Expected::Pattern(pat),
+                };
+                self.miss(p, what);
                 return None;
             }
         };
@@ -702,14 +709,15 @@ impl<'g, 's> Engine<'g, 's> {
     /// stack only while that case is being read, and the wrappers that
     /// change nothing but the field name are peeled in a loop rather than
     /// recursed through.
-    fn rule<'r>(
+    fn rule(
         &mut self,
-        mut r: &'r Rule,
+        mut r: &'g Rule,
         pos: usize,
         ctx: Ctx,
-        mut field: Option<&'r str>,
+        field: Option<&str>,
         scope: Option<&Scope>,
     ) -> Outcome {
+        let mut field = field;
         loop {
             match r {
                 Rule::Prec(_, inner)
@@ -739,7 +747,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// lookaheads, the stated diagnostics and the rest.
     fn rule_rest(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -775,7 +783,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// The first alternative that matches.
     fn choice(
         &mut self,
-        rs: &[Rule],
+        rs: &'g [Rule],
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -792,7 +800,7 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn optional(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -806,7 +814,7 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn token(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -834,7 +842,7 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn immediate(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -865,14 +873,14 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn alias(
         &mut self,
-        r: &Rule,
-        name: &str,
+        r: &'g Rule,
+        name: &'g str,
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
         scope: Option<&Scope>,
     ) -> Outcome {
-        let outer = self.alias.replace(name.to_string());
+        let outer = self.alias.replace(name);
         let hit = self.rule(r, pos, ctx, field, scope);
         self.alias = outer;
         Ok(match hit? {
@@ -887,7 +895,13 @@ impl<'g, 's> Engine<'g, 's> {
         })
     }
 
-    fn not_ahead_soft(&mut self, r: &Rule, pos: usize, ctx: Ctx, scope: Option<&Scope>) -> Outcome {
+    fn not_ahead_soft(
+        &mut self,
+        r: &'g Rule,
+        pos: usize,
+        ctx: Ctx,
+        scope: Option<&Scope>,
+    ) -> Outcome {
         let recording = self.recording;
         let hard = self.hard.take();
         let furthest = self.furthest;
@@ -917,7 +931,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// what `wants` says.
     fn ahead(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         wants: bool,
         pos: usize,
         ctx: Ctx,
@@ -935,7 +949,7 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn expect(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         label: Label,
         pos: usize,
         ctx: Ctx,
@@ -953,7 +967,7 @@ impl<'g, 's> Engine<'g, 's> {
 
     fn refuse(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         label: Label,
         pos: usize,
         ctx: Ctx,
@@ -981,7 +995,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// any it left open.
     fn seq(
         &mut self,
-        rs: &[Rule],
+        rs: &'g [Rule],
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -1013,7 +1027,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// after it; `None` where it did not match.
     fn member(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         outcome: Outcome,
         nodes: &mut Vec<Node>,
     ) -> Option<Result<usize, Hard>> {
@@ -1049,7 +1063,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// iteration that consumes nothing ends the run.
     fn repeat(
         &mut self,
-        r: &Rule,
+        r: &'g Rule,
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -1132,12 +1146,15 @@ impl<'g, 's> Engine<'g, 's> {
     }
 
     /// A pattern token, which a diagnostic names by the rule `i`'s name.
-    fn named_pattern(&mut self, i: usize, p: &Pat, pos: usize, immediate: bool, ctx: Ctx) -> Soft {
-        let label = self.g.rules[i]
-            .name
-            .trim_start_matches('_')
-            .replace('_', " ");
-        self.pattern(p, pos, immediate, ctx, None, Some(&label))
+    fn named_pattern(
+        &mut self,
+        i: usize,
+        p: &'g Pat,
+        pos: usize,
+        immediate: bool,
+        ctx: Ctx,
+    ) -> Soft {
+        self.pattern(p, pos, immediate, ctx, None, Some(&self.g.rules[i].name))
     }
 
     /// A rule's body: one pattern token, which a diagnostic names by the
@@ -1146,7 +1163,7 @@ impl<'g, 's> Engine<'g, 's> {
     fn named_body(
         &mut self,
         i: usize,
-        r: &Rule,
+        r: &'g Rule,
         pos: usize,
         ctx: Ctx,
         scope: Option<&Scope>,
@@ -1345,7 +1362,7 @@ impl<'g, 's> Engine<'g, 's> {
     fn infix(
         &mut self,
         ci: usize,
-        op: &Op,
+        op: &'g Op,
         start: usize,
         p: usize,
         ctx: Ctx,
@@ -1378,7 +1395,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// The postfix operator `op` at `p`, where it stands on `nodes`.
     fn postfix(
         &mut self,
-        op: &Op,
+        op: &'g Op,
         start: usize,
         p: usize,
         ctx: Ctx,
@@ -1419,8 +1436,8 @@ impl<'g, 's> Engine<'g, 's> {
     /// item ([`Engine::boundary`]).
     fn recover(
         &mut self,
-        r: &Rule,
-        boundary: &Rule,
+        r: &'g Rule,
+        boundary: &'g Rule,
         pos: usize,
         ctx: Ctx,
         field: Option<&str>,
@@ -1471,7 +1488,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// ends, ends there. A bracket left open would otherwise take the rest
     /// of the text, so a line that starts as far out as the item ends the
     /// item there; a closing bracket at the start of a line continues it.
-    fn boundary(&mut self, start: usize, stuck: usize, boundary: &Rule, ctx: Ctx) -> usize {
+    fn boundary(&mut self, start: usize, stuck: usize, boundary: &'g Rule, ctx: Ctx) -> usize {
         let recording = self.recording;
         self.recording = false;
         let column = start - self.src[..start].rfind('\n').map_or(0, |at| at + 1);
@@ -1533,7 +1550,7 @@ impl<'g, 's> Engine<'g, 's> {
     /// at `next` starts no further in than `column` and opens with no
     /// closing bracket. Blank lines and lines of comments alone are passed
     /// over; the end of the text is no such line.
-    fn outdented(&mut self, mut next: usize, column: usize, boundary: &Rule, ctx: Ctx) -> bool {
+    fn outdented(&mut self, mut next: usize, column: usize, boundary: &'g Rule, ctx: Ctx) -> bool {
         loop {
             let at = self.skip_extras(next);
             if at >= self.src.len() {
