@@ -119,25 +119,14 @@ fn give(pool: &mut Pool, v: Ends) {
     pool.push(v);
 }
 
-/// Add `x` to an ascending set, and say whether it was absent.
-fn insert(v: &mut Ends, x: usize) -> bool {
-    match v.binary_search(&x) {
-        Ok(_) => false,
-        Err(i) => {
-            v.insert(i, x);
-            true
+/// Add the new ends to an ordered set. Most extend it at the tail.
+fn union(out: &mut Ends, extra: &[usize]) {
+    for &x in extra {
+        if out.last().is_none_or(|&last| x > last) {
+            out.push(x);
+        } else if let Err(i) = out.binary_search(&x) {
+            out.insert(i, x);
         }
-    }
-}
-
-/// `a` becomes `a` ∪ `b`, both ascending.
-fn union(a: &mut Ends, b: &[usize]) {
-    if a.is_empty() {
-        a.extend_from_slice(b);
-        return;
-    }
-    for &x in b {
-        insert(a, x);
     }
 }
 
@@ -146,119 +135,90 @@ impl Pat {
     /// `None` where nothing matches there. An empty match returns
     /// `Some(pos)`.
     pub fn longest(&self, s: &str, pos: usize) -> Option<usize> {
-        // the three atoms answer with no set at all, which is most of
-        // what a parse asks for
-        match self {
-            Pat::Ch(c) => return s[pos..].starts_with(*c).then(|| pos + c.len_utf8()),
-            Pat::Any => {
-                let c = s[pos..].chars().next().filter(|c| *c != '\n')?;
-                return Some(pos + c.len_utf8());
-            }
-            Pat::Class { negated, items } => {
-                let c = s[pos..].chars().next()?;
-                return (class_hit(items, c) != *negated).then(|| pos + c.len_utf8());
-            }
-            _ => {}
+        if matches!(self, Pat::Ch(_) | Pat::Any | Pat::Class { .. }) {
+            return self.atom(s, pos);
         }
         POOL.with(|cell| {
             let pool = &mut *cell.borrow_mut();
             let mut out = take(pool);
-            self.ends(s, pos, &mut out, pool);
+            out.push(pos);
+            self.ends(s, &mut out, pool);
             let last = out.last().copied();
             give(pool, out);
             last
         })
     }
 
-    /// Every end a match starting at `pos` may have, written into
-    /// `out`, which the caller passes empty.
-    fn ends(&self, s: &str, pos: usize, out: &mut Ends, pool: &mut Pool) {
+    /// A single character can lead to at most one end.
+    fn atom(&self, s: &str, pos: usize) -> Option<usize> {
+        let c = s[pos..].chars().next()?;
+        let ok = match self {
+            Pat::Ch(k) => c == *k,
+            Pat::Any => c != '\n',
+            Pat::Class { negated, items } => class_hit(items, c) != *negated,
+            _ => unreachable!(),
+        };
+        ok.then_some(pos + c.len_utf8())
+    }
+
+    /// Replace a sorted set of positions by all reachable ends. Advancing
+    /// one character keeps distinct positions in order, so only a choice
+    /// between paths needs a union.
+    fn ends(&self, s: &str, out: &mut Ends, pool: &mut Pool) {
         match self {
-            Pat::Ch(c) => {
-                if s[pos..].starts_with(*c) {
-                    out.push(pos + c.len_utf8());
-                }
-            }
-            Pat::Any => {
-                if let Some(c) = s[pos..].chars().next() {
-                    if c != '\n' {
-                        out.push(pos + c.len_utf8());
-                    }
-                }
-            }
-            Pat::Class { negated, items } => {
-                if let Some(c) = s[pos..].chars().next() {
-                    if class_hit(items, c) != *negated {
-                        out.push(pos + c.len_utf8());
-                    }
-                }
-            }
-            Pat::Seq(ps) => {
-                let mut frontier = take(pool);
-                frontier.push(pos);
-                let mut next = take(pool);
-                let mut hit = take(pool);
-                for p in ps {
-                    next.clear();
-                    for &q in &frontier {
-                        hit.clear();
-                        p.ends(s, q, &mut hit, pool);
-                        union(&mut next, &hit);
-                    }
-                    std::mem::swap(&mut frontier, &mut next);
-                    if frontier.is_empty() {
+            Pat::Ch(_) | Pat::Class { .. } | Pat::Any => out.retain_mut(|pos| {
+                let Some(next) = self.atom(s, *pos) else {
+                    return false;
+                };
+                *pos = next;
+                true
+            }),
+            Pat::Seq(parts) => {
+                for part in parts {
+                    part.ends(s, out, pool);
+                    if out.is_empty() {
                         break;
                     }
                 }
-                out.extend_from_slice(&frontier);
-                give(pool, frontier);
-                give(pool, next);
-                give(pool, hit);
             }
-            Pat::Alt(ps) => {
-                let mut hit = take(pool);
-                for p in ps {
-                    hit.clear();
-                    p.ends(s, pos, &mut hit, pool);
-                    union(out, &hit);
+            Pat::Alt(parts) => {
+                let mut dest = take(pool);
+                let mut arm = take(pool);
+                for part in parts {
+                    arm.clone_from(out);
+                    part.ends(s, &mut arm, pool);
+                    union(&mut dest, &arm);
                 }
-                give(pool, hit);
-            }
-            Pat::Star(p) | Pat::Plus(p) => {
-                let mut seen = take(pool);
-                let mut frontier = take(pool);
-                frontier.push(pos);
-                let mut next = take(pool);
-                let mut hit = take(pool);
-                if matches!(self, Pat::Star(_)) {
-                    out.push(pos);
-                }
-                while !frontier.is_empty() {
-                    next.clear();
-                    for &q in &frontier {
-                        hit.clear();
-                        p.ends(s, q, &mut hit, pool);
-                        for &e in &hit {
-                            // an empty iteration advances nothing
-                            if e > q && insert(&mut seen, e) {
-                                insert(&mut next, e);
-                            }
-                        }
-                    }
-                    union(out, &next);
-                    std::mem::swap(&mut frontier, &mut next);
-                }
-                give(pool, seen);
-                give(pool, frontier);
-                give(pool, next);
-                give(pool, hit);
+                give(pool, arm);
+                give(pool, std::mem::replace(out, dest));
             }
             Pat::Opt(p) => {
-                out.push(pos);
-                let mut hit = take(pool);
-                p.ends(s, pos, &mut hit, pool);
-                union(out, &hit);
-                give(pool, hit);
+                let mut more = take(pool);
+                more.extend_from_slice(out);
+                p.ends(s, &mut more, pool);
+                union(out, &more);
+                give(pool, more);
+            }
+            Pat::Star(p) | Pat::Plus(p) => {
+                // Plus takes one step first, even if it can match empty text.
+                if matches!(self, Pat::Plus(_)) {
+                    p.ends(s, out, pool);
+                    if out.is_empty() {
+                        return;
+                    }
+                }
+                // A match never retreats. New positions join the part
+                // still to visit. Empty iterations add no new position.
+                let mut more = take(pool);
+                let mut i = 0;
+                while i < out.len() {
+                    more.clear();
+                    more.push(out[i]);
+                    p.ends(s, &mut more, pool);
+                    union(out, &more);
+                    i += 1;
+                }
+                give(pool, more);
             }
         }
     }
@@ -489,6 +449,16 @@ mod tests {
             seq(vec![Pat::Ch('"'), Pat::Ch('"'), not_class("\"", &[])]),
         ]));
         assert_eq!(triple.longest("say \"so\" now\"\"\"", 0), Some(12));
+    }
+
+    #[test]
+    fn a_first_repetition_can_match_empty_text() {
+        let a = Pat::Ch('a');
+        assert_eq!(plus(star(a.clone())).longest("", 0), Some(0));
+        let suffix = seq(vec![plus(opt(a)), text("ab")]);
+        assert_eq!(suffix.longest("πab", 2), Some(4));
+        assert_eq!(suffix.longest("πaaab", 2), Some(6));
+        assert_eq!(suffix.longest("πaa", 2), None);
     }
 
     #[test]
