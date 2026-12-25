@@ -37,14 +37,15 @@ module.exports = grammar({
     "else",
     "+",
     "-",
-    token(/\*/),
-    token(/:/),
+    "*",
+    ":",
     $._error_sentinel,
   ],
 
   word: ($) => $._word,
 
   conflicts: ($) => [
+    [$.service_channel, $.identifier],
     [$.texture_expression, $._expression],
     [$._expression, $._pattern],
     [$._expression, $.map_sub_pattern],
@@ -61,11 +62,14 @@ module.exports = grammar({
     [$.fiber_type, $.signature_type],
     [$.variant, $.fiber_type],
     [$.variant, $._expression],
+    [$.variant, $.fiber_type, $._expression],
     [$.kind_member, $._expression, $._pattern, $.map_sub_pattern],
     [$.kind_member, $._expression, $.map_sub_pattern],
     [$.kind_member, $._expression],
     [$.kind_member, $._expression, $._pattern],
     [$.kind_member, $.map_sub_pattern],
+    [$.kind_member, $._pattern, $.map_entry],
+    [$.kind_member, $._pattern, $.map_sub_pattern, $.map_entry],
     [$.member_type],
   ],
 
@@ -229,7 +233,7 @@ module.exports = grammar({
             "(",
             repeat(choice(",", $._newline)),
             field("variant", $.variant),
-            repeat1(seq(alias(token(/\|/), "|"), field("variant", $.variant))),
+            repeat1(seq("|", field("variant", $.variant))),
             repeat(choice(",", $._newline)),
             ")",
           ),
@@ -304,10 +308,7 @@ module.exports = grammar({
             field("member", $.kind_member),
             repeat(
               seq(
-                choice(
-                  alias(token(/\|/), "|"),
-                  repeat1(choice(",", $._newline)),
-                ),
+                choice("|", repeat1(choice(",", $._newline))),
                 field("member", $.kind_member),
               ),
             ),
@@ -342,7 +343,7 @@ module.exports = grammar({
         $.signature_type,
         seq(
           $.fiber_type,
-          alias(token(/\|/), "|"),
+          "|",
           field("alternative", $.fiber_type),
           field("arrow", "->"),
           field("result", $.type_annotation),
@@ -405,7 +406,7 @@ module.exports = grammar({
           "(",
           repeat(choice(",", $._newline)),
           field("variant", $.variant),
-          repeat1(seq(alias(token(/\|/), "|"), field("variant", $.variant))),
+          repeat1(seq("|", field("variant", $.variant))),
           repeat(choice(",", $._newline)),
           ")",
         ),
@@ -577,9 +578,7 @@ module.exports = grammar({
           0,
           seq(
             $.fiber_type,
-            optional(
-              seq(alias(token(/\|/), "|"), field("alternative", $.fiber_type)),
-            ),
+            optional(seq("|", field("alternative", $.fiber_type))),
             optional(
               seq(field("arrow", "->"), field("result", $.type_annotation)),
             ),
@@ -640,21 +639,21 @@ module.exports = grammar({
         optional(
           seq(
             choice(
-              $.service_channel,
               $.private_state,
               $.handle_block,
               $.function_definition,
               $.local,
+              $.service_channel,
             ),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
                 choice(
-                  $.service_channel,
                   $.private_state,
                   $.handle_block,
                   $.function_definition,
                   $.local,
+                  $.service_channel,
                 ),
               ),
             ),
@@ -896,9 +895,9 @@ module.exports = grammar({
       seq(
         "texture",
         token.immediate("("),
-        alias(token(/\|/), "|"),
+        "|",
         field("parameter", $.identifier),
-        alias(token(/\|/), "|"),
+        "|",
         field(
           "body",
           choice(prec.dynamic(2, $.body), prec.dynamic(1, $._expression)),
@@ -982,7 +981,7 @@ module.exports = grammar({
           1,
           seq(
             field("left", $._expression),
-            field("operator", alias(token(/\|/), "|")),
+            field("operator", "|"),
             field("right", $._expression),
           ),
         ),
@@ -1006,17 +1005,7 @@ module.exports = grammar({
           6,
           seq(
             field("left", $._expression),
-            field(
-              "operator",
-              choice(
-                alias(token(/==/), "=="),
-                alias(token(/!=/), "!="),
-                alias(token(/<=/), "<="),
-                alias(token(/>=/), ">="),
-                alias(token(/</), "<"),
-                alias(token(/>/), ">"),
-              ),
-            ),
+            field("operator", choice("==", "!=", "<=", ">=", "<", ">")),
             field("right", $._expression),
           ),
         ),
@@ -1024,7 +1013,7 @@ module.exports = grammar({
           7,
           seq(
             field("left", $._expression),
-            field("operator", alias(token(/\?\?/), "??")),
+            field("operator", "??"),
             field("right", $._expression),
           ),
         ),
@@ -1040,7 +1029,7 @@ module.exports = grammar({
           8,
           seq(
             field("left", $._expression),
-            field("operator", alias(token(/<>/), "<>")),
+            field("operator", "<>"),
             field("right", $._expression),
           ),
         ),
@@ -1056,15 +1045,7 @@ module.exports = grammar({
           9,
           seq(
             field("left", $._expression),
-            field(
-              "operator",
-              choice(
-                alias(token(/\*/), "*"),
-                alias(token(/\/\//), "//"),
-                alias(token(/\//), "/"),
-                alias(token(/@/), "@"),
-              ),
-            ),
+            field("operator", choice("*", "//", "/", "@")),
             field("right", $._expression),
           ),
         ),
@@ -1072,7 +1053,7 @@ module.exports = grammar({
           11,
           seq(
             field("left", $._expression),
-            field("operator", alias(token(/\^/), "^")),
+            field("operator", "^"),
             field("right", $._expression),
           ),
         ),
@@ -1288,7 +1269,7 @@ module.exports = grammar({
           "(",
           repeat(choice(",", $._newline)),
           field("variant", $.variant),
-          repeat1(seq(alias(token(/\|/), "|"), field("variant", $.variant))),
+          repeat1(seq("|", field("variant", $.variant))),
           repeat(choice(",", $._newline)),
           ")",
         ),
@@ -1692,11 +1673,7 @@ module.exports = grammar({
 
     map_sub_pattern: ($) =>
       choice(
-        seq(
-          field("key", $.identifier),
-          alias(token(/:/), ":"),
-          field("pattern", $._pattern),
-        ),
+        seq(field("key", $.identifier), ":", field("pattern", $._pattern)),
         field("key", $.identifier),
       ),
 
@@ -1819,12 +1796,12 @@ module.exports = grammar({
         choice(
           seq(
             field("key", $.identifier),
-            field("separator", alias(token(/:/), ":")),
+            field("separator", ":"),
             field("value", $._expression),
           ),
           seq(
             field("key", $._expression),
-            field("separator", alias(token(/=>/), "=>")),
+            field("separator", "=>"),
             field("value", $._expression),
           ),
         ),
@@ -1858,15 +1835,13 @@ module.exports = grammar({
         choice(
           seq(
             field("pattern", $.site_pattern),
-            alias(token(/:/), ":"),
+            ":",
             field("type", $.type_annotation),
           ),
           field("pattern", $.bare_list_pattern),
           seq(
             field("pattern", $._pattern),
-            optional(
-              seq(alias(token(/:/), ":"), field("type", $.type_annotation)),
-            ),
+            optional(seq(":", field("type", $.type_annotation))),
           ),
         ),
         ":=",

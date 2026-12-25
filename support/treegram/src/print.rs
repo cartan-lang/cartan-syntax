@@ -403,7 +403,7 @@ impl<'g> Presentation<'g> {
                 // newlines to the extras, so the token is its text alone,
                 // and one that must open a line is the text it aliases
                 (Rule::Pat(p), Some(_)) => match crate::scanner::without_lead(p) {
-                    Some(Some(rest)) => Js::call("token", vec![Js::Pat(rest.to_regex())]),
+                    Some(Some(rest)) => rest.js(),
                     Some(None) => return None,
                     None => Js::call("token", vec![self.js(r)?]),
                 },
@@ -411,7 +411,10 @@ impl<'g> Presentation<'g> {
             },
             Rule::Immediate(r) => Js::call("token.immediate", vec![self.js(r)?]),
             Rule::Field(f, r) => Js::call("field", vec![Js::str(f), self.js(r)?]),
-            Rule::Alias(r, name) => Js::call("alias", vec![self.js(r)?, Js::str(name)]),
+            Rule::Alias(r, name) => match self.js(r)? {
+                Js::Str(text) if text == *name => Js::Str(text),
+                rule => Js::call("alias", vec![rule, Js::str(name)]),
+            },
             Rule::NotAhead(_) | Rule::NotAheadSoft(_) | Rule::Ahead(_) | Rule::Refuse(..) => {
                 return None
             }

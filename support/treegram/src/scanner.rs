@@ -219,6 +219,19 @@ struct Continuation {
     opens_item: bool,
 }
 
+impl Continuation {
+    // A literal and a regexp matching just that literal are different
+    // terminals. When the lexer sees both it commits to one too soon,
+    // as at the colon of a nested field. Only a trailing class needs
+    // a pattern. The scanner and grammar must use the same terminal.
+    fn terminal(self) -> External {
+        External::Continuation {
+            text: self.text,
+            token: self.follow.and(self.token),
+        }
+    }
+}
+
 /// The operators that may open a line and may open an item too, as a
 /// prefix operator or as the first token of a rule, as the external tokens
 /// that tell the scanner where the parser can take each. Such a line reads
@@ -233,10 +246,7 @@ pub(crate) fn continuations(g: &Grammar) -> Vec<External> {
         .continuations
         .into_iter()
         .filter(|c| c.opens_item)
-        .map(|c| External::Continuation {
-            text: c.text,
-            token: c.token,
-        })
+        .map(Continuation::terminal)
         .collect()
 }
 
@@ -1004,9 +1014,7 @@ fn continuation(p: &Pat) -> Option<(Vec<ClassItem>, Continuation)> {
     let (Pat::Star(one) | Pat::Plus(one)) = lead else {
         return None;
     };
-    // as the grammar prints it: a token that may open on the line it
-    // continues is its text's pattern, and one that must open a line is
-    // the text it aliases
+    // Keep a same-line alternative only for optional leading newlines.
     let token = matches!(lead, Pat::Star(_)).then(|| Pat::Seq(rest.to_vec()).to_regex());
     let Pat::Seq(line) = &**one else { return None };
     let [Pat::Ch('\n'), Pat::Star(indent)] = line.as_slice() else {
@@ -1057,14 +1065,9 @@ fn continuation(p: &Pat) -> Option<(Vec<ClassItem>, Continuation)> {
 /// nothing where `p` carries none, the rest where it may open on the
 /// line it continues, and no pattern where it must open a line of its
 /// own, which the operator's plain text already stands for.
-pub(crate) fn without_lead(p: &Pat) -> Option<Option<Pat>> {
-    continuation(p)?;
-    let Pat::Seq(ps) = p else { return None };
-    let (lead, rest) = ps.split_first()?;
-    Some(match lead {
-        Pat::Plus(_) => None,
-        _ => Some(Pat::Seq(rest.to_vec())),
-    })
+pub(crate) fn without_lead(p: &Pat) -> Option<Option<External>> {
+    let (_, c) = continuation(p)?;
+    Some(c.token.is_some().then(|| c.terminal()))
 }
 
 /// A nested `switch` that steps through the texts one character at a

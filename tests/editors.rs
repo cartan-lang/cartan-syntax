@@ -164,6 +164,7 @@ const FIXTURES: &[&str] = &[
     "terminal = \"a\"\nterminal { terminal }",
     "service engine { request: Query, reply: Value, state s = 0, handle m { match m { Set(n) { s <- n, reply n }, Get { reply s } } } }",
     "service(x) = x\nrequest = 1\nreply = service(request)",
+    "service s { request: Int := 1, reply: String }",
     "terminal size { draw(size) }",
     "terminal [cols, rows] { draw(cols, rows) }",
     "module hydro { module euler { f(x) = x }, use euler::* }",
@@ -270,6 +271,9 @@ const FIXTURES: &[&str] = &[
     // the line above
     "x = a | b | c",
     "x = u | e but (x: 1.0)",
+    "x = a but (b: { c: 0 })",
+    "x = (b: { c: Real })(value)",
+    "x = (b: { c: Int := 0, c })",
     "x = a ?? b | c + d",
     "x = 0..n | m..k",
     "x = ..0..n | y",

@@ -280,10 +280,7 @@ fn cont_word(op: &str) -> Rule {
 /// The bar, wherever one stands: between a sum's variants, before an
 /// annotation's absence alternative, around a texture's binder and as the
 /// merge operator. It is the token that carries its leading newlines, so
-/// a line that opens with a bar continues the line above. **Every bar is
-/// this one token**, for the reason [`colon`] gives: tree-sitter's lexer
-/// reads one token where two match the same text, and a paren or a brace
-/// holds a description and a value at once until a later token decides.
+/// a line that opens with a bar continues the line above.
 fn bar() -> Rule {
     cont("|")
 }
@@ -571,6 +568,9 @@ fn build() -> Grammar {
         // `body` field and as the expression a bare body is — and the
         // higher dynamic precedence on the braced form settles it.
         conflicts: vec![
+            // A service channel and a local named request or reply
+            // share the stated kind until a possible `:=`.
+            vec!["service_channel".into(), "identifier".into()],
             // A texture's body is either a braced body or an expression,
             // and the closing paren can share a newline with the caller.
             vec!["texture_expression".into(), "_expression".into()],
@@ -631,6 +631,7 @@ fn build() -> Grammar {
             // and a merge alike, `(A | B)(B)` and `(a | b)`, and whether
             // arguments follow the closing paren decides
             vec!["variant".into(), "_expression".into()],
+            vec!["variant".into(), "fiber_type".into(), "_expression".into()],
             // where a paren holds a stated kind and a value at once, a
             // bare name opening a brace is a braced kind's member, a body's
             // item, a local's pattern and a Map pattern's key alike, and
@@ -648,6 +649,15 @@ fn build() -> Grammar {
             vec!["kind_member".into(), "_expression".into()],
             vec!["kind_member".into(), "_expression".into(), "_pattern".into()],
             vec!["kind_member".into(), "map_sub_pattern".into()],
+            // A colon inside a component's braces can introduce a
+            // field of a kind, a pattern or a value.
+            vec!["kind_member".into(), "_pattern".into(), "map_entry".into()],
+            vec![
+                "kind_member".into(),
+                "_pattern".into(),
+                "map_sub_pattern".into(),
+                "map_entry".into(),
+            ],
             // a bar after a braced member's type opens a one-argument
             // signature's absent argument, `f: Int|None -> Int`, or the next
             // member, and the arrow after the alternative, or its absence,
@@ -1196,11 +1206,11 @@ fn build() -> Grammar {
                     nl(),
                     "{".into(),
                     items(choice(vec![
-                        sym("service_channel"),
                         sym("private_state"),
                         sym("handle_block"),
                         sym("function_definition"),
                         sym("local"),
+                        sym("service_channel"),
                     ])),
                     "}".into(),
                 ]),
