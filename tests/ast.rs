@@ -4642,6 +4642,23 @@ fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
 }
 
 #[test]
+fn a_service_is_one_syntax_item_outside_the_executable_subset() {
+    let block = "service echo { request: T, reply: T, handle x { reply x } }";
+    let (kind, span) = form_error(&format!("{block}\nmain = 1"));
+    assert!(
+        matches!(kind, FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "service_block")
+    );
+    assert_eq!(span.start..span.end, 0..block.len());
+    for source in [
+        "step { reply 1 }",
+        "screen size { handle e { reply e }, size }",
+    ] {
+        assert!(matches!(form_error(source).0,
+            FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "service_reply"));
+    }
+}
+
+#[test]
 fn a_screen_keeps_window_literals_in_order_for_analysis() {
     use ScreenItem::Window;
     let source =

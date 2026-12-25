@@ -676,7 +676,7 @@ impl Reader<'_> {
                     shape(child, &["value"], &[])?;
                     ScreenItem::Window(self.expr(field(child, "value")?)?)
                 }
-                "screen_state" => ScreenItem::State(self.state(child)?),
+                "private_state" => ScreenItem::State(self.state(child)?),
                 "local" => ScreenItem::Local(self.local(child)?),
                 "handle_block" if !handler => {
                     handler = true;
@@ -1483,7 +1483,7 @@ impl Reader<'_> {
     fn body(&self, node: &Node) -> Result<Body> {
         let update = match node.kind.as_str() {
             "body" => false,
-            "screen_update" => true,
+            "step_body" => true,
             _ => return Err(unsupported(node)),
         };
         let mut items = Vec::new();

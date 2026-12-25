@@ -706,6 +706,12 @@ written one term to a line; a sign written against its operand begins a fresh
 item, so `[1\n -2\n 3]` keeps three items and `[1\n + 2]` is the one item
 `1 + 2`.
 
+An editor can read a named `service` block, its `request` and `reply`
+channels, private State, and a handler with writes and replies. The
+normalizer rejects the entire `service_block`. A `reply` action in a
+screen or a step is also outside the executable subset. All three
+words remain available as ordinary names.
+
 Only the value annotations described above, the imports above,
 and the listed expression forms are normalized. General `fold`,
 guards on reductions and inline-description pattern heads

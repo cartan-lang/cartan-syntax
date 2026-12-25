@@ -162,6 +162,8 @@ const FIXTURES: &[&str] = &[
     "screen(x) = x\nhandle(x) = screen(x)\nscreen size { handle := size, screen(handle) }",
     "terminal(x) = x\nterminal{line := terminal(3)\nline}",
     "terminal = \"a\"\nterminal { terminal }",
+    "service engine { request: Query, reply: Value, state s = 0, handle m { match m { Set(n) { s <- n, reply n }, Get { reply s } } } }",
+    "service(x) = x\nrequest = 1\nreply = service(request)",
     "terminal size { draw(size) }",
     "terminal [cols, rows] { draw(cols, rows) }",
     "module hydro { module euler { f(x) = x }, use euler::* }",
@@ -594,6 +596,20 @@ fn an_absence_alternative_in_braces_is_a_type_and_a_none_entry_a_property() {
 fn a_constructor_pattern_names_its_fiber_as_a_type() {
     let text = "f(p: Pair) = {\n    Pair(a, b) := p\n    a\n}\n";
     assert_eq!(highlighted(text, "Pair(", 4), ["type"]);
+}
+
+#[test]
+fn service_words_are_contextual() {
+    let source = "service s { request: A, reply: B, handle msg { reply f(msg) } }";
+    for (marker, length) in [
+        ("service", 7),
+        ("request", 7),
+        ("reply:", 5),
+        ("reply f", 5),
+    ] {
+        assert_eq!(highlighted(source, marker, length), ["keyword"]);
+    }
+    assert_eq!(highlighted("reply(x) = x", "reply", 5), ["function"]);
 }
 
 #[test]

@@ -83,6 +83,7 @@ module.exports = grammar({
     _item: ($) =>
       choice(
         $.screen_block,
+        $.service_block,
         $.terminal_block,
         $.port_declaration,
         $._definition,
@@ -627,6 +628,50 @@ module.exports = grammar({
         field("body", $.screen_body),
       ),
 
+    // A named service declares its channels and handles input.
+    // The grammar recognizes the form for editors. Source normalization
+    // refuses the declaration as a whole.
+    service_block: ($) =>
+      seq(
+        token("service"),
+        field("name", $.identifier),
+        "{",
+        repeat(choice(",", $._newline)),
+        optional(
+          seq(
+            choice(
+              $.service_channel,
+              $.private_state,
+              $.handle_block,
+              $.function_definition,
+              $.local,
+            ),
+            repeat(
+              seq(
+                repeat1(choice(",", $._newline)),
+                choice(
+                  $.service_channel,
+                  $.private_state,
+                  $.handle_block,
+                  $.function_definition,
+                  $.local,
+                ),
+              ),
+            ),
+            repeat(choice(",", $._newline)),
+          ),
+        ),
+        "}",
+      ),
+
+    // `request: Query` or `reply: Answer` names a channel's kind.
+    service_channel: ($) =>
+      seq(
+        choice(token("request"), token("reply")),
+        ":",
+        field("type", $.type_annotation),
+      ),
+
     // Window settings, private State, locals, one optional handler and one optional step precede a final expression.
     screen_body: ($) =>
       seq(
@@ -636,7 +681,7 @@ module.exports = grammar({
           seq(
             choice(
               $.screen_window,
-              $.screen_state,
+              $.private_state,
               $.handle_block,
               $.screen_step,
               $.local,
@@ -648,7 +693,7 @@ module.exports = grammar({
                 repeat1(choice(",", $._newline)),
                 choice(
                   $.screen_window,
-                  $.screen_state,
+                  $.private_state,
                   $.handle_block,
                   $.screen_step,
                   $.local,
@@ -666,8 +711,8 @@ module.exports = grammar({
     // `window { … }` supplies the screen's window settings.
     screen_window: ($) => seq(token("window"), field("value", $.map)),
 
-    // `state x = e` inside a screen.
-    screen_state: ($) =>
+    // `state x = e` inside a screen or service.
+    private_state: ($) =>
       seq(
         field("kind", "state"),
         field("name", $.identifier),
@@ -681,7 +726,7 @@ module.exports = grammar({
       seq(
         token("handle"),
         field("event", $.identifier),
-        field("body", $.screen_update),
+        field("body", $.step_body),
       ),
 
     // `step every dt while active { … }` gives a period and an optional guard.
@@ -691,24 +736,7 @@ module.exports = grammar({
         token("every"),
         field("period", $._expression),
         optional(seq("while", field("guard", $._expression))),
-        field("body", $.screen_update),
-      ),
-
-    // A screen handler or step holds locals and writes in source order.
-    screen_update: ($) =>
-      seq(
-        "{",
-        repeat(choice(",", $._newline)),
-        optional(
-          seq(
-            choice($.local, $.write),
-            repeat(
-              seq(repeat1(choice(",", $._newline)), choice($.local, $.write)),
-            ),
-            repeat(choice(",", $._newline)),
-          ),
-        ),
-        "}",
+        field("body", $.step_body),
       ),
 
     // `step { p <- e, … }` declares an unconditional update, and
@@ -738,26 +766,27 @@ module.exports = grammar({
         "}",
       ),
 
-    // An update block's braces: `<-` writes, which commit together, or
-    // `:=` locals and one step `match` or step `if`, whose chosen arm
-    // decides the update. Which of these a block may hold, and that it
-    // holds one decision at most and that last, source normalization
-    // states.
-    //
-    // **A step body holds no expression**, so a `match` or an `if`
-    // written there is always the step's own and never a value's: a
-    // pure `match` or `if` stands in a local's or a write's value.
+    // A step or handler holds actions. Source normalization checks
+    // which actions the enclosing block admits. A `match` or `if`
+    // here decides an update. A pure `match` or `if` stands in a
+    // local's or a write's value.
     step_body: ($) =>
       seq(
         "{",
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice($.local, $.write, $.step_match, $.step_if),
+            choice($.local, $.write, $.service_reply, $.step_match, $.step_if),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice($.local, $.write, $.step_match, $.step_if),
+                choice(
+                  $.local,
+                  $.write,
+                  $.service_reply,
+                  $.step_match,
+                  $.step_if,
+                ),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -817,18 +846,21 @@ module.exports = grammar({
     // as a `match`'s `else` arm is.
     step_else: ($) => seq("else", field("body", $.step_actions)),
 
-    // A step arm or branch holds locals, writes and commands in source order.
+    // `reply x` answers a service request.
+    service_reply: ($) => seq(token("reply"), field("value", $._expression)),
+
+    // Actions of a selected arm in source order.
     step_actions: ($) =>
       seq(
         "{",
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice($.local, $.write, $.command),
+            choice($.local, $.write, $.command, $.service_reply),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
-                choice($.local, $.write, $.command),
+                choice($.local, $.write, $.command, $.service_reply),
               ),
             ),
             repeat(choice(",", $._newline)),
@@ -1928,12 +1960,15 @@ module.exports = grammar({
 
     _word: (_) => /[_A-Za-z][_A-Za-z0-9]*/,
 
-    // The words introducing data, screens, terminals, clocks, windows, handlers and periods can also be names.
+    // Contextual keywords are ordinary names elsewhere.
     identifier: ($) =>
       choice(
         $._word,
         token("data"),
         token("screen"),
+        token("service"),
+        token("request"),
+        token("reply"),
         token("terminal"),
         token("at"),
         token("window"),

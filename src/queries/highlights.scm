@@ -73,8 +73,15 @@
   name: (identifier) @variable.special)
 (port_declaration
   "data" @keyword)
-(screen_state
+(private_state
   name: (identifier) @variable.special)
+(service_block
+  "service" @keyword
+  name: (identifier) @variable.special)
+(service_channel
+  ["request" "reply"] @keyword)
+(service_reply
+  "reply" @keyword)
 (screen_window
   "window" @keyword)
 (screen_block

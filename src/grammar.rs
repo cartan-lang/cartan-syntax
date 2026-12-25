@@ -700,6 +700,7 @@ fn build() -> Grammar {
                 "",
                 choice(vec![
                     sym("screen_block"),
+                    sym("service_block"),
                     sym("terminal_block"),
                     sym("port_declaration"),
                     sym("_definition"),
@@ -1185,13 +1186,43 @@ fn build() -> Grammar {
                 ]),
             ),
             def(
+                "service_block",
+                "A named service declares its channels and handles input.\n\
+                 The grammar recognizes the form for editors. Source normalization\n\
+                 refuses the declaration as a whole.",
+                seq(vec![
+                    contextual("service"),
+                    field("name", sym("identifier")),
+                    nl(),
+                    "{".into(),
+                    items(choice(vec![
+                        sym("service_channel"),
+                        sym("private_state"),
+                        sym("handle_block"),
+                        sym("function_definition"),
+                        sym("local"),
+                    ])),
+                    "}".into(),
+                ]),
+            ),
+            def(
+                "service_channel",
+                "`request: Query` or `reply: Answer` names a channel's kind.",
+                seq(vec![
+                    choice(vec![token(Rule::from("request")), token(Rule::from("reply"))]),
+                    ":".into(),
+                    nl(),
+                    field("type", sym("type_annotation")),
+                ]),
+            ),
+            def(
                 "screen_body",
                 "Window settings, private State, locals, one optional handler and one optional step precede a final expression.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![
                         sym("screen_window"),
-                        sym("screen_state"),
+                        sym("private_state"),
                         sym("handle_block"),
                         sym("screen_step"),
                         sym("local"),
@@ -1208,7 +1239,7 @@ fn build() -> Grammar {
                 "`window { … }` supplies the screen's window settings.",
                 seq(vec![contextual("window"), field("value", sym("map"))]),
             ),
-            def("screen_state", "`state x = e` inside a screen.", port("state".into())),
+            def("private_state", "`state x = e` inside a screen or service.", port("state".into())),
             def(
                 "handle_block",
                 "`handle e { … }` binds one input event.",
@@ -1216,7 +1247,7 @@ fn build() -> Grammar {
                     contextual("handle"),
                     field("event", sym("identifier")),
                     nl(),
-                    field("body", sym("screen_update")),
+                    field("body", sym("step_body")),
                 ]),
             ),
             def(
@@ -1229,16 +1260,7 @@ fn build() -> Grammar {
                     field("period", expr()),
                     optional(seq(vec![nl(), "while".into(), nl(), field("guard", expr())])),
                     nl(),
-                    field("body", sym("screen_update")),
-                ]),
-            ),
-            def(
-                "screen_update",
-                "A screen handler or step holds locals and writes in source order.",
-                seq(vec![
-                    "{".into(),
-                    items(choice(vec![sym("local"), sym("write")])),
-                    "}".into(),
+                    field("body", sym("step_body")),
                 ]),
             ),
             def(
@@ -1272,20 +1294,16 @@ fn build() -> Grammar {
             ),
             def(
                 "step_body",
-                "An update block's braces: `<-` writes, which commit together, or\n\
-                 `:=` locals and one step `match` or step `if`, whose chosen arm\n\
-                 decides the update. Which of these a block may hold, and that it\n\
-                 holds one decision at most and that last, source normalization\n\
-                 states.\n\
-                 \n\
-                 **A step body holds no expression**, so a `match` or an `if`\n\
-                 written there is always the step's own and never a value's: a\n\
-                 pure `match` or `if` stands in a local's or a write's value.",
+                "A step or handler holds actions. Source normalization checks\n\
+                 which actions the enclosing block admits. A `match` or `if`\n\
+                 here decides an update. A pure `match` or `if` stands in a\n\
+                 local's or a write's value.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![
                         sym("local"),
                         sym("write"),
+                        sym("service_reply"),
                         sym("step_match"),
                         sym("step_if"),
                     ])),
@@ -1355,11 +1373,16 @@ fn build() -> Grammar {
                 ]),
             ),
             def(
+                "service_reply",
+                "`reply x` answers a service request.",
+                seq(vec![contextual("reply"), field("value", expr())]),
+            ),
+            def(
                 "step_actions",
-                "A step arm or branch holds locals, writes and commands in source order.",
+                "Actions of a selected arm in source order.",
                 seq(vec![
                     "{".into(),
-                    items(choice(vec![sym("local"), sym("write"), sym("command")])),
+                    items(choice(vec![sym("local"), sym("write"), sym("command"), sym("service_reply")])),
                     "}".into(),
                 ]),
             ),
@@ -2244,11 +2267,14 @@ fn build() -> Grammar {
             def("_word", "", Rule::Pat(word)),
             def(
                 "identifier",
-                "The words introducing data, screens, terminals, clocks, windows, handlers and periods can also be names.",
+                "Contextual keywords are ordinary names elsewhere.",
                 choice(vec![
                     sym("_word"),
                     token(Rule::from("data")),
                     token(Rule::from("screen")),
+                    token(Rule::from("service")),
+                    token(Rule::from("request")),
+                    token(Rule::from("reply")),
                     token(Rule::from("terminal")),
                     token(Rule::from("at")),
                     token(Rule::from("window")),

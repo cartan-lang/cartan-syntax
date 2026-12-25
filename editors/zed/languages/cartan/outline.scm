@@ -30,5 +30,9 @@
 (screen_block
   "screen" @name) @item
 
+(service_block
+  "service" @context
+  name: (identifier) @name) @item
+
 (terminal_block
   "terminal" @name) @item
