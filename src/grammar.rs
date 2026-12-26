@@ -1515,7 +1515,9 @@ fn build() -> Grammar {
                     infix("binary_expression", POWER, Assoc::Right, "left", seq(vec![field("operator", cont("^")), nl()]), "right"),
                     infix("but_expression", BUT, Assoc::Left, "target", seq(vec![cont_word("but"), nl()]), "override")
                         .doc("`base but override` replaces the named components of a product. Updates group left."),
-                    postfix("absent_expression", POSTFIX, "value", "?")
+                    // Leave `??` whole where a tighter operand ends, as in
+                    // `a + b ?? c`. The generated lexers already do.
+                    postfix("absent_expression", POSTFIX, "value", seq(vec![not_ahead("??"), "?".into()]))
                         .doc("`f(x?, y)` — the argument mark: a postfix `?` says\nthe slot it stands on licenses absence. It rides the postfix chain,\nso a call result marks too — `points(vec(x, y)?)`."),
                     postfix("index_expression", POSTFIX, "target", field("index", sym("subscript"))),
                     postfix("apply_expression", POSTFIX, "head", field("arguments", sym("argument_list")))

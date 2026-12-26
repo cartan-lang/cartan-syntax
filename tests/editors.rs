@@ -201,6 +201,7 @@ const FIXTURES: &[&str] = &[
     "init = 1",
     "x = not a and b or c",
     "x = m ?? 0",
+    "x = m? + 1 ?? n? * 2 ?? 0",
     "x = [1, 2, 3]",
     "x = {a: 1, b => 2}",
     "x = 0 of v",

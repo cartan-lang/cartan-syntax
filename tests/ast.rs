@@ -2163,6 +2163,23 @@ fn presence_defaults_group_right_between_arithmetic_and_comparisons() {
             ..
         }
     ));
+    // A tighter operand ends before `??`, with or without absence marks.
+    for source in [
+        "a + b ?? c",
+        "a * b ?? c",
+        "a^b ?? c",
+        "-a ?? c",
+        "0 of p ?? c",
+        "m? + 1??c",
+        "1 + m? ?? c",
+        "m? + 1 ?? n? * 2 ?? c",
+    ] {
+        let (value, _) = default_parts(expression(source));
+        assert!(
+            !matches!(value.kind, ExprKind::Name(_) | ExprKind::Default { .. }),
+            "{source}"
+        );
+    }
     for (source, operator) in [
         ("m ?? 0 > 3", BinaryOperator::Greater),
         ("a ?? b and c", BinaryOperator::And),
