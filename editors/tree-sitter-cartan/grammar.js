@@ -885,7 +885,7 @@ module.exports = grammar({
     function_expression: ($) =>
       seq("fn", field("parameters", $.parameter_list), field("body", $.body)),
 
-    // `texture(|p| color)` or `texture(|p| { local := value
+    // `texture(|p| color)` or `texture(|p| { local = value
     //  color })` — a
     //                  deferred per-pixel body. `p` is the canvas data-coordinate
     //                  `Vector<Real, 2>`, and the body must return one rank-zero `Color`.
@@ -1253,7 +1253,7 @@ module.exports = grammar({
 
     // `(D: Real, E: Real)` standing where a constructor's name stands —
     // in `(D: Real, E: Real)(1, 0)` and in the pattern
-    // `(D: Real, E: Real)(D, E) := u`. The description names the
+    // `(D: Real, E: Real)(D, E) = u`. The description names the
     // same fiber as its alias, written where no `fiber`
     // item declares one, and each component states the fiber that
     // component takes. The lookahead is the
@@ -1379,7 +1379,7 @@ module.exports = grammar({
         ),
       ),
 
-    // `reduce s := s0 for x in seq { body }` computes the next
+    // `reduce s = s0 for x in seq { body }` computes the next
     // accumulator from each element. The source AST rejects `fold`
     // and guards.
     fold_expression: ($) =>
@@ -1388,7 +1388,7 @@ module.exports = grammar({
         seq(
           field("keyword", choice("fold", "reduce")),
           field("accumulator", $.identifier),
-          ":=",
+          "=",
           field("seed", $._expression),
           optional(
             seq(
@@ -1405,7 +1405,7 @@ module.exports = grammar({
 
     // `if c { a } else { b }` — the conditional, a member of the header
     // family beside `match` and `for`. Each branch
-    // is a braced body, holding `:=` locals beside
+    // is a braced body, holding `=` locals beside
     // its one result, and its brace stands on the line the condition
     // or the `else` ends. `else if` chains without further braces,
     // `if a { x } else if b { y } else { z }`. Without the `else` clause
@@ -1561,7 +1561,7 @@ module.exports = grammar({
     // key. Every sub-pattern position takes any pattern, so the form
     // nests. The named parens begin the way an expression does, and
     // the token after the first name decides; the braced form begins
-    // the way a Map literal does, and the `:=` after it decides. A
+    // the way a Map literal does, and the `=` after it decides. A
     // positional tuple, `(rho, _, pre)`, stands only at a parameter or
     // a local stating the fiber it reads.
     _pattern: ($) =>
@@ -1590,11 +1590,11 @@ module.exports = grammar({
 
     // `i, j` and `a, [b, c]` — a static list destructured with no
     // bracket, exactly `[i, j]`, wherever a whole binder stands: a
-    // comprehension's header, a local before its `:=` and a top-level
+    // comprehension's header, a local before its `=` and a top-level
     // pattern item before its `=`. It takes two
     // positions or more, so one name stays a name. Inside a brace a
-    // run of names followed by `:=` is this pattern rather than an item
-    // and a local, `{ a, b := t … }` binding both; a position is a
+    // run of names followed by `=` is this pattern rather than an item
+    // and a local, `{ a, b = t … }` binding both; a position is a
     // pattern again and nests with a bracket. Tree-sitter reads the
     // brace's other reading, an item and then a local, beside it, and
     // the dynamic precedence keeps this one, as the interpreter's
@@ -1607,7 +1607,7 @@ module.exports = grammar({
     // sub-pattern each. It mirrors the constructor literal
     // , and the arity is checked against the
     // declaration at elaboration. A fiber description heads it too,
-    // `(D: Real, E: Real)(D, E) := u`, which states the fiber the
+    // `(D: Real, E: Real)(D, E) = u`, which states the fiber the
     // value takes and reads its components. The paren
     // follows the head immediately, as the constructor literal's does.
     constructor_pattern: ($) =>
@@ -1828,8 +1828,8 @@ module.exports = grammar({
         "}",
       ),
 
-    // A local binds a pattern with `:=`. A name can have a stated
-    // kind, as in `c: Real := 2`.
+    // A local binds a pattern with `=`. A name can have a stated
+    // kind, as in `c: Real = 2`.
     local: ($) =>
       seq(
         choice(
@@ -1844,7 +1844,7 @@ module.exports = grammar({
             optional(seq(":", field("type", $.type_annotation))),
           ),
         ),
-        ":=",
+        "=",
         field("value", $._expression),
       ),
 

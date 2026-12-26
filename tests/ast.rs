@@ -360,8 +360,8 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
 #[test]
 fn preserves_body_order_and_normalizes_list_patterns_with_original_spans() {
     for (source, pattern_span, name_spans) in [
-        ("{ i, j := [10, 2]\n i + j }", (2, 6), [(2, 3), (5, 6)]),
-        ("{ [i, j] := [10, 2]\n i + j }", (2, 8), [(3, 4), (6, 7)]),
+        ("{ i, j = [10, 2]\n i + j }", (2, 6), [(2, 3), (5, 6)]),
+        ("{ [i, j] = [10, 2]\n i + j }", (2, 8), [(3, 4), (6, 7)]),
     ] {
         let expr = expression(source);
         let ExprKind::Body(body) = expr.kind else {
@@ -395,7 +395,7 @@ fn preserves_body_order_and_normalizes_list_patterns_with_original_spans() {
             "[10, 2]"
         );
     }
-    let expr = expression("{ i + j\n i, j := [10, 2] }");
+    let expr = expression("{ i + j\n i, j = [10, 2] }");
     let ExprKind::Body(body) = expr.kind else {
         panic!()
     };
@@ -419,7 +419,7 @@ fn validates_written_chains_before_removing_grouping() {
         ("1 < 2\n== 3", FormDiagnosticKind::ComparisonChain),
         ("1..2..3", FormDiagnosticKind::RangeChain),
         (
-            "{ x := 1 }",
+            "{ x = 1 }",
             FormDiagnosticKind::BodyResultCount { found: 0 },
         ),
         ("{1\n2}", FormDiagnosticKind::BodyResultCount { found: 2 }),
@@ -466,7 +466,7 @@ fn validates_written_chains_before_removing_grouping() {
 
 #[test]
 fn retains_full_grammar_diagnostics_and_incomplete_input() {
-    for source in ["param n =", "f(x: ) = 1", "λ = 1", "i, j := [10, 2]"] {
+    for source in ["param n =", "f(x: ) = 1", "λ = 1"] {
         let cst = cartan_syntax::parse_document(source);
         let expected: Vec<_> = cst
             .diagnostics
@@ -542,10 +542,9 @@ fn preserves_annotations_site_patterns_and_source_spelling() {
 fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
     for source in [
         "fiber Cell<k> = (v: Real)",
-        "step { x := 1\n p <- x }",
-        "x = reduce a := 0 for i in 0..2 while true { a + i }",
-        "x = fold a := 0 for i in 0..2 { a + i }",
-        "x = reduce a := 0 { a }",
+        "x = reduce a = 0 for i in 0..2 while true { a + i }",
+        "x = fold a = 0 for i in 0..2 { a + i }",
+        "x = reduce a = 0 { a }",
         "x = f'(1)",
         "x = f(:1)",
         "x = (A: Real)(1)",
@@ -583,13 +582,13 @@ fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
 fn an_unsupported_labelled_part_gives_its_field() {
     for (source, expected, label, written) in [
         (
-            "x = reduce a := 0 for i in 0..2 while a < 3 { a + i }",
+            "x = reduce a = 0 for i in 0..2 while a < 3 { a + i }",
             "binary_expression",
             "guard",
             "a < 3",
         ),
         (
-            "x = reduce a := 0 for i in 0..2 while done { a + i }",
+            "x = reduce a = 0 for i in 0..2 while done { a + i }",
             "identifier",
             "guard",
             "done",
@@ -650,7 +649,7 @@ fn preserves_ranges_collections_and_reduction_without_interpreting_them() {
             inclusive: false
         }
     ));
-    let expr = expression("reduce a := 0 for j in 0..=n { a + j }");
+    let expr = expression("reduce a = 0 for j in 0..=n { a + j }");
     let ExprKind::Reduce(reduction) = expr.kind else {
         panic!()
     };
@@ -832,10 +831,10 @@ fn brace_pattern_locals_keep_nested_struct_and_discard_readings() {
         s = {x: 1.0, n: 2, w: t[1], inner: {scale: 3.0}}\n\
         other = {x: 5.0, n: 6, w: t[2], inner: {scale: 7.0}}\n";
     for tail in [
-        "y = {\n    { x, n: k, inner: { scale } } := s\n    x * k + scale\n}",
-        "y = {\n    { x, w: _ } := s\n    x\n}",
-        "y = {\n    { w } := s\n    w\n}",
-        "c = if flag { s } else { other }\ny = {\n    { x } := c\n    x\n}",
+        "y = {\n    { x, n: k, inner: { scale } } = s\n    x * k + scale\n}",
+        "y = {\n    { x, w: _ } = s\n    x\n}",
+        "y = {\n    { w } = s\n    w\n}",
+        "c = if flag { s } else { other }\ny = {\n    { x } = c\n    x\n}",
         "f({ n }) = n * 2\ny = f(s)",
     ] {
         let source = format!("{structs}{tail}");
@@ -864,8 +863,8 @@ fn nested_value_bodies_do_not_commit_speculative_type_errors() {
     // The generic case must not mistake a value prefix ending before `>` for
     // a complete entry. The first local also exercises a discarded value error.
     for source in [
-        "x = {t: [Int; 2] := values\n y: {field} := value\n y}",
-        "x = {t: [Int; 2] := values\n y: Map<{field}> := value\n y}",
+        "x = {t: [Int; 2] = values\n y: {field} = value\n y}",
+        "x = {t: [Int; 2] = values\n y: Map<{field}> = value\n y}",
     ] {
         // the bare member is a struct entry that states no kind
         let errors = ast::parse_document(source).unwrap_err();
@@ -938,7 +937,7 @@ fn computed_map_keys_keep_complete_expressions_and_separator_spans() {
         "if condition { \"a\" } else { \"b\" }",
         "{a: 1}",
         "{a: 1, key => value}",
-        "{local := key\n local}",
+        "{local = key\n local}",
         "[1, 2]",
         "1",
     ] {
@@ -1118,7 +1117,7 @@ fn merge_continues_a_line_and_keeps_its_token_span() {
     }
 
     // an item, a local and an entry each continue onto a line a bar opens
-    let document = ast::parse_document("m = a\n  | b\nn = {\n  u := c\n    | d\n  u\n}\n").unwrap();
+    let document = ast::parse_document("m = a\n  | b\nn = {\n  u = c\n    | d\n  u\n}\n").unwrap();
     let [first, second] = document.items.as_slice() else {
         panic!("{:?}", document.items)
     };
@@ -1574,7 +1573,7 @@ fn raw_templates_keep_backslashes_and_quotes_beside_holes_and_closers() {
 
 #[test]
 fn a_function_expression_retains_equation_parameters_and_its_braced_body() {
-    let source = "fn(x: Real, f: Real -> Real, _, [a, b]) { y := f(x)\n y * a }";
+    let source = "fn(x: Real, f: Real -> Real, _, [a, b]) { y = f(x)\n y * a }";
     let expression = expression(source);
     assert_eq!(
         expression.span,
@@ -1591,7 +1590,7 @@ fn a_function_expression_retains_equation_parameters_and_its_braced_body() {
     assert_eq!(parameters, equation.parameters);
     assert_eq!(
         &source[body.span.start..body.span.end],
-        "{ y := f(x)\n y * a }"
+        "{ y = f(x)\n y * a }"
     );
     assert!(matches!(body.kind, ExprKind::Body(Body { items, .. })
         if matches!(items.as_slice(), [BodyItem::Local(_), BodyItem::Result(_)])));
@@ -1707,7 +1706,7 @@ fn signatures_outside_parameters_are_typed_by_position_at_the_arrow() {
             "() -> Real",
         ),
         (
-            "x = { c: (Real) -> Real := 2\n c }",
+            "x = { c: (Real) -> Real = 2\n c }",
             SignaturePosition::Local,
             "(Real) -> Real",
         ),
@@ -1750,7 +1749,7 @@ fn signatures_outside_parameters_are_typed_by_position_at_the_arrow() {
     // The unary spelling is equally refused outside a parameter.
     for (source, expected) in [
         ("x: Real -> Real = 1", SignaturePosition::Binding),
-        ("x = { c: Real -> Real := 2\n c }", SignaturePosition::Local),
+        ("x = { c: Real -> Real = 2\n c }", SignaturePosition::Local),
         (
             "f(g: Real -> Int -> Real) = 1",
             SignaturePosition::SignatureResult,
@@ -1915,7 +1914,7 @@ fn inline_structs_nest_keep_order_duplicates_empty_forms_and_brace_spans() {
     // graph decides where a struct is semantically eligible.
     for source in [
         "x: {a: Real} = 1",
-        "x = { c: {a: Real} := 2\n c }",
+        "x = { c: {a: Real} = 2\n c }",
         "fiber F = (p: {x: Real})",
         "x: List<{a: Real}> = 1",
     ] {
@@ -2055,7 +2054,7 @@ fn local_pattern(source: &str) -> Pattern {
 
 #[test]
 fn constructor_component_and_brace_patterns_nest_with_spans() {
-    let source = "{ P(_, (k: a, 0: [b, c]), { rho, vel: (x: v) }) := m\n a }";
+    let source = "{ P(_, (k: a, 0: [b, c]), { rho, vel: (x: v) }) = m\n a }";
     let pattern = local_pattern(source);
     let text = |span: Span| &source[span.start..span.end];
     let PatternKind::Constructor { head, items } = &pattern.kind else {
@@ -2089,13 +2088,13 @@ fn constructor_component_and_brace_patterns_nest_with_spans() {
         "f(P(a, b), { rho }, (k: c)) = a",
         "x = for { rho } in d { rho }",
         "x = for P(a, b) in d { a }",
-        "x = reduce s := 0 for (k: a) in d { s + a }",
+        "x = reduce s = 0 for (k: a) in d { s + a }",
         "f((a, P(b, c)): F) = a",
     ] {
         assert!(ast::parse_document(source).is_ok(), "{source}");
     }
     // An inline description head is outside this subset.
-    let errors = ast::parse_document("x = { (D: Real, E: Real)(d, e) := m\n d }").unwrap_err();
+    let errors = ast::parse_document("x = { (D: Real, E: Real)(d, e) = m\n d }").unwrap_err();
     assert!(matches!(
         errors.as_slice(),
         [Error::Form(FormDiagnostic { kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. }, .. })]
@@ -2106,9 +2105,9 @@ fn constructor_component_and_brace_patterns_nest_with_spans() {
 #[test]
 fn only_names_discards_and_positional_tuples_take_a_stated_type() {
     for (source, pattern, written) in [
-        ("x = { [a, b]: T := m\n a }", "[a, b]", "T"),
-        ("x = { { rho }: S := m\n rho }", "{ rho }", "S"),
-        ("x = { P(a): Q := m\n a }", "P(a)", "Q"),
+        ("x = { [a, b]: T = m\n a }", "[a, b]", "T"),
+        ("x = { { rho }: S = m\n rho }", "{ rho }", "S"),
+        ("x = { P(a): Q = m\n a }", "P(a)", "Q"),
         ("f([a, b]: T) = a", "[a, b]", "T"),
     ] {
         let errors = ast::parse_document(source).unwrap_err();
@@ -2128,12 +2127,12 @@ fn only_names_discards_and_positional_tuples_take_a_stated_type() {
     }
     // A typed discard takes part in overload selection.
     for source in [
-        "x = { a: Real := m\n a }",
+        "x = { a: Real = m\n a }",
         "f((a, b): F) = a",
         "x: Real = 1",
         "f(g: (Real) -> Real) = 1",
         "f(_: Real) = 1",
-        "x = { _: Real := m\n 1 }",
+        "x = { _: Real = m\n 1 }",
     ] {
         assert!(ast::parse_document(source).is_ok(), "{source}");
     }
@@ -2271,7 +2270,7 @@ fn conditional_branches_are_braced_bodies() {
     ));
 
     // A branch holding locals is its body.
-    let source = "if a { y := 2\n z := y + 1\n z } else { 0 }";
+    let source = "if a { y = 2\n z = y + 1\n z } else { 0 }";
     let ExprKind::If { consequence, .. } = expression(source).kind else {
         panic!();
     };
@@ -2346,7 +2345,7 @@ fn absence_marks_stand_at_each_lifting_position() {
         panic!();
     };
     assert!(lifted(&collections[0]) && !lifted(&collections[1]));
-    let source = "{ p := g?\n p }";
+    let source = "{ p = g?\n p }";
     let ExprKind::Body(body) = expression(source).kind else {
         panic!();
     };
@@ -2813,7 +2812,7 @@ fn match_arms_keep_order_payload_patterns_and_a_final_else() {
     assert!(written.otherwise.is_some());
 
     // An arm's locals keep its body; its result alone is that result.
-    let source = "match s { A(x) { y := x + 1\n y * 2 }, B { 3 } }";
+    let source = "match s { A(x) { y = x + 1\n y * 2 }, B { 3 } }";
     let written = match_of(source);
     let ExprKind::Body(body) = &written.arms[0].body.kind else {
         panic!("{:?}", written.arms[0].body);
@@ -3205,8 +3204,8 @@ fn a_leading_range_operator_spells_the_periodic_axis() {
             "x = each i in 0..n periodic { i }",
         ),
         (
-            "x = reduce s := 0 for i in ..0..n { s + i }",
-            "x = reduce s := 0 for i in 0..n periodic { s + i }",
+            "x = reduce s = 0 for i in ..0..n { s + i }",
+            "x = reduce s = 0 for i in 0..n periodic { s + i }",
         ),
     ] {
         assert_eq!(
@@ -3240,7 +3239,7 @@ fn a_leading_range_operator_spells_the_periodic_axis() {
 
 #[test]
 fn each_preserves_ordered_walk_binders_body_and_utf8_spans() {
-    let source = "label = \"λ\"\nmain = each [x, _] in xs { y := +x\n y * 2 }";
+    let source = "label = \"λ\"\nmain = each [x, _] in xs { y = +x\n y * 2 }";
     let document = ast::parse_document(source).unwrap();
     let ItemKind::Binding(binding) = &document.items[1].kind else {
         panic!()
@@ -3251,7 +3250,7 @@ fn each_preserves_ordered_walk_binders_body_and_utf8_spans() {
     };
     assert_eq!(
         &source[binding.value.span.start..binding.value.span.end],
-        "each [x, _] in xs { y := +x\n y * 2 }"
+        "each [x, _] in xs { y = +x\n y * 2 }"
     );
     let PatternKind::List(patterns) = &walk.binder.kind else {
         panic!()
@@ -3304,7 +3303,7 @@ fn each_is_distinct_from_for_and_nests_without_collection_elaboration() {
 
 #[test]
 fn each_keeps_body_validation_and_rejects_map_entry_surface() {
-    let errors = ast::parse_expression("each x in xs { a := x }").unwrap_err();
+    let errors = ast::parse_expression("each x in xs { a = x }").unwrap_err();
     assert!(matches!(
         &errors[0],
         Error::Form(FormDiagnostic {
@@ -3377,7 +3376,7 @@ fn tuple_annotations_keep_nested_slots_and_unexpanded_widths() {
 fn tuple_annotations_reach_value_and_signature_slots_without_grammar_widening() {
     for source in [
         "state x: [Int, Real] = [1, 2.0]",
-        "x = { y: [Int, Int] := [1, 2]\n y }",
+        "x = { y: [Int, Int] = [1, 2]\n y }",
         "kind S = {pair: [Int, Real]}",
         "f(g: [Int; 2] -> [Real, Int]) = 1",
         "f(x: List<[Int, Real]>) = x",
@@ -3399,7 +3398,7 @@ fn repeated_tuple_annotations_on_leading_locals_preserve_nested_types_and_spans(
         "List<[Int; 2]>",
         "[Int; 2]|None",
     ] {
-        let source = format!("label = \"λ\"\nx = {{ y: {ty} := value\n y }}");
+        let source = format!("label = \"λ\"\nx = {{ y: {ty} = value\n y }}");
         let document = ast::parse_document(&source).unwrap();
         let ItemKind::Binding(binding) = &document.items[1].kind else {
             panic!()
@@ -3778,7 +3777,7 @@ fn data_introduces_a_port_only_before_a_name() {
 #[test]
 fn a_state_initializer_may_be_a_block() {
     let source =
-        "param n = 4\nstate cells: Array<Int, 1> = {\n    m := 2 * n\n    for i in 0..m { i }\n}\n";
+        "param n = 4\nstate cells: Array<Int, 1> = {\n    m = 2 * n\n    for i in 0..m { i }\n}\n";
     let parsed = document(source);
     let ItemKind::State(state) = &parsed.items[1].kind else {
         panic!("{:?}", parsed.items)
@@ -3788,12 +3787,12 @@ fn a_state_initializer_may_be_a_block() {
         panic!("{:?}", state.initializer)
     };
     assert_eq!(body.span, state.initializer.span);
-    assert!(spelled(source, body.span).starts_with("{\n    m := 2 * n"));
+    assert!(spelled(source, body.span).starts_with("{\n    m = 2 * n"));
     assert!(spelled(source, body.span).ends_with('}'));
     let [BodyItem::Local(local), BodyItem::Result(result)] = body.items.as_slice() else {
         panic!("{:?}", body.items)
     };
-    assert_eq!(spelled(source, local.span), "m := 2 * n");
+    assert_eq!(spelled(source, local.span), "m = 2 * n");
     assert!(matches!(result.kind, ExprKind::For(_)));
     assert_eq!(parsed.items[1].span.end, source.len() - 1);
 }
@@ -4348,11 +4347,11 @@ fn a_mixed_step_arm_keeps_each_action_for_analysis_to_refuse() {
 
 #[test]
 fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
-    let source = "step {\n  dt := cfl * 2\n  [a, b] := pair\n  match advance(u, dt) {\n    ok(x: p, y: q) {\n      w := p + q\n      u <- w\n    }\n    halt { :exit }\n    else {\n      :zones size(u)\n      :exit\n    }\n  }\n}\n";
+    let source = "step {\n  dt = cfl * 2\n  [a, b] = pair\n  match advance(u, dt) {\n    ok(x: p, y: q) {\n      w = p + q\n      u <- w\n    }\n    halt { :exit }\n    else {\n      :zones size(u)\n      :exit\n    }\n  }\n}\n";
     let parsed = document(source);
     let (locals, decision) = step_match(&parsed);
     assert_eq!(locals.len(), 2);
-    assert_eq!(spelled(source, locals[0].span), "dt := cfl * 2");
+    assert_eq!(spelled(source, locals[0].span), "dt = cfl * 2");
     let ok = &decision.arms[0];
     let MatchArmHead::Named {
         payload:
@@ -4408,13 +4407,13 @@ fn step_if(document: &Document) -> (&[Local], &[StepIfArm], &StepElse) {
 
 #[test]
 fn a_step_if_keeps_its_branches_in_source_order_and_its_else() {
-    let source = "step {\n  dt := cfl * 2\n  if done(u) {\n    :exit\n  } else if stalled(u, dt) {\n    cfl <- 0.5\n  }\n  else {\n    w := advance(u, dt)\n    u <- w\n  }\n}\n";
+    let source = "step {\n  dt = cfl * 2\n  if done(u) {\n    :exit\n  } else if stalled(u, dt) {\n    cfl <- 0.5\n  }\n  else {\n    w = advance(u, dt)\n    u <- w\n  }\n}\n";
     let parsed = document(source);
     let (locals, branches, otherwise) = step_if(&parsed);
     let [local] = locals else {
         panic!("{locals:?}")
     };
-    assert_eq!(spelled(source, local.span), "dt := cfl * 2");
+    assert_eq!(spelled(source, local.span), "dt = cfl * 2");
     let [done, stalled] = branches else {
         panic!("{branches:?}")
     };
@@ -4438,7 +4437,7 @@ fn a_step_if_keeps_its_branches_in_source_order_and_its_else() {
     // an `else` opening its own line runs from the word, not the newline
     assert_eq!(
         spelled(source, otherwise.span),
-        "else {\n    w := advance(u, dt)\n    u <- w\n  }"
+        "else {\n    w = advance(u, dt)\n    u <- w\n  }"
     );
     assert!(spelled(source, otherwise.body_span).starts_with('{'));
     assert!(matches!(
@@ -4470,7 +4469,7 @@ fn a_step_if_with_one_branch_keeps_mixed_actions_for_analysis() {
 
 #[test]
 fn an_if_value_in_a_step_stays_an_expression() {
-    let source = "step {\n  x := if c { 1 } else { 2 }\n  if x > 0 { u <- if d { x } else { 0 } } else { :exit }\n}\n";
+    let source = "step {\n  x = if c { 1 } else { 2 }\n  if x > 0 { u <- if d { x } else { 0 } } else { :exit }\n}\n";
     let parsed = document(source);
     let (locals, branches, _) = step_if(&parsed);
     assert!(matches!(&locals[0].value.kind, ExprKind::If { .. }));
@@ -4480,44 +4479,46 @@ fn an_if_value_in_a_step_stays_an_expression() {
     assert!(matches!(&write.value.kind, ExprKind::If { .. }));
     let parsed = document("step { u <- if c { 1 } else { 2 } }");
     let ItemKind::Step(Step {
-        body: StepBody::Writes(writes),
+        body: StepBody::Actions(actions),
         ..
     }) = &parsed.items[0].kind
     else {
         panic!("{:?}", parsed.items[0])
     };
-    assert!(matches!(&writes[0].value.kind, ExprKind::If { .. }));
+    assert!(matches!(&actions[..], [StepAction::Write(write)]
+        if matches!(&write.value.kind, ExprKind::If { .. })));
 }
 
 #[test]
 fn an_unconditional_step_and_a_pure_match_keep_their_forms() {
-    let source = "step {\n  u <- match o { a(x) { x }, b { 0 } }\n  v <- u\n}\n";
+    let source = "step {\n  u <- match o { a(x) { x }, b { 0 } }\n  w = u\n  v <- w\n}\n";
     let parsed = document(source);
     let ItemKind::Step(Step {
-        body: StepBody::Writes(writes),
+        body: StepBody::Actions(actions),
         ..
     }) = &parsed.items[0].kind
     else {
         panic!("{:?}", parsed.items[0])
     };
-    assert_eq!(writes.len(), 2);
-    assert!(matches!(&writes[0].value.kind, ExprKind::Match(_)));
+    let [StepAction::Write(first), StepAction::Local(_), StepAction::Write(_)] = &actions[..]
+    else {
+        panic!("{actions:?}")
+    };
+    assert!(matches!(&first.value.kind, ExprKind::Match(_)));
     let parsed = document("step {}");
     assert!(matches!(
         &parsed.items[0].kind,
-        ItemKind::Step(Step { body: StepBody::Writes(writes), .. }) if writes.is_empty()
+        ItemKind::Step(Step { body: StepBody::Actions(actions), .. }) if actions.is_empty()
     ));
 }
 
 #[test]
 fn a_step_body_refuses_items_outside_its_forms() {
     for (source, found) in [
-        // a local among plain writes
-        ("step {\n  x := 1\n  u <- x\n}", "x := 1"),
         // a write beside the step match
         ("step {\n  u <- 1\n  match o { a { u <- 2 } }\n}", "u <- 1"),
         // anything after the match
-        ("step {\n  match o { a { u <- 2 } }\n  x := 1\n}", "x := 1"),
+        ("step {\n  match o { a { u <- 2 } }\n  x = 1\n}", "x = 1"),
         (
             "step {\n  match o { a { u <- 2 } }\n  match o { a { u <- 3 } }\n}",
             "match o { a { u <- 3 } }",
@@ -4528,8 +4529,8 @@ fn a_step_body_refuses_items_outside_its_forms() {
             "u <- 1",
         ),
         (
-            "step {\n  if c { u <- 2 } else { :exit }\n  x := 1\n}",
-            "x := 1",
+            "step {\n  if c { u <- 2 } else { :exit }\n  x = 1\n}",
+            "x = 1",
         ),
         (
             "step {\n  if c { u <- 2 } else { :exit }\n  match o { a { u <- 3 } }\n}",
@@ -4584,7 +4585,7 @@ fn a_step_body_refuses_items_outside_its_forms() {
 #[test]
 fn a_terminal_holds_an_ordinary_value_body_at_document_level() {
     for size in ["", "size", "[cols, rows]"] {
-        let source = format!("terminal {size} {{ line\nline := 1 }}");
+        let source = format!("terminal {size} {{ line\nline = 1 }}");
         let parsed = document(&source);
         let item = &parsed.items[0];
         assert!(item.names().is_empty());
@@ -4601,7 +4602,7 @@ fn a_terminal_holds_an_ordinary_value_body_at_document_level() {
         ));
     }
     assert_eq!(
-        form_error("terminal { n := 1 }").0,
+        form_error("terminal { n = 1 }").0,
         FormDiagnosticKind::BodyResultCount { found: 0 }
     );
     for source in [
@@ -4626,10 +4627,10 @@ fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
     use ScreenItem::*;
     let source = "screen [w, h] at t {
         state n: Int = 0
-        b := box(w, h)
-        handle e { d := hit(b, e), n <- n + d }
-        step every 1 / rate while n > 0 { d := n - 1, n <- d }
-        c := color(n, t)
+        b = box(w, h)
+        handle e { d = hit(b, e), n <- n + d }
+        step every 1 / rate while n > 0 { d = n - 1, n <- d }
+        c = color(n, t)
         paint(b, c)
     }";
     let parsed = document(source);
@@ -4705,7 +4706,7 @@ fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
         FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "write"
     ));
     for source in [
-        "screen size { size\nx := 1 }",
+        "screen size { size\nx = 1 }",
         "screen size { size\nwindow {} }",
         "screen size { handle e {}, handle e {}, size }",
         "screen size { step every a {}, step every b {}, size }",
@@ -4717,7 +4718,6 @@ fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     }
     for source in [
         "screen size at [t] { size }",
-        "screen size { window = {}, size }",
         "screen size { handle e { window {} }, size }",
         "window {}",
         "screen size { handle e { size }, size }",
@@ -4763,7 +4763,7 @@ fn a_run_block_keeps_its_commands_in_order() {
 
 #[test]
 fn a_run_block_refuses_what_it_does_not_hold() {
-    for source in ["run { u <- 1 }", "run { x := 1 }", "run = 3", "run(x) = x"] {
+    for source in ["run { u <- 1 }", "run { x = 1 }", "run = 3", "run(x) = x"] {
         let errors = ast::parse_document(source).unwrap_err();
         assert!(
             matches!(errors.as_slice(), [Error::Grammar(_), ..]),

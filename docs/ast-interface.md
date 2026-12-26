@@ -104,7 +104,7 @@ optional type and the initializer after `=`, `state iter: Int = 0` or
 
 ```cartan
 state cells = {
-    m := 2 * n
+    m = 2 * n
     for i in 0..m { i }
 }
 ```
@@ -279,7 +279,7 @@ annotation span includes the brackets; item and width spans identify the written
 tokens. Normalization never expands the repeated form or converts its width to a
 machine integer. Leading body locals accept repeated tuple annotations, including
 nested and optional forms. The interpreter recognizes the annotated-local prefix
-through `:=` before trying the competing map-value reading. Tree-sitter uses its existing
+through `=` before trying the competing map-value reading. Tree-sitter uses its existing
 GLR alternatives; actual generated-parser execution remains unverified.
 The compiler resolves width names and checks numeric validity and
 eligibility. The existing grammar requires at least one explicit slot and does
@@ -368,7 +368,7 @@ partial products, arrays of products, structs) belongs to analysis.
 ## Conditionals
 
 `if c { a } else { b }` is `ExprKind::If { condition, consequence, alternative }`.
-Each branch is a braced body, written as any body is, with `:=` locals
+Each branch is a braced body, written as any body is, with `=` locals
 beside exactly one result; it takes no `<-` write, which
 is an unsupported construct there. A branch whose body holds only its result
 normalizes to that result expression, with the result's own span; any other
@@ -467,7 +467,7 @@ result meets and selected-arm demand are analysis checks; an empty or else-only
 the size. Either size pattern can be followed by `at t`. `Screen.time`
 holds the clock name when present. The screen introduces no document name.
 Its `ScreenItem` values retain `window { … }` settings, `state x = e`
-declarations, `:=` locals, at most one `handle e { … }` and at most one
+declarations, `=` locals, at most one `handle e { … }` and at most one
 `step every dt { … }` in source order. `ScreenItem::Window` holds the
 ordinary brace literal (`ExprKind::Map`), with its span covering the
 braces. Analysis checks the fields and rejects repeated window declarations.
@@ -486,16 +486,16 @@ pattern's shape, write targets and result kind. `screen`, `at`, `window`,
 covering the braces. The braces hold one of three forms, and `StepBody` says
 which:
 
-- `StepBody::Writes(writes)`: `<-` writes alone, in source order, including
-  duplicate targets. This is the unconditional update, every write committing
-  together, and `step {}` holds none.
-- `StepBody::Match { locals, decision }`: `:=` locals in source order, then
+- `StepBody::Actions(actions)`: locals and `<-` writes in source order,
+  including duplicate targets. This is the unconditional update, every write
+  committing together, and `step {}` holds none.
+- `StepBody::Match { locals, decision }`: `=` locals in source order, then
   one step match, which closes the block.
-- `StepBody::If { locals, branches, otherwise }`: `:=` locals in source order,
+- `StepBody::If { locals, branches, otherwise }`: `=` locals in source order,
   then one step `if`, which closes the block.
 
 In the last two, a write beside the decision, a second decision, or any item
-after it is an unsupported construct, as a local among plain writes is.
+after it is an unsupported construct.
 
 A step body holds no expression, so a `match` or an `if` there is always the
 step's own; a pure `match` or `if` stands in a local's or a write's value, as
@@ -508,7 +508,7 @@ actions, body_span, span }` and `StepElse { actions, body_span, span
 }` holds, in place of a result, the braced actions the arm takes when
 selected, in source order:
 
-- `StepAction::Local(Local)`: a `:=` local, read as any local.
+- `StepAction::Local(Local)`: a local, read as any local.
 - `StepAction::Write(Write)`: a `<-` write.
 - `StepAction::Command(Command { name, argument, span })`: `:name`, or
   `:name value` with the one value as `argument`. The command's span runs
@@ -542,7 +542,7 @@ through.
 
 ```cartan
 step {
-    dt := cfl * 2
+    dt = cfl * 2
     if done(u) {
         :exit
     } else if stalled(u, dt) {

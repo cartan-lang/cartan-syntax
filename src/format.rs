@@ -22,7 +22,7 @@ pub enum FormatError {
 /// CRLF line ends.
 ///
 /// - Spacing within a line is fixed per token: one space around binary
-///   operators, `=` and `:=` included, none inside brackets or before `,`
+///   operators, `=` included, none inside brackets or before `,`
 ///   and `:`, and none around `^` or the `|` of a type. Nothing is padded
 ///   to line up with another line.
 /// - Each line is indented from the line that opened the bracket around it,

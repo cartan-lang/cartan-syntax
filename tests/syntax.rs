@@ -149,7 +149,7 @@ fn a_description_spans_lines_and_refuses_mixed_separators_where_a_type_stands() 
     for (source, found) in [
         ("fiber F = (A: Real, B: Real | C: Real)", "|"),
         ("f(x: (A: Real | B: Real, C: Real)) = x", ","),
-        ("x = { c: (A: Real | B: Real, C: Real) := v\n c }", ","),
+        ("x = { c: (A: Real | B: Real, C: Real) = v\n c }", ","),
     ] {
         let tree = parse_document(source);
         let [diagnostic] = tree.diagnostics.as_slice() else {
@@ -229,7 +229,7 @@ fn preserves_newline_separation_continuation_and_open_ranges() {
     for sign in ["+", "-"] {
         let tree = expression(&format!("[1\n{sign} 2\n  {sign}\n3]"));
         assert_eq!(value(&tree).named_children().count(), 1, "{sign}");
-        let tree = expression(&format!("{{ y := 2\n {sign}y }}"));
+        let tree = expression(&format!("{{ y = 2\n {sign}y }}"));
         assert_eq!(nodes(&tree.root, "unary_expression").len(), 1, "{sign}");
     }
     let tree = valid_document(
@@ -280,10 +280,10 @@ fn preserves_binding_pattern_and_postfix_distinctions() {
 #[test]
 fn preserves_bare_and_bracketed_local_list_patterns() {
     for (pattern, kind, pattern_end, names, value_start) in [
-        ("i, j", "bare_list_pattern", 6, [(2, 3), (5, 6)], 10),
-        ("[i, j]", "list_pattern", 8, [(3, 4), (6, 7)], 12),
+        ("i, j", "bare_list_pattern", 6, [(2, 3), (5, 6)], 9),
+        ("[i, j]", "list_pattern", 8, [(3, 4), (6, 7)], 11),
     ] {
-        let tree = expression(&format!("{{ {pattern} := [10, 2]\n i + j }}"));
+        let tree = expression(&format!("{{ {pattern} = [10, 2]\n i + j }}"));
         let locals = nodes(&tree.root, "local");
         assert_eq!(locals.len(), 1);
         let binder = locals[0].child("pattern").unwrap();
@@ -307,42 +307,6 @@ fn preserves_bare_and_bracketed_local_list_patterns() {
                 .collect::<Vec<_>>(),
             ["10", "2"]
         );
-    }
-}
-
-#[test]
-fn local_list_patterns_require_a_body_for_colon_equals() {
-    for (source, colon, pattern_end) in [
-        ("i, j := [10, 2]", 5, 4),
-        ("[i, j] := [10, 2]", 7, 6),
-        ("[i, j] := [10, 1]", 7, 6),
-    ] {
-        let tree = parse_document(source);
-        assert!(tree.has_errors());
-        assert_spans(&tree);
-        assert_eq!(tree.diagnostics.len(), 1);
-        let diagnostic = &tree.diagnostics[0];
-        assert_eq!(
-            (diagnostic.span.start, diagnostic.span.end),
-            (colon, colon + 1)
-        );
-        assert_eq!(diagnostic.found.as_deref(), Some(":"));
-        assert!(!diagnostic.incomplete);
-        assert_eq!(
-            diagnostic.kind,
-            DiagnosticKind::Stated {
-                rule: Rule::PatternValue,
-                refused: false,
-                fields: vec![cartan_syntax::Field {
-                    name: "pattern".into(),
-                    span: cartan_syntax::Span {
-                        start: 0,
-                        end: pattern_end,
-                    },
-                }],
-            }
-        );
-        valid_document(&source.replace(":=", "="));
     }
 }
 
@@ -613,7 +577,7 @@ fn all_editor_tooling_reads_the_shared_grammar() {
 
 #[test]
 fn annotated_local_prefix_selects_body_before_list_value_refusal() {
-    let tree = valid_document("x = { y: [[Int; 2]; n] := value\n y }");
+    let tree = valid_document("x = { y: [[Int; 2]; n] = value\n y }");
     let locals = nodes(&tree.root, "local");
     assert_eq!(locals.len(), 1);
     assert_eq!(

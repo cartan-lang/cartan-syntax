@@ -12,7 +12,7 @@
 //! lines instead, and both are stated in the grammar, which the
 //! interpreter reads directly and Tree-sitter through the scanner
 //! treegram prints from it. **A line that has not finished speaking continues**: after
-//! an operator, an opener, `=`, `:=`, `<-` or a keyword an expression
+//! an operator, an opener, `=`, `<-` or a keyword an expression
 //! follows, the grammar allows newlines, written as `nl()`. **A line
 //! that opens with a continuation continues the line above**: an
 //! infix operator that may open a line is one token that includes its own
@@ -204,7 +204,7 @@ fn local() -> Rule {
                 optional(seq(vec![cont(":"), field("type", sym("type_annotation"))])),
             ]),
         ]),
-        ":=".into(),
+        "=".into(),
         nl(),
         field("value", expr()),
     ])
@@ -569,24 +569,24 @@ fn build() -> Grammar {
         // higher dynamic precedence on the braced form settles it.
         conflicts: vec![
             // A service channel and a local named request or reply
-            // share the stated kind until a possible `:=`.
+            // share the stated kind until a possible `=`.
             vec!["service_channel".into(), "identifier".into()],
             // A texture's body is either a braced body or an expression,
             // and the closing paren can share a newline with the caller.
             vec!["texture_expression".into(), "_expression".into()],
             // a brace item opens the same way as a pattern and as an
-            // expression, and the `:=` is what tells a local from a bare
+            // expression, and the `=` is what tells a local from a bare
             // item: the three parenthesized patterns are spelled exactly
             // as the values they mirror
             vec!["_expression".into(), "_pattern".into()],
             // a brace opens a Map literal, a body and a Map pattern
             // alike, and a bare name inside opens an item, an entry
-            // and a key at once: the `:=` after the closing brace is
+            // and a key at once: the `=` after the closing brace is
             // what tells the pattern from the two values
             vec!["_expression".into(), "map_sub_pattern".into()],
             // a bare run of names opening a brace (T:78) reads as a body's
             // item, a local's bare list pattern and a Map pattern's
-            // entries at once, and the `:=` after the run, or the `}`
+            // entries at once, and the `=` after the run, or the `}`
             // closing a Map pattern, is what tells the three apart
             vec!["_expression".into(), "_pattern".into(), "map_sub_pattern".into()],
             // a top-level item opening `f(x` is a definition's parameters
@@ -609,7 +609,7 @@ fn build() -> Grammar {
             vec!["fiber_type".into(), "_expression".into()],
             vec!["fiber_type".into(), "_expression".into(), "_pattern".into()],
             // a brace item and a Map entry open alike — a name, a colon,
-            // a name — and the `:=` after the fiber is what tells the
+            // a name — and the `=` after the fiber is what tells the
             // annotated local from the entry
             vec!["_pattern".into(), "map_entry".into()],
             vec![
@@ -1424,7 +1424,7 @@ fn build() -> Grammar {
             ),
             def(
                 "texture_expression",
-                "`texture(|p| color)` or `texture(|p| { local := value\n color })` — a
+                "`texture(|p| color)` or `texture(|p| { local = value\n color })` — a
                  deferred per-pixel body. `p` is the canvas data-coordinate
                  `Vector<Real, 2>`, and the body must return one rank-zero `Color`.
                  The binder is local to the body; this form does not make a
@@ -1605,7 +1605,7 @@ fn build() -> Grammar {
                 "described_head",
                 "`(D: Real, E: Real)` standing where a constructor's name stands —\n\
                  in `(D: Real, E: Real)(1, 0)` and in the pattern\n\
-                 `(D: Real, E: Real)(D, E) := u`. The description names the\n\
+                 `(D: Real, E: Real)(D, E) = u`. The description names the\n\
                  same fiber as its alias, written where no `fiber`\n\
                  item declares one, and each component states the fiber that\n\
                  component takes. The lookahead is the\n\
@@ -1688,14 +1688,14 @@ fn build() -> Grammar {
             ),
             def(
                 "fold_expression",
-                "`reduce s := s0 for x in seq { body }` computes the next\naccumulator from each element. The source AST rejects `fold`\nand guards.",
+                "`reduce s = s0 for x in seq { body }` computes the next\naccumulator from each element. The source AST rejects `fold`\nand guards.",
                 prec_dynamic(
                     1,
                     seq(vec![
                         field("keyword", choice(vec!["fold".into(), "reduce".into()])),
                         nl(),
                         field("accumulator", sym("identifier")),
-                        expecting(":=", Stated::FoldSeed.label()),
+                        expecting("=", Stated::FoldSeed.label()),
                         nl(),
                         field("seed", expr()),
                         optional(seq(vec![
@@ -1716,7 +1716,7 @@ fn build() -> Grammar {
                 "conditional_expression",
                 "`if c { a } else { b }` — the conditional, a member of the header\n\
                  family beside `match` and `for`. Each branch\n\
-                 is a braced body, holding `:=` locals beside\n\
+                 is a braced body, holding `=` locals beside\n\
                  its one result, and its brace stands on the line the condition\n\
                  or the `else` ends. `else if` chains without further braces,\n\
                  `if a { x } else if b { y } else { z }`. Without the `else` clause\n\
@@ -1863,7 +1863,7 @@ fn build() -> Grammar {
                  key. Every sub-pattern position takes any pattern, so the form\n\
                  nests. The named parens begin the way an expression does, and\n\
                  the token after the first name decides; the braced form begins\n\
-                 the way a Map literal does, and the `:=` after it decides. A\n\
+                 the way a Map literal does, and the `=` after it decides. A\n\
                  positional tuple, `(rho, _, pre)`, stands only at a parameter or\n\
                  a local stating the fiber it reads.",
                 choice(vec![
@@ -1882,8 +1882,8 @@ fn build() -> Grammar {
                  known length refuses at check time. A position is a pattern again,\n\
                  so a bracket nests in a bracket.",
                 // the List literal's own separators, so the two readings
-                // of a bracket share their newlines until the `:=` or the
-                // `=` after it tells them apart
+                // of a bracket share their newlines until the `=` after it
+                // tells them apart
                 seq(vec![
                     "[".into(),
                     items1(sym("_pattern")),
@@ -1894,11 +1894,11 @@ fn build() -> Grammar {
                 "bare_list_pattern",
                 "`i, j` and `a, [b, c]` — a static list destructured with no\n\
                  bracket, exactly `[i, j]`, wherever a whole binder stands: a\n\
-                 comprehension's header, a local before its `:=` and a top-level\n\
+                 comprehension's header, a local before its `=` and a top-level\n\
                  pattern item before its `=`. It takes two\n\
                  positions or more, so one name stays a name. Inside a brace a\n\
-                 run of names followed by `:=` is this pattern rather than an item\n\
-                 and a local, `{ a, b := t … }` binding both; a position is a\n\
+                 run of names followed by `=` is this pattern rather than an item\n\
+                 and a local, `{ a, b = t … }` binding both; a position is a\n\
                  pattern again and nests with a bracket. Tree-sitter reads the\n\
                  brace's other reading, an item and then a local, beside it, and\n\
                  the dynamic precedence keeps this one, as the interpreter's\n\
@@ -1922,7 +1922,7 @@ fn build() -> Grammar {
                  sub-pattern each. It mirrors the constructor literal\n\
                 , and the arity is checked against the\n\
                  declaration at elaboration. A fiber description heads it too,\n\
-                 `(D: Real, E: Real)(D, E) := u`, which states the fiber the\n\
+                 `(D: Real, E: Real)(D, E) = u`, which states the fiber the\n\
                  value takes and reads its components. The paren\n\
                  follows the head immediately, as the constructor literal's does.",
                 choice(vec![
@@ -2098,7 +2098,7 @@ fn build() -> Grammar {
                         // expression key. Leave it to `local` before the
                         // speculative expression can read nested pattern
                         // fields as type annotations.
-                        not_ahead(seq(vec![sym("map_pattern"), ":=".into()])),
+                        not_ahead(seq(vec![sym("map_pattern"), "=".into()])),
                         // The interpreter tries a Map before a body. Recognize
                         // an annotated local before its type can be read as a
                         // value whose failure is a stated, hard diagnostic.
@@ -2106,7 +2106,7 @@ fn build() -> Grammar {
                         // `{a: {v}}`. A type like `[Int; 2]` can fail with a
                         // value-only diagnostic, so this value probe cannot
                         // commit. Require an entry boundary rather than a value
-                        // prefix, so `:=` or a generic type's `>` keeps the
+                        // prefix, so `=` or a generic type's `>` keeps the
                         // original diagnostic path for malformed typed locals.
                         // Tree-sitter omits lookahead and keeps its GLR readings.
                         not_ahead(seq(vec![
@@ -2120,7 +2120,7 @@ fn build() -> Grammar {
                                 ])),
                             ])),
                             sym("type_annotation"),
-                            ":=".into(),
+                            "=".into(),
                         ])),
                         choice(vec![
                             seq(vec![
@@ -2150,7 +2150,7 @@ fn build() -> Grammar {
             ),
             def(
                 "local",
-                "A local binds a pattern with `:=`. A name can have a stated\nkind, as in `c: Real := 2`.",
+                "A local binds a pattern with `=`. A name can have a stated\nkind, as in `c: Real = 2`.",
                 local(),
             ),
             def(

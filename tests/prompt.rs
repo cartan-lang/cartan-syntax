@@ -9,7 +9,7 @@ fn prompt_text_is_complete_waiting_or_invalid() {
         ("1 + 2", Complete),
         ("main =", Incomplete),
         ("main = [1, 2", Incomplete),
-        ("f(x) = {\n  y := x\n", Incomplete),
+        ("f(x) = {\n  y = x\n", Incomplete),
         ("step { x <- 1", Incomplete),
         ("step { x <- 1 }", Complete),
         ("screen size { handle e { x <- e::down", Incomplete),
@@ -50,7 +50,7 @@ fn prompt_text_is_complete_waiting_or_invalid() {
 #[test]
 fn highlighting_colors_partial_text_from_the_grammar_lexis() {
     use HighlightClass::*;
-    let text = "step { u <- f(1.5e3, \"a\\\"b\", none) # tail\nx := [true";
+    let text = "step { u <- f(1.5e3, \"a\\\"b\", none) # tail\nx = [true";
     let classes: Vec<(&str, HighlightClass)> = highlight(text)
         .iter()
         .map(|h| (&text[h.span.start..h.span.end], h.class))
@@ -72,7 +72,7 @@ fn highlighting_colors_partial_text_from_the_grammar_lexis() {
             (")", Punctuation),
             ("# tail", Comment),
             ("x", Name),
-            (":=", Operator),
+            ("=", Operator),
             ("[", Punctuation),
             ("true", Constant),
         ]

@@ -779,14 +779,11 @@ impl Reader<'_> {
         let items: Vec<&Node> = children(body).collect();
         let decides = |item: &&Node| matches!(item.kind.as_str(), "step_match" | "step_if");
         let Some(position) = items.iter().position(decides) else {
-            let writes = items
+            return items
                 .into_iter()
-                .map(|item| match item.kind.as_str() {
-                    "write" => self.write(item),
-                    _ => Err(unsupported(item)),
-                })
-                .collect::<Result<_>>()?;
-            return Ok(StepBody::Writes(writes));
+                .map(|item| self.step_action(item))
+                .collect::<Result<_>>()
+                .map(StepBody::Actions);
         };
         if let Some(after) = items.get(position + 1) {
             return Err(unsupported(after));
@@ -925,14 +922,16 @@ impl Reader<'_> {
         if node.kind != "step_actions" {
             return Err(unsupported(node));
         }
-        children(node)
-            .map(|item| match item.kind.as_str() {
-                "local" => self.local(item).map(StepAction::Local),
-                "write" => self.write(item).map(StepAction::Write),
-                "command" => self.command(item).map(StepAction::Command),
-                _ => Err(unsupported(item)),
-            })
-            .collect()
+        children(node).map(|item| self.step_action(item)).collect()
+    }
+
+    fn step_action(&self, item: &Node) -> Result<StepAction> {
+        match item.kind.as_str() {
+            "local" => self.local(item).map(StepAction::Local),
+            "write" => self.write(item).map(StepAction::Write),
+            "command" => self.command(item).map(StepAction::Command),
+            _ => Err(unsupported(item)),
+        }
     }
 
     /// `:name` or `:name value`. The span starts at the `:`.

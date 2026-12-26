@@ -11,7 +11,7 @@ const TEXT = [
   "param n = 4",
   "fiber Pair = (a: Real, b: Real)",
   "swap(p: Pair) = {",
-  "    Pair(a, b) := p",
+  "    Pair(a, b) = p",
   "    Pair(b, a)",
   "}",
   'label = "π😀" + swap(Pair(1.0, 2.0))',

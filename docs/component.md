@@ -144,8 +144,7 @@ wrapping remain as written.
 
 A line is indented four spaces from the line that opened the bracket around
 it, and one level more when it continues an unfinished line. Nothing is
-padded to line up with another line: `=` and `:=` take one space on each
-side. An operator that opens a line continues the expression above, and the
+padded to line up with another line: `=` takes one space on each side. An operator that opens a line continues the expression above, and the
 operator lines of a chain stand one level past the line its first operand
 begins on. A sign that leads the first term, after an unfinished line or an
 opening bracket, stands with them instead, one space from its term, so a sum
@@ -220,12 +219,10 @@ binders, newline rules, byte spans, Unicode handling and diagnostic identity,
 each on a few lines of text written for the one construct it tests. Whole
 programs are the application's examples, which it parses through this library.
 
-Inside a body, `i, j := [10, 2]` and `[i, j] := [10, 2]` both parse as one
+Inside a body, `i, j = [10, 2]` and `[i, j] = [10, 2]` both parse as one
 `local` with two identifiers in its `pattern` field. Their CST kinds remain
 `bare_list_pattern` and `list_pattern`, respectively; the AST normalizes both
-to `PatternKind::List` while preserving the original spans. At document scope,
-pattern bindings use `=`; both forms with `:=` report `Rule::PatternValue` at
-the colon.
+to `PatternKind::List` while preserving the original spans.
 The [syntax tests](../tests/syntax.rs) verify these structures and byte spans.
 
 The [editor tests](../tests/editors.rs) generate the Tree-sitter parser from

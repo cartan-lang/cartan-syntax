@@ -411,15 +411,16 @@ pub struct Step {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum StepBody {
-    /// `step { u <- e, … }`: writes in source order, one unconditional update.
-    Writes(Vec<Write>),
-    /// `step { x := e … match s { … } }`: locals in source order, then the
+    /// `step { x = e, u <- x, … }`: locals and writes in source order, one
+    /// unconditional update. The grammar admits no command here.
+    Actions(Vec<StepAction>),
+    /// `step { x = e … match s { … } }`: locals in source order, then the
     /// match whose selected arm decides the update.
     Match {
         locals: Vec<Local>,
         decision: Box<StepMatch>,
     },
-    /// `step { x := e … if c { … } else if d { … } else { … } }`: locals in
+    /// `step { x = e … if c { … } else if d { … } else { … } }`: locals in
     /// source order, then the conditional whose first branch with a true
     /// condition decides the update, or else its `else`. Branches keep
     /// source order, one for each `if` and `else if`; the `else` is

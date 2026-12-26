@@ -177,7 +177,7 @@ pub enum Rule {
     IfBody,
     /// A primed head with no argument list.
     PrimedCall,
-    /// A recurrence's accumulator with no `:=` and seed.
+    /// A recurrence's accumulator with no `=` and seed.
     FoldSeed,
     /// A recurrence's driver with no `in`.
     FoldIn,

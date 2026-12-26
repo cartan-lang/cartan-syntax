@@ -14,7 +14,7 @@ endif
 syn keyword cartanKeyword and but each else fiber fn fold for if in kind match module not of or param periodic protocol reduce run state step texture use while
 syn keyword cartanConstant false none true
 
-syn match cartanOperator ,\v\.\.\=|\!\=|\-\>|\.\.|\/\/|\:\:|\:\=|\<\-|\<\=|\<\>|\=\=|\=\>|\>\=|\?\?|\#|\*|\+|\-|\/|\:|\;|\<|\=|\>|\?|\@|\^|\|,
+syn match cartanOperator ,\v\.\.\=|\!\=|\-\>|\.\.|\/\/|\:\:|\<\-|\<\=|\<\>|\=\=|\=\>|\>\=|\?\?|\#|\*|\+|\-|\/|\:|\;|\<|\=|\>|\?|\@|\^|\|,
 syn match cartanNumber /\v<%([0-9][_0-9]*)%(%(\.[0-9][_0-9]*))?%(%([eE][+\-]?[0-9]+))?/
 syn match cartanString +\v\"%(%(%([^"\\\n])|%(\\.)))*\"+
 syn match cartanComment +\v\#%([^\n]*)+ contains=@Spell

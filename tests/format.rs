@@ -15,8 +15,8 @@ fn a_screen_indents_its_handler_and_keeps_call_syntax() {
         "screen size {\n    window {\n        initial: [960, 540]\n        aspect: [16, 9]\n    }\n    size\n}",
     );
     formats(
-        "screen[w,h]at  t{\nstate x:Bool=false\nhandle e{\nd:=delta(e)\nx<-d< -1\n}\nstep every 1/60 while x{x<-false}\nhandle(w,h,x,t)\n}",
-        "screen [w, h] at t {\n    state x: Bool = false\n    handle e {\n        d := delta(e)\n        x <- d < -1\n    }\n    step every 1 / 60 while x { x <- false }\n    handle(w, h, x, t)\n}",
+        "screen[w,h]at  t{\nstate x:Bool=false\nhandle e{\nd=delta(e)\nx<-d< -1\n}\nstep every 1/60 while x{x<-false}\nhandle(w,h,x,t)\n}",
+        "screen [w, h] at t {\n    state x: Bool = false\n    handle e {\n        d = delta(e)\n        x <- d < -1\n    }\n    step every 1 / 60 while x { x <- false }\n    handle(w, h, x, t)\n}",
     );
 }
 
@@ -47,8 +47,8 @@ fn formats_step_writes_and_preserves_their_comments() {
 #[test]
 fn a_function_body_preserves_leading_and_trailing_comments() {
     formats(
-        "# heading\nf ( x :Int )={# open\n\t# before the local\n x2:=g( x,2 )   # local\n   x2\n }",
-        "# heading\nf(x: Int) = { # open\n    # before the local\n    x2 := g(x, 2) # local\n    x2\n}",
+        "# heading\nf ( x :Int )={# open\n\t# before the local\n x2=g( x,2 )   # local\n   x2\n }",
+        "# heading\nf(x: Int) = { # open\n    # before the local\n    x2 = g(x, 2) # local\n    x2\n}",
     );
 }
 
@@ -144,8 +144,8 @@ fn braced_branches_and_arms_keep_their_lines() {
         "x = if c { a } else if d { b } else { c } + 1",
     );
     formats(
-        "x=if c{\ny:=1\n  y\n}else{\n0\n}",
-        "x = if c {\n    y := 1\n    y\n} else {\n    0\n}",
+        "x=if c{\ny=1\n  y\n}else{\n0\n}",
+        "x = if c {\n    y = 1\n    y\n} else {\n    0\n}",
     );
     formats(
         "y=match s{\n A (x){x}\nB{1},\n    else {0}\n}",
@@ -171,8 +171,8 @@ fn a_step_match_keeps_its_arms_commands_and_lines() {
         "step { match o { ok(v) { n <- v }, retry { :zones size(u) + 1\n    :exit } } }",
     );
     formats(
-        "step {\ndt:=cfl*2\nmatch f(u,dt){\nok(x:p){u<-p}\nelse {:exit}\n}\n}",
-        "step {\n    dt := cfl * 2\n    match f(u, dt) {\n        ok(x: p) { u <- p }\n        else { :exit }\n    }\n}",
+        "step {\ndt=cfl*2\nmatch f(u,dt){\nok(x:p){u<-p}\nelse {:exit}\n}\n}",
+        "step {\n    dt = cfl * 2\n    match f(u, dt) {\n        ok(x: p) { u <- p }\n        else { :exit }\n    }\n}",
     );
 }
 
@@ -186,8 +186,8 @@ fn a_step_if_keeps_its_branches_and_its_else_lines() {
     );
     // an `else` opening a line stands under an `if` that begins its line
     formats(
-        "step {\n  dt:=cfl*2\n  if done(u) { :exit }\n      else if stalled(u,dt) { cfl<-0.5 }\n  else {\nw:=advance(u,dt)\nu<-w\n}\n}\n",
-        "step {\n    dt := cfl * 2\n    if done(u) { :exit }\n    else if stalled(u, dt) { cfl <- 0.5 }\n    else {\n        w := advance(u, dt)\n        u <- w\n    }\n}\n",
+        "step {\n  dt=cfl*2\n  if done(u) { :exit }\n      else if stalled(u,dt) { cfl<-0.5 }\n  else {\nw=advance(u,dt)\nu<-w\n}\n}\n",
+        "step {\n    dt = cfl * 2\n    if done(u) { :exit }\n    else if stalled(u, dt) { cfl <- 0.5 }\n    else {\n        w = advance(u, dt)\n        u <- w\n    }\n}\n",
     );
 }
 
@@ -206,8 +206,8 @@ fn a_run_block_formats_as_a_step_block_does() {
 #[test]
 fn a_state_initializer_block_formats_as_a_body_does() {
     formats(
-        "state cons:Array<Real,1>={\nm:=2*n\nfor i in 0..m{0.0}\n}\n",
-        "state cons: Array<Real, 1> = {\n    m := 2 * n\n    for i in 0..m { 0.0 }\n}\n",
+        "state cons:Array<Real,1>={\nm=2*n\nfor i in 0..m{0.0}\n}\n",
+        "state cons: Array<Real, 1> = {\n    m = 2 * n\n    for i in 0..m { 0.0 }\n}\n",
     );
 }
 
@@ -282,12 +282,12 @@ fn a_sum_written_one_term_to_a_line_keeps_its_operator_lines_together() {
 #[test]
 fn a_long_condition_is_a_local_one_operand_to_a_line() {
     formats(
-        "f(a: Bool, b: Bool, c: Bool) = {\n  alive :=\n a\n or b\n  or c\n  alive\n}\n",
-        "f(a: Bool, b: Bool, c: Bool) = {\n    alive :=\n        a\n            or b\n            or c\n    alive\n}\n",
+        "f(a: Bool, b: Bool, c: Bool) = {\n  alive =\n a\n or b\n  or c\n  alive\n}\n",
+        "f(a: Bool, b: Bool, c: Bool) = {\n    alive =\n        a\n            or b\n            or c\n    alive\n}\n",
     );
     formats(
-        "f(a: Bool, b: Bool) = {\n  alive := a\n     and b\n  alive\n}\n",
-        "f(a: Bool, b: Bool) = {\n    alive := a\n        and b\n    alive\n}\n",
+        "f(a: Bool, b: Bool) = {\n  alive = a\n     and b\n  alive\n}\n",
+        "f(a: Bool, b: Bool) = {\n    alive = a\n        and b\n    alive\n}\n",
     );
 }
 
@@ -295,16 +295,16 @@ fn a_long_condition_is_a_local_one_operand_to_a_line() {
 fn a_sign_against_its_operand_begins_an_item() {
     formats("v = [1\n -2\n 3]\n", "v = [1\n    -2\n    3]\n");
     formats(
-        "f(y: Real) = {\n  x := 1\n  -y\n}\n",
-        "f(y: Real) = {\n    x := 1\n    -y\n}\n",
+        "f(y: Real) = {\n  x = 1\n  -y\n}\n",
+        "f(y: Real) = {\n    x = 1\n    -y\n}\n",
     );
 }
 
 #[test]
 fn a_line_continues_after_an_unfinished_one() {
     formats(
-        "x =\n1\ny = {\n z :=\n 2\n z\n}\nstep {\n a <-\n  b\n}\nw = 1 +\n2\n",
-        "x =\n    1\ny = {\n    z :=\n        2\n    z\n}\nstep {\n    a <-\n        b\n}\nw = 1 +\n    2\n",
+        "x =\n1\ny = {\n z =\n 2\n z\n}\nstep {\n a <-\n  b\n}\nw = 1 +\n2\n",
+        "x =\n    1\ny = {\n    z =\n        2\n    z\n}\nstep {\n    a <-\n        b\n}\nw = 1 +\n    2\n",
     );
 }
 
@@ -336,7 +336,7 @@ fn adjacent_declarations_take_one_space_each() {
         "aa = 1\nb    = 2\nc: Int = 3\nparam n     = 1\nparam count = 2\n",
         "aa = 1\nb = 2\nc: Int = 3\nparam n = 1\nparam count = 2\n",
     );
-    let written = "f(u: Conserved) = {\n    Conserved(rho, mom, nrg) := u\n    vel := mom / rho\n    p := 1\n    vel\n}\n";
+    let written = "f(u: Conserved) = {\n    Conserved(rho, mom, nrg) = u\n    vel = mom / rho\n    p = 1\n    vel\n}\n";
     formats(written, written);
 }
 
