@@ -505,8 +505,9 @@ pub enum StepAction {
 }
 
 /// A command in a step, a handler or a `run` block, with an optional
-/// argument and condition, as in `:step 10 while t < 1`. The span runs from the colon through the last token in `:exit` or
-/// `:zones size(u)`. Analysis and the session determine its meaning.
+/// argument and condition, as in `:step 10 while t < 1`. The span runs
+/// from the colon through the last token in `:exit` or `:zones size(u)`.
+/// Analysis and the session determine its meaning.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Command {

@@ -1186,7 +1186,8 @@ fn build() -> Grammar {
             ),
             def(
                 "screen_block",
-                "`screen size { … }` or `screen [w, h] at t with session { … }` binds the drawable size and optionally the time and the session.",
+                "`screen size { … }` or `screen [w, h] at t with session { … }` binds\n\
+                 the drawable size and optionally the time and the session.",
                 seq(vec![
                     contextual("screen"),
                     size_pattern(),
@@ -1392,9 +1393,10 @@ fn build() -> Grammar {
                 "command",
                 "`:zones size(u)`, `:exit` and `:step while t < 1` — a session\n\
                  command an arm runs when selected or a `run` block supplies: its\n\
-                 name, the one value it is given and its condition. Which commands stand where and what their\n\
-                 arguments mean, a later analysis stage and the session state; the\n\
-                 names are ordinary words.",
+                 name, the one value it is given and its condition. Which\n\
+                 commands stand where and what their arguments mean, a later\n\
+                 analysis stage and the session state; the names are ordinary\n\
+                 words.",
                 seq(vec![
                     ":".into(),
                     // `step` is the one command whose name is a keyword.

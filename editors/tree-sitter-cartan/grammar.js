@@ -618,7 +618,8 @@ module.exports = grammar({
         field("body", $.body),
       ),
 
-    // `screen size { … }` or `screen [w, h] at t with session { … }` binds the drawable size and optionally the time and the session.
+    // `screen size { … }` or `screen [w, h] at t with session { … }` binds
+    // the drawable size and optionally the time and the session.
     screen_block: ($) =>
       seq(
         token("screen"),
@@ -860,9 +861,10 @@ module.exports = grammar({
 
     // `:zones size(u)`, `:exit` and `:step while t < 1` — a session
     // command an arm runs when selected or a `run` block supplies: its
-    // name, the one value it is given and its condition. Which commands stand where and what their
-    // arguments mean, a later analysis stage and the session state; the
-    // names are ordinary words.
+    // name, the one value it is given and its condition. Which
+    // commands stand where and what their arguments mean, a later
+    // analysis stage and the session state; the names are ordinary
+    // words.
     command: ($) =>
       seq(
         ":",
