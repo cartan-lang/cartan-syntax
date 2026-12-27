@@ -472,9 +472,10 @@ declarations, `=` locals, at most one `handle e { … }` and at most one
 ordinary brace literal (`ExprKind::Map`), with its span covering the
 braces. Analysis checks the fields and rejects repeated window declarations.
 The handler binds one event name. The step keeps
-its period expression and an optional guard, as in
-`step every dt while active { … }`. Both bodies hold only locals and
-`<-` writes. The screen's final expression is its result.
+its period and optional `while` guard. The `actions` of both are the
+`StepAction` values of a step arm, with two more: `Match(StepMatch)` and
+`If(StepIf { branches, otherwise, span })`, whose arms hold actions in turn.
+There an `if` may lack its `else`. The screen's final expression is its result.
 
 Screens stand at document level. Analysis checks their count, the size
 pattern's shape, write targets and result kind. `screen`, `at`, `window`,
@@ -537,8 +538,8 @@ opening with `else` continues the `if`. A branch's span runs from its `if`, or
 from the `else` of an `else if`; the `else`'s from its word. A branch with no
 brace after its condition or its `else` is the grammar diagnostic
 `Rule::IfBody`, and a step `if` with no `else` after its last branch is
-`Rule::StepElse`, standing where the `else` was wanted: no update falls
-through.
+`FormDiagnosticKind::StepElse` at the `if`: no update falls through. A
+decision inside an arm of a step is an unsupported construct.
 
 ```cartan
 step {

@@ -114,10 +114,6 @@ fn assert_body_spans(source: &str, body: &Body) {
                 assert_pattern_spans(source, &local.pattern);
                 assert_expr_spans(source, &local.value);
             }
-            BodyItem::Write(write) => {
-                assert_name_span(source, &write.target);
-                assert_expr_spans(source, &write.value);
-            }
             BodyItem::Result(expr) => assert_expr_spans(source, expr),
         }
     }
@@ -4547,14 +4543,13 @@ fn a_step_body_refuses_items_outside_its_forms() {
         };
         assert_eq!(spelled(source, *span), found, "{source:?}");
     }
-    // a command outside a step arm, a value standing as a step arm's
+    // a command outside a block, a value standing as a step arm's
     // action, and a command given a name and a value are not the grammar's
     assert!(matches!(
         ast::parse_expression(":zones c").unwrap_err().as_slice(),
         [Error::Grammar(_)]
     ));
     for source in [
-        "step { :exit }",
         "step { match o { a { 1 } } }",
         "f(x) = { :exit\n x }",
         "step { match o { a { :zones c = 1 } } }",
@@ -4648,15 +4643,93 @@ fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
     };
     assert!(state.annotation.is_some());
     assert_eq!(handler.event.text, "e");
-    assert!(matches!(handler.body.items.as_slice(),
-        [BodyItem::Local(_), BodyItem::Write(write)] if write.target.text == "n"
+    assert!(matches!(handler.actions.as_slice(),
+        [StepAction::Local(_), StepAction::Write(write)] if write.target.text == "n"
     ));
     assert_eq!(spelled(source, step.period.span), "1 / rate");
     assert_eq!(spelled(source, step.guard.as_ref().unwrap().span), "n > 0");
-    assert!(matches!(step.body.items.as_slice(),
-        [BodyItem::Local(_), BodyItem::Write(write)] if write.target.text == "n"
+    assert!(matches!(step.actions.as_slice(),
+        [StepAction::Local(_), StepAction::Write(write)] if write.target.text == "n"
     ));
     assert_eq!(spelled(source, screen.result.span), "paint(b, c)");
+}
+
+#[test]
+fn the_actions_of_a_screen_nest_decisions_that_a_step_refuses() {
+    let source = "screen [w, h] {
+        handle e {
+            x = 1
+            if a { n <- x } else if b { match s { ok(v) { if v { :go } } } }
+            m <- 2
+        }
+        step every 1 { match s { ok(v) { n <- v } } }
+        w
+    }";
+    let parsed = document(source);
+    let ItemKind::Screen(screen) = &parsed.items[0].kind else {
+        panic!()
+    };
+    let [ScreenItem::Handle(handler), ScreenItem::Step(step)] = screen.items.as_slice() else {
+        panic!()
+    };
+    let [StepAction::Local(_), StepAction::If(decision), StepAction::Write(_)] =
+        handler.actions.as_slice()
+    else {
+        panic!("{:?}", handler.actions)
+    };
+    assert_eq!(
+        spelled(source, decision.span),
+        "if a { n <- x } else if b { match s { ok(v) { if v { :go } } } }"
+    );
+    assert!(decision.otherwise.is_none());
+    let [_, StepIfArm { actions, .. }] = decision.branches.as_slice() else {
+        panic!()
+    };
+    let [StepAction::Match(inner)] = actions.as_slice() else {
+        panic!("{actions:?}")
+    };
+    assert!(inner.otherwise.is_none());
+    let [StepAction::If(innermost)] = inner.arms[0].actions.as_slice() else {
+        panic!()
+    };
+    assert!(matches!(
+        innermost.branches[0].actions.as_slice(),
+        [StepAction::Command(command)] if command.name.text == "go"
+    ));
+    assert!(matches!(step.actions.as_slice(), [StepAction::Match(_)]));
+
+    for (source, kind, refused) in [
+        (
+            "step { if a { u <- 1 } else { if b { u <- 2 } else { :exit } } }",
+            "step_if",
+            "if b { u <- 2 } else { :exit }",
+        ),
+        (
+            "step { match s { ok { if b { u <- 1 } else { :exit } } } }",
+            "step_if",
+            "if b { u <- 1 } else { :exit }",
+        ),
+        ("step { :exit }", "command", ":exit"),
+    ] {
+        let (error, span) = form_error(source);
+        let kind = kind.into();
+        assert_eq!(
+            error,
+            FormDiagnosticKind::UnsupportedConstruct { kind, field: None }
+        );
+        assert_eq!(spelled(source, span), refused);
+    }
+    // Without its `else`, an update could select no branch.
+    for decision in [
+        "if c { u <- 1 }",
+        "if c { u <- 1 } else if d { u <- 2 }",
+        "if c {\n u <- 1 }\n",
+    ] {
+        let source = format!("step {{ {decision} }}");
+        let (error, span) = form_error(&source);
+        assert_eq!(error, FormDiagnosticKind::StepElse);
+        assert_eq!(spelled(&source, span), decision.trim_end());
+    }
 }
 
 #[test]

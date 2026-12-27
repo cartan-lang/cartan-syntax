@@ -135,6 +135,23 @@ fn children(node: &Node) -> impl Iterator<Item = &Node> {
     node.named_children().filter(|child| !child.extra)
 }
 
+/// Refuse a decision inside the decision of a science step.
+fn sole_decision(node: &Node) -> Result<()> {
+    for child in children(node) {
+        match child.kind.as_str() {
+            "step_arm" | "step_else" | "step_if" => sole_decision(child)?,
+            "step_body" => {
+                let decides = |item: &&Node| matches!(item.kind.as_str(), "step_match" | "step_if");
+                if let Some(inner) = children(child).find(decides) {
+                    return Err(unsupported(inner));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn single(node: &Node) -> Result<&Node> {
     let mut children = children(node);
     let child = children.next().ok_or_else(|| unsupported(node))?;
@@ -683,7 +700,7 @@ impl Reader<'_> {
                     shape(child, &["event", "body"], &[])?;
                     ScreenItem::Handle(Handler {
                         event: self.name(field(child, "event")?)?,
-                        body: self.body(field(child, "body")?)?,
+                        actions: self.step_actions(field(child, "body")?)?,
                         span: span(child),
                     })
                 }
@@ -693,7 +710,7 @@ impl Reader<'_> {
                     ScreenItem::Step(ScreenStep {
                         period: self.expr(field(child, "period")?)?,
                         guard: child.child("guard").map(|e| self.expr(e)).transpose()?,
-                        body: self.body(field(child, "body")?)?,
+                        actions: self.step_actions(field(child, "body")?)?,
                         span: span(child),
                     })
                 }
@@ -779,11 +796,10 @@ impl Reader<'_> {
         let items: Vec<&Node> = children(body).collect();
         let decides = |item: &&Node| matches!(item.kind.as_str(), "step_match" | "step_if");
         let Some(position) = items.iter().position(decides) else {
-            return items
-                .into_iter()
-                .map(|item| self.step_action(item))
-                .collect::<Result<_>>()
-                .map(StepBody::Actions);
+            if let Some(command) = items.iter().find(|item| item.kind == "command") {
+                return Err(unsupported(command));
+            }
+            return self.step_actions(body).map(StepBody::Actions);
         };
         if let Some(after) = items.get(position + 1) {
             return Err(unsupported(after));
@@ -796,12 +812,17 @@ impl Reader<'_> {
             })
             .collect::<Result<_>>()?;
         let decision = items[position];
+        sole_decision(decision)?;
         if decision.kind == "step_if" {
-            let (branches, otherwise) = self.step_if(decision)?;
+            let StepIf {
+                branches,
+                otherwise,
+                span,
+            } = self.step_if(decision)?;
             return Ok(StepBody::If {
                 locals,
                 branches,
-                otherwise,
+                otherwise: otherwise.ok_or_else(|| form_at(span, FormDiagnosticKind::StepElse))?,
             });
         }
         Ok(StepBody::Match {
@@ -811,10 +832,11 @@ impl Reader<'_> {
     }
 
     /// A step `if`: one branch for each `if` and `else if`, in source order,
-    /// and the final `else`. An `else if` is an `if` nested as the
+    /// and the final `else`, if any. An `else if` is an `if` nested as the
     /// alternative, as a conditional expression's is; its branch's span
     /// starts at its `else`.
-    fn step_if(&self, node: &Node) -> Result<(Vec<StepIfArm>, StepElse)> {
+    fn step_if(&self, node: &Node) -> Result<StepIf> {
+        let whole = span(node);
         let mut branches = Vec::new();
         let (mut node, mut start) = (node, node.start);
         loop {
@@ -829,11 +851,14 @@ impl Reader<'_> {
                     end: body.end,
                 },
             });
-            let otherwise = node
-                .children
-                .iter()
-                .find(|child| child.kind == "else" && !child.named)
-                .ok_or_else(|| unsupported(node))?;
+            let word = |child: &&Node| child.kind == "else" && !child.named;
+            let Some(otherwise) = node.children.iter().find(word) else {
+                return Ok(StepIf {
+                    branches,
+                    otherwise: None,
+                    span: whole,
+                });
+            };
             start = self.word_start(otherwise, "else")?;
             let alternative = field(node, "alternative")?;
             if alternative.kind == "step_if" {
@@ -848,7 +873,11 @@ impl Reader<'_> {
                     end: alternative.end,
                 },
             };
-            return Ok((branches, otherwise));
+            return Ok(StepIf {
+                branches,
+                otherwise: Some(otherwise),
+                span: whole,
+            });
         }
     }
 
@@ -917,9 +946,9 @@ impl Reader<'_> {
         })
     }
 
-    /// A step arm's locals, writes and commands, in source order.
+    /// The actions of a handler, a periodic step or an arm, in source order.
     fn step_actions(&self, node: &Node) -> Result<Vec<StepAction>> {
-        if node.kind != "step_actions" {
+        if node.kind != "step_body" {
             return Err(unsupported(node));
         }
         children(node).map(|item| self.step_action(item)).collect()
@@ -930,6 +959,8 @@ impl Reader<'_> {
             "local" => self.local(item).map(StepAction::Local),
             "write" => self.write(item).map(StepAction::Write),
             "command" => self.command(item).map(StepAction::Command),
+            "step_match" => Ok(StepAction::Match(Box::new(self.step_match(item)?))),
+            "step_if" => Ok(StepAction::If(Box::new(self.step_if(item)?))),
             _ => Err(unsupported(item)),
         }
     }
@@ -1480,24 +1511,21 @@ impl Reader<'_> {
     }
 
     fn body(&self, node: &Node) -> Result<Body> {
-        let update = match node.kind.as_str() {
-            "body" => false,
-            "step_body" => true,
-            _ => return Err(unsupported(node)),
-        };
+        if node.kind != "body" {
+            return Err(unsupported(node));
+        }
         let mut items = Vec::new();
         let mut results = 0;
         for child in children(node) {
             items.push(match child.kind.as_str() {
                 "local" => BodyItem::Local(Box::new(self.local(child)?)),
-                "write" if update => BodyItem::Write(Box::new(self.write(child)?)),
                 _ => {
                     results += 1;
                     BodyItem::Result(self.expr(child)?)
                 }
             });
         }
-        if !update && results != 1 {
+        if results != 1 {
             return Err(form(
                 node,
                 FormDiagnosticKind::BodyResultCount { found: results },

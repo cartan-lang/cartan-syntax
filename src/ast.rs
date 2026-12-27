@@ -379,12 +379,12 @@ pub enum ScreenItem {
     Step(ScreenStep),
 }
 
-/// `handle e { … }` binds an event for the locals and writes in its body.
+/// `handle e { … }` binds an event for the actions of its body.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Handler {
     pub event: Name,
-    pub body: Body,
+    pub actions: Vec<StepAction>,
     pub span: Span,
 }
 
@@ -394,7 +394,7 @@ pub struct Handler {
 pub struct ScreenStep {
     pub period: Expr,
     pub guard: Option<Expr>,
-    pub body: Body,
+    pub actions: Vec<StepAction>,
     pub span: Span,
 }
 
@@ -478,14 +478,28 @@ pub struct StepElse {
     pub span: Span,
 }
 
-/// One item of a step arm or branch, in source order. One holding both
-/// writes and commands keeps both, located; analysis refuses it.
+/// A chain of `if` and `else if` among the actions of a screen. Without an
+/// `else`, an invocation may select no branch.
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct StepIf {
+    pub branches: Vec<StepIfArm>,
+    pub otherwise: Option<StepElse>,
+    pub span: Span,
+}
+
+/// One action of a step, a handler or an arm, in source order. A decision
+/// stands only among the actions of a screen, where its arms may hold
+/// others. A science step has its one decision in [`StepBody`]. An arm
+/// holding both writes and commands keeps both, located, for analysis.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum StepAction {
     Local(Local),
     Write(Write),
     Command(Command),
+    Match(Box<StepMatch>),
+    If(Box<StepIf>),
 }
 
 /// A command in a step arm or a `run` block, with an optional argument.
@@ -935,8 +949,7 @@ pub enum BinaryOperator {
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Body {
-    /// A value body has one result anywhere among its locals.
-    /// Screen handlers and steps hold only locals and writes.
+    /// One result stands anywhere among the locals.
     pub items: Vec<BodyItem>,
     pub span: Span,
 }
@@ -945,7 +958,6 @@ pub struct Body {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub enum BodyItem {
     Local(Box<Local>),
-    Write(Box<Write>),
     Result(Expr),
 }
 
@@ -1105,6 +1117,9 @@ pub enum FormDiagnosticKind {
     /// name, as in `(A: Real | B)(1.0)`; a bare payload never chooses a
     /// variant. The span covers the parenthesized arguments.
     ConstructorWithoutVariant,
+    /// The `if` of a science step has no final `else`, so an update could
+    /// select no branch. The span is the `if`.
+    StepElse,
     /// A second `else` arm in one `match`; the span is the second arm and
     /// `first_span` the first.
     DuplicateElseArm {

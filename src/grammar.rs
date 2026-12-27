@@ -1304,15 +1304,16 @@ fn build() -> Grammar {
             ),
             def(
                 "step_body",
-                "A step or handler holds actions. Source normalization checks\n\
-                 which actions the enclosing block admits. A `match` or `if`\n\
-                 here decides an update. A pure `match` or `if` stands in a\n\
-                 local's or a write's value.",
+                "The actions of a step, a handler or a selected arm. Source\n\
+                 normalization checks which actions the enclosing block admits.\n\
+                 A `match` or `if` here decides an update. A pure `match` or\n\
+                 `if` stands in a local's or a write's value.",
                 seq(vec![
                     "{".into(),
                     items(choice(vec![
                         sym("local"),
                         sym("write"),
+                        sym("command"),
                         sym("service_reply"),
                         sym("step_match"),
                         sym("step_if"),
@@ -1345,22 +1346,21 @@ fn build() -> Grammar {
                 "step_if",
                 "`if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else {\n\
                  u <- advance(u) }` chooses the first branch whose condition holds.\n\
-                 Its braces hold the same actions as a step `match` arm. `else if` chains without further\n\
-                 braces. **The final `else` is required**, so every update takes\n\
-                 one branch and none falls through.",
+                 Its braces hold the same actions as a step `match` arm. `else if` chains\n\
+                 without further braces. A science step requires the final `else`,\n\
+                 and a screen's handler or periodic step does not.",
                 seq(vec![
                     "if".into(),
                     nl(),
                     field("condition", expr()),
-                    expecting(field("body", sym("step_actions")), Stated::IfBody.label()),
-                    expecting(cont_word("else"), Stated::StepElse.label()),
-                    expecting(
-                        field(
-                            "alternative",
-                            choice(vec![sym("step_actions"), sym("step_if")]),
+                    expecting(field("body", sym("step_body")), Stated::IfBody.label()),
+                    optional(seq(vec![
+                        cont_word("else"),
+                        expecting(
+                            field("alternative", choice(vec![sym("step_body"), sym("step_if")])),
+                            Stated::IfBody.label(),
                         ),
-                        Stated::IfBody.label(),
-                    ),
+                    ])),
                 ]),
             ),
             def(
@@ -1370,7 +1370,7 @@ fn build() -> Grammar {
                  braced actions it takes when selected.",
                 seq(vec![
                     sym("_match_arm_head"),
-                    expecting(field("body", sym("step_actions")), Stated::ArmBody.label()),
+                    expecting(field("body", sym("step_body")), Stated::ArmBody.label()),
                 ]),
             ),
             def(
@@ -1379,22 +1379,13 @@ fn build() -> Grammar {
                  as a `match`'s `else` arm is.",
                 seq(vec![
                     cont_word("else"),
-                    expecting(field("body", sym("step_actions")), Stated::ArmBody.label()),
+                    expecting(field("body", sym("step_body")), Stated::ArmBody.label()),
                 ]),
             ),
             def(
                 "service_reply",
                 "`reply x` answers a service request.",
                 seq(vec![contextual("reply"), field("value", expr())]),
-            ),
-            def(
-                "step_actions",
-                "Actions of a selected arm in source order.",
-                seq(vec![
-                    "{".into(),
-                    items(choice(vec![sym("local"), sym("write"), sym("command"), sym("service_reply")])),
-                    "}".into(),
-                ]),
             ),
             def(
                 "command",

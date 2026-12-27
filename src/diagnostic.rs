@@ -189,9 +189,6 @@ pub enum Rule {
     /// A payload-kind arm captures `binding`
     /// and `type`, and an `else` arm captures no head fields.
     ArmBody,
-    /// A step `if` with no `else` after its last branch: an update falls
-    /// through no branch.
-    StepElse,
     /// A tagged literal's hole holding no expression.
     TemplateHole,
     /// A tagged literal's hole with no closing `}`.
@@ -230,7 +227,6 @@ impl Rule {
         Rule::FoldBody,
         Rule::MatchArms,
         Rule::ArmBody,
-        Rule::StepElse,
         Rule::TemplateHole,
         Rule::TemplateClose,
     ];

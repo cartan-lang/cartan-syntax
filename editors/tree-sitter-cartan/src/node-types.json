@@ -8137,33 +8137,6 @@
     }
   },
   {
-    "type": "step_actions",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "command",
-          "named": true
-        },
-        {
-          "type": "local",
-          "named": true
-        },
-        {
-          "type": "service_reply",
-          "named": true
-        },
-        {
-          "type": "write",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "step_arm",
     "named": true,
     "fields": {
@@ -8182,7 +8155,7 @@
         "required": true,
         "types": [
           {
-            "type": "step_actions",
+            "type": "step_body",
             "named": true
           }
         ]
@@ -8270,6 +8243,10 @@
       "required": false,
       "types": [
         {
+          "type": "command",
+          "named": true
+        },
+        {
           "type": "local",
           "named": true
         },
@@ -8301,7 +8278,7 @@
         "required": true,
         "types": [
           {
-            "type": "step_actions",
+            "type": "step_body",
             "named": true
           }
         ]
@@ -8314,10 +8291,10 @@
     "fields": {
       "alternative": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
-            "type": "step_actions",
+            "type": "step_body",
             "named": true
           },
           {
@@ -8331,7 +8308,7 @@
         "required": true,
         "types": [
           {
-            "type": "step_actions",
+            "type": "step_body",
             "named": true
           }
         ]

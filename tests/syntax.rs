@@ -413,41 +413,6 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
     }
 }
 
-/// A step `if` has an `else` after its last branch: no update falls
-/// through. The diagnostic stands where the `else` was wanted: the step's
-/// closing brace, or the end of the branch's line.
-#[test]
-fn a_step_if_is_refused_without_its_else() {
-    for (source, found) in [
-        ("step { if c { u <- 1 } }", "}"),
-        ("step { if c { u <- 1 } else if d { u <- 2 } }", "}"),
-        ("step {\n  if c { u <- 1 }\n}", "\n"),
-    ] {
-        let tree = parse_document(source);
-        assert_spans(&tree);
-        let [diagnostic] = tree.diagnostics.as_slice() else {
-            panic!("{source}: {:?}", tree.diagnostics);
-        };
-        assert!(
-            matches!(
-                diagnostic.kind,
-                DiagnosticKind::Stated {
-                    rule: Rule::StepElse,
-                    refused: false,
-                    ..
-                }
-            ),
-            "{source}: {diagnostic:?}"
-        );
-        assert_eq!(diagnostic.found.as_deref(), Some(found), "{source}");
-        assert_eq!(
-            &source[diagnostic.span.start..diagnostic.span.end],
-            found,
-            "{source}"
-        );
-    }
-}
-
 /// A branch and an arm open their brace where the condition, the `else` or
 /// the arm's pattern ends, and `then` is an ordinary name.
 #[test]

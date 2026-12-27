@@ -765,23 +765,31 @@ module.exports = grammar({
         "}",
       ),
 
-    // A step or handler holds actions. Source normalization checks
-    // which actions the enclosing block admits. A `match` or `if`
-    // here decides an update. A pure `match` or `if` stands in a
-    // local's or a write's value.
+    // The actions of a step, a handler or a selected arm. Source
+    // normalization checks which actions the enclosing block admits.
+    // A `match` or `if` here decides an update. A pure `match` or
+    // `if` stands in a local's or a write's value.
     step_body: ($) =>
       seq(
         "{",
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice($.local, $.write, $.service_reply, $.step_match, $.step_if),
+            choice(
+              $.local,
+              $.write,
+              $.command,
+              $.service_reply,
+              $.step_match,
+              $.step_if,
+            ),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
                 choice(
                   $.local,
                   $.write,
+                  $.command,
                   $.service_reply,
                   $.step_match,
                   $.step_if,
@@ -824,49 +832,30 @@ module.exports = grammar({
 
     // `if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else {
     // u <- advance(u) }` chooses the first branch whose condition holds.
-    // Its braces hold the same actions as a step `match` arm. `else if` chains without further
-    // braces. **The final `else` is required**, so every update takes
-    // one branch and none falls through.
+    // Its braces hold the same actions as a step `match` arm. `else if` chains
+    // without further braces. A science step requires the final `else`,
+    // and a screen's handler or periodic step does not.
     step_if: ($) =>
       seq(
         "if",
         field("condition", $._expression),
-        field("body", $.step_actions),
-        "else",
-        field("alternative", choice($.step_actions, $.step_if)),
+        field("body", $.step_body),
+        optional(
+          seq("else", field("alternative", choice($.step_body, $.step_if))),
+        ),
       ),
 
     // `ok(v) { u <- v }` and `retry { :exit }` — one variant's
     // arm of a step match: the head a `match` arm has, and the
     // braced actions it takes when selected.
-    step_arm: ($) => seq($._match_arm_head, field("body", $.step_actions)),
+    step_arm: ($) => seq($._match_arm_head, field("body", $.step_body)),
 
     // `else { :exit }` — the step arm taken where no variant's arm stood,
     // as a `match`'s `else` arm is.
-    step_else: ($) => seq("else", field("body", $.step_actions)),
+    step_else: ($) => seq("else", field("body", $.step_body)),
 
     // `reply x` answers a service request.
     service_reply: ($) => seq(token("reply"), field("value", $._expression)),
-
-    // Actions of a selected arm in source order.
-    step_actions: ($) =>
-      seq(
-        "{",
-        repeat(choice(",", $._newline)),
-        optional(
-          seq(
-            choice($.local, $.write, $.command, $.service_reply),
-            repeat(
-              seq(
-                repeat1(choice(",", $._newline)),
-                choice($.local, $.write, $.command, $.service_reply),
-              ),
-            ),
-            repeat(choice(",", $._newline)),
-          ),
-        ),
-        "}",
-      ),
 
     // `:zones size(u)` and `:exit` — a session command a step arm
     // runs when selected or a `run` block supplies: its name, and the
