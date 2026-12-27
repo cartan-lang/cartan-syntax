@@ -123,6 +123,8 @@
 ; a step arm's or a run block's command
 (command
   name: (identifier) @function)
+(command
+  name: "step" @function)
 (component
   name: (identifier) @property)
 ; a braced kind's member that states its kind is a struct's entry or a
@@ -164,6 +166,9 @@
 (screen_block
   "at" @keyword
   time: (identifier) @variable.parameter)
+(screen_block
+  "with" @keyword
+  session: (identifier) @variable.parameter)
 (handle_block
   "handle" @keyword
   event: (identifier) @variable.parameter)

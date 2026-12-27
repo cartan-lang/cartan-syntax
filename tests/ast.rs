@@ -4733,6 +4733,55 @@ fn the_actions_of_a_screen_nest_decisions_that_a_step_refuses() {
 }
 
 #[test]
+fn a_command_and_a_screen_header_take_one_clause_more() {
+    let source = "screen [w, h] at t with session {
+        handle e {
+            if a { :step 3 while n < 4, :step while b, :pause }
+        }
+        w
+    }";
+    let parsed = document(source);
+    let ItemKind::Screen(screen) = &parsed.items[0].kind else {
+        panic!()
+    };
+    assert_eq!(screen.time.as_ref().unwrap().text, "t");
+    assert_eq!(screen.session.as_ref().unwrap().text, "session");
+    let ScreenItem::Handle(handler) = &screen.items[0] else {
+        panic!()
+    };
+    let StepAction::If(decision) = &handler.actions[0] else {
+        panic!()
+    };
+    let commands = decision.branches[0].actions.iter().map(|action| {
+        let StepAction::Command(command) = action else {
+            panic!()
+        };
+        let part = |part: &Option<Expr>| part.as_ref().map(|expr| spelled(source, expr.span));
+        let parts = [part(&command.argument), part(&command.condition)];
+        (spelled(source, command.span), parts)
+    });
+    assert_eq!(
+        commands.collect::<Vec<_>>(),
+        [
+            (":step 3 while n < 4", [Some("3"), Some("n < 4")]),
+            (":step while b", [None, Some("b")]),
+            (":pause", [None, None]),
+        ]
+    );
+    // The clock and the session are independent, and `with` stays a name.
+    let parsed = document("screen size with session { with }");
+    assert!(matches!(&parsed.items[0].kind, ItemKind::Screen(s) if s.time.is_none()));
+    for source in [
+        "screen size at t { 1 }",
+        "screen size with session {\n    handle e {\n        if a {\n            :step while n < 4\n        }\n    }\n    1\n}\n",
+    ] {
+        document(source);
+    }
+    let last = "screen size with session {\n    handle e {\n        if a { :step 2 while n < 4 }\n    }\n    1\n}\n";
+    assert_eq!(cartan_syntax::format::format_document(last).unwrap(), last);
+}
+
+#[test]
 fn a_service_is_one_syntax_item_outside_the_executable_subset() {
     let block = "service echo { request: T, reply: T, handle x { reply x } }";
     let (kind, span) = form_error(&format!("{block}\nmain = 1"));

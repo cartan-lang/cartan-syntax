@@ -1186,11 +1186,12 @@ fn build() -> Grammar {
             ),
             def(
                 "screen_block",
-                "`screen size { … }` or `screen [w, h] at t { … }` binds the drawable size and optionally the time.",
+                "`screen size { … }` or `screen [w, h] at t with session { … }` binds the drawable size and optionally the time and the session.",
                 seq(vec![
                     contextual("screen"),
                     size_pattern(),
                     optional(seq(vec![contextual("at"), field("time", sym("identifier"))])),
+                    optional(seq(vec![contextual("with"), field("session", sym("identifier"))])),
                     nl(),
                     field("body", sym("screen_body")),
                 ]),
@@ -1389,15 +1390,17 @@ fn build() -> Grammar {
             ),
             def(
                 "command",
-                "`:zones size(u)` and `:exit` — a session command a step arm\n\
-                 runs when selected or a `run` block supplies: its name, and the\n\
-                 one value it is given. Which commands stand where and what their\n\
+                "`:zones size(u)`, `:exit` and `:step while t < 1` — a session\n\
+                 command an arm runs when selected or a `run` block supplies: its\n\
+                 name, the one value it is given and its condition. Which commands stand where and what their\n\
                  arguments mean, a later analysis stage and the session state; the\n\
                  names are ordinary words.",
                 seq(vec![
                     ":".into(),
-                    field("name", sym("identifier")),
+                    // `step` is the one command whose name is a keyword.
+                    field("name", choice(vec![sym("identifier"), "step".into()])),
                     optional(field("argument", expr())),
+                    optional(seq(vec!["while".into(), field("condition", expr())])),
                 ]),
             ),
             // ---- expressions -------------------------------------------

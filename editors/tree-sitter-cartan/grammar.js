@@ -618,12 +618,13 @@ module.exports = grammar({
         field("body", $.body),
       ),
 
-    // `screen size { … }` or `screen [w, h] at t { … }` binds the drawable size and optionally the time.
+    // `screen size { … }` or `screen [w, h] at t with session { … }` binds the drawable size and optionally the time and the session.
     screen_block: ($) =>
       seq(
         token("screen"),
         field("size", choice($.identifier, $.list_pattern)),
         optional(seq(token("at"), field("time", $.identifier))),
+        optional(seq(token("with"), field("session", $.identifier))),
         field("body", $.screen_body),
       ),
 
@@ -857,16 +858,17 @@ module.exports = grammar({
     // `reply x` answers a service request.
     service_reply: ($) => seq(token("reply"), field("value", $._expression)),
 
-    // `:zones size(u)` and `:exit` — a session command a step arm
-    // runs when selected or a `run` block supplies: its name, and the
-    // one value it is given. Which commands stand where and what their
+    // `:zones size(u)`, `:exit` and `:step while t < 1` — a session
+    // command an arm runs when selected or a `run` block supplies: its
+    // name, the one value it is given and its condition. Which commands stand where and what their
     // arguments mean, a later analysis stage and the session state; the
     // names are ordinary words.
     command: ($) =>
       seq(
         ":",
-        field("name", $.identifier),
+        field("name", choice($.identifier, "step")),
         optional(field("argument", $._expression)),
+        optional(seq("while", field("condition", $._expression))),
       ),
 
     // `fn(x: Real) { gain * x }` — a function expression with the same

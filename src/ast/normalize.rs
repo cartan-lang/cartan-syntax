@@ -678,7 +678,7 @@ impl Reader<'_> {
     }
 
     fn screen(&self, node: &Node) -> Result<Screen> {
-        shape(node, &["size", "time", "body"], &[])?;
+        shape(node, &["size", "time", "session", "body"], &[])?;
         let body = field(node, "body")?;
         let mut items = Vec::new();
         let mut handler = false;
@@ -724,6 +724,7 @@ impl Reader<'_> {
         Ok(Screen {
             size: self.pattern(field(node, "size")?)?,
             time: node.child("time").map(|time| self.name(time)).transpose()?,
+            session: node.child("session").map(|n| self.name(n)).transpose()?,
             items,
             result: result
                 .ok_or_else(|| form(body, FormDiagnosticKind::BodyResultCount { found: 0 }))?,
@@ -965,16 +966,19 @@ impl Reader<'_> {
         }
     }
 
-    /// `:name` or `:name value`. The span starts at the `:`.
+    /// `:name`, with an optional value and `while` condition. The span
+    /// starts at the `:`.
     fn command(&self, node: &Node) -> Result<Command> {
-        shape(node, &["name", "argument"], &[])?;
-        let argument = match node.child("argument") {
-            Some(value) => Some(self.expr(value)?),
-            None => None,
-        };
+        shape(node, &["name", "argument", "condition"], &[])?;
+        let name = field(node, "name")?;
+        let value = |part| node.child(part).map(|value| self.expr(value)).transpose();
         Ok(Command {
-            name: self.name(field(node, "name")?)?,
-            argument,
+            name: Name {
+                text: self.text(name).into(),
+                span: span(name),
+            },
+            argument: value("argument")?,
+            condition: value("condition")?,
             span: span(node),
         })
     }

@@ -363,6 +363,8 @@ pub struct Terminal {
 pub struct Screen {
     pub size: Pattern,
     pub time: Option<Name>,
+    /// The name after `with`. Analysis says which one there is.
+    pub session: Option<Name>,
     pub items: Vec<ScreenItem>,
     pub result: Expr,
     pub body_span: Span,
@@ -502,14 +504,15 @@ pub enum StepAction {
     If(Box<StepIf>),
 }
 
-/// A command in a step arm or a `run` block, with an optional argument.
-/// The span runs from the colon through the last token in `:exit` or
+/// A command in a step, a handler or a `run` block, with an optional
+/// argument and condition, as in `:step 10 while t < 1`. The span runs from the colon through the last token in `:exit` or
 /// `:zones size(u)`. Analysis and the session determine its meaning.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Command {
     pub name: Name,
     pub argument: Option<Expr>,
+    pub condition: Option<Expr>,
     pub span: Span,
 }
 

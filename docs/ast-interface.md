@@ -464,8 +464,9 @@ result meets and selected-arm demand are analysis checks; an empty or else-only
 ## Screens
 
 `screen size { … }` binds one name and `screen [w, h] { … }` destructures
-the size. Either size pattern can be followed by `at t`. `Screen.time`
-holds the clock name when present. The screen introduces no document name.
+the size. Either size pattern can be followed by `at t`, then by
+`with session`. `Screen.time` holds the clock name when present, and
+`Screen.session` the name after `with`. The screen introduces no document name.
 Its `ScreenItem` values retain `window { … }` settings, `state x = e`
 declarations, `=` locals, at most one `handle e { … }` and at most one
 `step every dt { … }` in source order. `ScreenItem::Window` holds the
@@ -511,9 +512,9 @@ selected, in source order:
 
 - `StepAction::Local(Local)`: a local, read as any local.
 - `StepAction::Write(Write)`: a `<-` write.
-- `StepAction::Command(Command { name, argument, span })`: `:name`, or
-  `:name value` with the one value as `argument`. The command's span runs
-  from the `:` through its argument.
+- `StepAction::Command(Command { name, argument, condition, span })`:
+  `:name`, or `:name value` with the one value as `argument`, and either
+  with a `while` condition. The span runs from the `:` through the last part.
 
 ```cartan
 step {
