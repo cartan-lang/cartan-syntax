@@ -8,5 +8,5 @@ repository = "https://github.com/cartan-lang/cartan-syntax"
 
 [grammars.cartan]
 repository = "https://github.com/cartan-lang/cartan-syntax"
-rev = "d00208e3a27a71d08940f295905f3ec2aa5d5fce"
+rev = "38794bc23dd3769015387bdcc44fa4a3f3ccec75"
 path = "editors/tree-sitter-cartan"
