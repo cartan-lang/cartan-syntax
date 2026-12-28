@@ -96,10 +96,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -125,6 +121,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -289,10 +289,6 @@
           "named": true
         },
         {
-          "type": "periodic_expression",
-          "named": true
-        },
-        {
           "type": "periodic_range",
           "named": true
         },
@@ -318,6 +314,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "struct_literal",
           "named": true
         },
         {
@@ -352,7 +352,7 @@
           "named": true
         },
         {
-          "type": "map_pattern",
+          "type": "struct_pattern",
           "named": true
         }
       ]
@@ -455,10 +455,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -484,6 +480,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -671,10 +671,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -700,6 +696,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -739,7 +739,7 @@
           "named": true
         },
         {
-          "type": "map_pattern",
+          "type": "struct_pattern",
           "named": true
         }
       ]
@@ -862,10 +862,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -891,6 +887,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -1010,10 +1010,6 @@
           "named": true
         },
         {
-          "type": "periodic_expression",
-          "named": true
-        },
-        {
           "type": "periodic_range",
           "named": true
         },
@@ -1039,6 +1035,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "struct_literal",
           "named": true
         },
         {
@@ -1162,10 +1162,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -1191,6 +1187,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -1300,10 +1300,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -1329,6 +1325,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -1378,10 +1378,6 @@
           {
             "type": "identifier",
             "named": true
-          },
-          {
-            "type": "periodic",
-            "named": false
           },
           {
             "type": "qualified_identifier",
@@ -1508,10 +1504,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -1537,6 +1529,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -1646,10 +1642,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -1675,6 +1667,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -1840,10 +1836,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -1869,6 +1861,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -2017,10 +2013,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -2046,6 +2038,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -2213,10 +2209,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -2242,6 +2234,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -2355,10 +2351,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -2384,6 +2376,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -2564,7 +2560,7 @@
       },
       "driver": {
         "multiple": false,
-        "required": false,
+        "required": true,
         "types": [
           {
             "type": "absent_expression",
@@ -2659,10 +2655,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -2688,6 +2680,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -2706,148 +2702,10 @@
       },
       "element": {
         "multiple": false,
-        "required": false,
+        "required": true,
         "types": [
           {
             "type": "binder_list",
-            "named": true
-          }
-        ]
-      },
-      "guard": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
             "named": true
           }
         ]
@@ -2945,10 +2803,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -2974,6 +2828,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -3099,10 +2957,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -3128,6 +2982,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -3241,10 +3099,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -3270,6 +3124,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -3401,10 +3259,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -3430,6 +3284,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -3648,10 +3506,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -3677,6 +3531,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -3864,10 +3722,6 @@
           "named": true
         },
         {
-          "type": "periodic_expression",
-          "named": true
-        },
-        {
           "type": "periodic_range",
           "named": true
         },
@@ -3893,6 +3747,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "struct_literal",
           "named": true
         },
         {
@@ -3927,7 +3785,7 @@
           "named": true
         },
         {
-          "type": "map_pattern",
+          "type": "struct_pattern",
           "named": true
         }
       ]
@@ -3974,7 +3832,7 @@
             "named": true
           },
           {
-            "type": "map_pattern",
+            "type": "struct_pattern",
             "named": true
           }
         ]
@@ -4082,10 +3940,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -4114,6 +3968,10 @@
             "named": true
           },
           {
+            "type": "struct_literal",
+            "named": true
+          },
+          {
             "type": "template_string",
             "named": true
           },
@@ -4135,7 +3993,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "map_entry",
@@ -4237,11 +4095,11 @@
             "named": true
           },
           {
-            "type": "parenthesized_expression",
+            "type": "open_range",
             "named": true
           },
           {
-            "type": "periodic_expression",
+            "type": "parenthesized_expression",
             "named": true
           },
           {
@@ -4273,6 +4131,10 @@
             "named": true
           },
           {
+            "type": "struct_literal",
+            "named": true
+          },
+          {
             "type": "template_string",
             "named": true
           },
@@ -4290,10 +4152,6 @@
         "multiple": false,
         "required": true,
         "types": [
-          {
-            "type": ":",
-            "named": false
-          },
           {
             "type": "=>",
             "named": false
@@ -4393,10 +4251,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -4425,6 +4279,10 @@
             "named": true
           },
           {
+            "type": "struct_literal",
+            "named": true
+          },
+          {
             "type": "template_string",
             "named": true
           },
@@ -4434,55 +4292,6 @@
           },
           {
             "type": "unary_expression",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "map_pattern",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "map_sub_pattern",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "map_sub_pattern",
-    "named": true,
-    "fields": {
-      "key": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      },
-      "pattern": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "list_pattern",
-            "named": true
-          },
-          {
-            "type": "map_pattern",
             "named": true
           }
         ]
@@ -4526,7 +4335,7 @@
             "named": true
           },
           {
-            "type": "map_pattern",
+            "type": "struct_pattern",
             "named": true
           }
         ]
@@ -4650,10 +4459,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -4679,6 +4484,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -4916,10 +4725,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -4945,6 +4750,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -5068,10 +4877,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -5097,6 +4902,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -5132,7 +4941,7 @@
             "named": true
           },
           {
-            "type": "map_pattern",
+            "type": "struct_pattern",
             "named": true
           }
         ]
@@ -5261,10 +5070,6 @@
           "named": true
         },
         {
-          "type": "periodic_expression",
-          "named": true
-        },
-        {
           "type": "periodic_range",
           "named": true
         },
@@ -5290,6 +5095,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "struct_literal",
           "named": true
         },
         {
@@ -5324,7 +5133,7 @@
             "named": true
           },
           {
-            "type": "map_pattern",
+            "type": "struct_pattern",
             "named": true
           }
         ]
@@ -5432,10 +5241,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -5464,147 +5269,7 @@
             "named": true
           },
           {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "periodic_expression",
-    "named": true,
-    "fields": {
-      "axis": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -5784,10 +5449,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -5813,6 +5474,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -5958,10 +5623,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -5987,6 +5648,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -6030,10 +5695,6 @@
         "types": [
           {
             "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "number",
             "named": true
           }
         ]
@@ -6131,10 +5792,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -6160,6 +5817,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -6327,10 +5988,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -6356,6 +6013,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -6479,10 +6140,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -6508,6 +6165,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -6637,10 +6298,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -6666,6 +6323,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -6781,10 +6442,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -6810,6 +6467,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -7028,10 +6689,6 @@
           "named": true
         },
         {
-          "type": "periodic_expression",
-          "named": true
-        },
-        {
           "type": "periodic_range",
           "named": true
         },
@@ -7069,6 +6726,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "struct_literal",
           "named": true
         },
         {
@@ -7197,10 +6858,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -7226,6 +6883,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -7335,10 +6996,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -7367,6 +7024,10 @@
             "named": true
           },
           {
+            "type": "struct_literal",
+            "named": true
+          },
+          {
             "type": "template_string",
             "named": true
           },
@@ -7391,7 +7052,7 @@
         "required": true,
         "types": [
           {
-            "type": "map",
+            "type": "struct_literal",
             "named": true
           }
         ]
@@ -7499,10 +7160,6 @@
           "named": true
         },
         {
-          "type": "periodic_expression",
-          "named": true
-        },
-        {
           "type": "periodic_range",
           "named": true
         },
@@ -7528,6 +7185,10 @@
         },
         {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "struct_literal",
           "named": true
         },
         {
@@ -7696,10 +7357,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -7725,6 +7382,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -7918,7 +7579,7 @@
             "named": true
           },
           {
-            "type": "map_pattern",
+            "type": "struct_pattern",
             "named": true
           }
         ]
@@ -8133,10 +7794,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -8162,6 +7819,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -8277,7 +7938,171 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
+            "type": "periodic_range",
+            "named": true
+          },
+          {
+            "type": "product",
+            "named": true
+          },
+          {
+            "type": "qualified_identifier",
+            "named": true
+          },
+          {
+            "type": "range_expression",
+            "named": true
+          },
+          {
+            "type": "range_from",
+            "named": true
+          },
+          {
+            "type": "range_to",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
+            "named": true
+          },
+          {
+            "type": "template_string",
+            "named": true
+          },
+          {
+            "type": "triple_string",
+            "named": true
+          },
+          {
+            "type": "unary_expression",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "step_arm",
+          "named": true
+        },
+        {
+          "type": "step_else",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "struct_entry",
+    "named": true,
+    "fields": {
+      "key": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "absent_expression",
+            "named": true
+          },
+          {
+            "type": "apply_expression",
+            "named": true
+          },
+          {
+            "type": "binary_expression",
+            "named": true
+          },
+          {
+            "type": "body",
+            "named": true
+          },
+          {
+            "type": "boolean",
+            "named": true
+          },
+          {
+            "type": "but_expression",
+            "named": true
+          },
+          {
+            "type": "call_expression",
+            "named": true
+          },
+          {
+            "type": "component_expression",
+            "named": true
+          },
+          {
+            "type": "conditional_expression",
+            "named": true
+          },
+          {
+            "type": "each_expression",
+            "named": true
+          },
+          {
+            "type": "fold_expression",
+            "named": true
+          },
+          {
+            "type": "for_expression",
+            "named": true
+          },
+          {
+            "type": "full_range",
+            "named": true
+          },
+          {
+            "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "index_expression",
+            "named": true
+          },
+          {
+            "type": "list",
+            "named": true
+          },
+          {
+            "type": "map",
+            "named": true
+          },
+          {
+            "type": "match_expression",
+            "named": true
+          },
+          {
+            "type": "none",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
             "named": true
           },
           {
@@ -8309,6 +8134,10 @@
             "named": true
           },
           {
+            "type": "struct_literal",
+            "named": true
+          },
+          {
             "type": "template_string",
             "named": true
           },
@@ -8322,20 +8151,70 @@
           }
         ]
       }
-    },
+    }
+  },
+  {
+    "type": "struct_literal",
+    "named": true,
+    "fields": {},
     "children": {
       "multiple": true,
       "required": false,
       "types": [
         {
-          "type": "step_arm",
-          "named": true
-        },
-        {
-          "type": "step_else",
+          "type": "struct_entry",
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "struct_pattern",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "struct_sub_pattern",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "struct_sub_pattern",
+    "named": true,
+    "fields": {
+      "key": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "pattern": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "list_pattern",
+            "named": true
+          },
+          {
+            "type": "struct_pattern",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -8450,10 +8329,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -8479,6 +8354,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -8735,10 +8614,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -8764,6 +8639,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -8984,10 +8863,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -9013,6 +8888,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -9153,10 +9032,6 @@
             "named": true
           },
           {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
             "type": "periodic_range",
             "named": true
           },
@@ -9182,6 +9057,10 @@
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "struct_literal",
             "named": true
           },
           {
@@ -9451,10 +9330,6 @@
   },
   {
     "type": "param",
-    "named": false
-  },
-  {
-    "type": "periodic",
     "named": false
   },
   {

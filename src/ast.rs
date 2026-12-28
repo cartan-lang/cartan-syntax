@@ -708,7 +708,7 @@ pub enum ExprKind {
     },
     /// A product value or partial product `(D: 1.0, 0: x)`, entries in source
     /// order with duplicate keys kept for analysis to diagnose.
-    Product(Vec<ProductEntry>),
+    Product(Vec<NamedEntry>),
     /// `base but overrides`: a new value with the named components replaced.
     Update {
         base: Box<Expr>,
@@ -717,8 +717,9 @@ pub enum ExprKind {
         operator_span: Span,
     },
     List(Vec<Expr>),
-    /// A brace literal, retaining static `name: value` and computed
-    /// `expression => value` entries without classifying its semantic type.
+    /// `{ name: value }`, in written order with duplicates kept.
+    Struct(Vec<NamedEntry>),
+    /// `[ key => value ]`, in written order with duplicates kept.
     Map(Vec<MapEntry>),
     MapJoin {
         left: Box<Expr>,
@@ -785,33 +786,24 @@ pub struct NumberLiteral {
     pub span: Span,
 }
 
-/// One `key: value` entry of a product value or partial product.
+/// One `key: value` entry of a struct or product value.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct ProductEntry {
-    pub key: ComponentKey,
+pub struct NamedEntry {
+    pub key: Name,
     pub value: Expr,
     pub span: Span,
 }
 
-/// A brace-literal entry, preserving source order and duplicate keys.
+/// One `key => value` entry of a Map literal. The key is kept as written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct MapEntry {
-    pub key: MapKey,
+    pub key: Expr,
     pub value: Expr,
     pub span: Span,
-    /// The `:` or `=>` alone, excluding leading newlines and whitespace.
+    /// The `=>` alone, excluding leading newlines and whitespace.
     pub separator_span: Span,
-}
-
-/// A static field name or a computed key expression. Syntax does not check
-/// that a computed key produces a String or fold it into a static name.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub enum MapKey {
-    Static(Name),
-    Computed(Expr),
 }
 
 /// Whether a string or template was written with one or three quotation marks.
@@ -1032,18 +1024,13 @@ pub struct FormDiagnostic {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FormDiagnosticKind {
-    /// A valid grammar construct outside this AST's supported subset: its
-    /// node kind, and the label of the field it stands in, if any, which
-    /// names its part of the construct whatever its value is, as `guard`
-    /// names a reduction's `while` clause.
+    /// A valid grammar construct outside this AST's supported subset, by its
+    /// node kind.
     UnsupportedConstruct {
         kind: String,
-        field: Option<String>,
     },
     ComparisonChain,
     RangeChain,
-    /// `periodic` written on the periodic axis `..a..b`, which already wraps.
-    PeriodicTwice,
     BodyResultCount {
         found: usize,
     },

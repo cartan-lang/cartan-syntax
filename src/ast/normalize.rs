@@ -215,7 +215,6 @@ fn unsupported(node: &Node) -> Error {
         node,
         FormDiagnosticKind::UnsupportedConstruct {
             kind: node.kind.clone(),
-            field: node.field.clone(),
         },
     )
 }
@@ -1460,10 +1459,10 @@ impl Reader<'_> {
                     .map(|node| self.pattern(node))
                     .collect::<Result<_>>()?,
             ),
-            "map_pattern" => PatternKind::Entries(
+            "struct_pattern" => PatternKind::Entries(
                 children(node)
                     .map(|entry| {
-                        if entry.kind != "map_sub_pattern" {
+                        if entry.kind != "struct_sub_pattern" {
                             return Err(unsupported(entry));
                         }
                         shape(entry, &["key", "pattern"], &[])?;
@@ -1551,15 +1550,18 @@ impl Reader<'_> {
             "call_expression" => self.call(node),
             "index_expression" => self.index(node),
             "component_expression" => self.projection(node),
-            "product" => self.product(node),
+            "product" => self.named_entries(node, "name").map(ExprKind::Product),
             "but_expression" => self.update(node),
             "list" => self.list(node),
             "range_expression" | "open_range" | "range_from" | "range_to" | "full_range" => {
                 self.range(node)
             }
-            "periodic_expression" => self.periodic(node),
             "periodic_range" => self.periodic_range(node),
-            "map" => self.map(node),
+            "map" => children(node)
+                .map(|entry| self.map_entry(entry))
+                .collect::<Result<_>>()
+                .map(ExprKind::Map),
+            "struct_literal" => self.named_entries(node, "key").map(ExprKind::Struct),
             "body" => self.body(node).map(ExprKind::Body),
             "for_expression" | "each_expression" => self.comprehension(node),
             "fold_expression" => self.reduction(node),
@@ -1742,21 +1744,18 @@ impl Reader<'_> {
         })
     }
 
-    fn product(&self, node: &Node) -> Result<ExprKind> {
+    /// The entries of a struct or a product, whose name is the field `key`.
+    fn named_entries(&self, node: &Node, key: &str) -> Result<Vec<NamedEntry>> {
         children(node)
             .map(|entry| {
-                if entry.kind != "product_component" {
-                    return Err(unsupported(entry));
-                }
-                shape(entry, &["name", "value"], &[])?;
-                Ok(ProductEntry {
-                    key: self.component_key(field(entry, "name")?)?,
+                shape(entry, &[key, "value"], &[])?;
+                Ok(NamedEntry {
+                    key: self.name(field(entry, key)?)?,
                     value: self.expr(field(entry, "value")?)?,
                     span: span(entry),
                 })
             })
-            .collect::<Result<_>>()
-            .map(ExprKind::Product)
+            .collect()
     }
 
     fn update(&self, node: &Node) -> Result<ExprKind> {
@@ -1807,15 +1806,6 @@ impl Reader<'_> {
         })
     }
 
-    fn periodic(&self, node: &Node) -> Result<ExprKind> {
-        shape(node, &["axis"], &[])?;
-        let axis = field(node, "axis")?;
-        if axis.kind == "periodic_range" {
-            return Err(form(node, FormDiagnosticKind::PeriodicTwice));
-        }
-        Ok(ExprKind::Periodic(Box::new(self.expr(axis)?)))
-    }
-
     fn periodic_range(&self, node: &Node) -> Result<ExprKind> {
         shape(node, &["operator", "axis"], &[])?;
         Ok(ExprKind::Periodic(Box::new(
@@ -1823,28 +1813,12 @@ impl Reader<'_> {
         )))
     }
 
-    fn map(&self, node: &Node) -> Result<ExprKind> {
-        children(node)
-            .map(|entry| self.map_entry(entry))
-            .collect::<Result<_>>()
-            .map(ExprKind::Map)
-    }
-
     fn map_entry(&self, entry: &Node) -> Result<MapEntry> {
-        if entry.kind != "map_entry" {
-            return Err(unsupported(entry));
-        }
         shape(entry, &["key", "value", "separator"], &[])?;
         let separator = field(entry, "separator")?;
         let written = self.text(separator).trim();
-        let key = field(entry, "key")?;
-        let key = match written {
-            ":" => MapKey::Static(self.name(key)?),
-            "=>" => MapKey::Computed(self.expr(key)?),
-            _ => return Err(unsupported(separator)),
-        };
         Ok(MapEntry {
-            key,
+            key: self.expr(field(entry, "key")?)?,
             value: self.expr(field(entry, "value")?)?,
             span: span(entry),
             separator_span: Span {

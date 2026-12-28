@@ -52,22 +52,6 @@ fn value(tree: &SyntaxTree) -> &Node {
     tree.root.named_children().next().unwrap()
 }
 
-#[test]
-fn map_entries_distinguish_static_and_computed_separators_in_the_cst() {
-    let source = "{ static: 1, key => 2 }";
-    let tree = expression(source);
-    let entries = nodes(&tree.root, "map_entry");
-    assert_eq!(entries.len(), 2);
-    assert_eq!(tree.text(entries[0].child("key").unwrap()), Some("static"));
-    assert_eq!(tree.text(entries[0].child("separator").unwrap()), Some(":"));
-    assert_eq!(tree.text(entries[1].child("key").unwrap()), Some("key"));
-    assert_eq!(
-        tree.text(entries[1].child("separator").unwrap()),
-        Some("=>")
-    );
-    assert_eq!(tree.text(entries[1].child("value").unwrap()), Some("2"));
-}
-
 /// A statement continues onto the next line where the grammar says it does: a
 /// conditional's `else` opens a line, `and` and `or` open lines, and a
 /// trailing operator and an open paren carry the line on.
@@ -243,9 +227,9 @@ fn preserves_newline_separation_continuation_and_open_ranges() {
     let tree = expression("[..0..n, 3.., ..n, ..]");
     assert_eq!(value(&tree).named_children().count(), 4);
     assert_eq!(nodes(&tree.root, "periodic_range").len(), 1);
-    let tree = expression("[0..n periodic, 3.., ..n, ..]");
+    let tree = expression("[..0..n, 3.., ..n, ..]");
     assert_eq!(value(&tree).named_children().count(), 4);
-    assert_eq!(nodes(&tree.root, "periodic_expression").len(), 1);
+    assert_eq!(nodes(&tree.root, "periodic_range").len(), 1);
 
     expression("if (a + b)\n- c < 3 { 1 } else { 0 }");
     let tree = parse_expression("if (a + b)\n-c < 3 { 1 } else { 0 }");
@@ -266,8 +250,8 @@ fn preserves_binding_pattern_and_postfix_distinctions() {
     let items: Vec<_> = tree.root.named_children().collect();
     assert_eq!(items[0].kind, "binding");
     assert_eq!(items[1].kind, "function_definition");
-    assert_eq!(nodes(items[2], "map_pattern").len(), 0);
-    assert_eq!(nodes(items[3], "map_pattern").len(), 1);
+    assert_eq!(nodes(items[2], "struct_pattern").len(), 0);
+    assert_eq!(nodes(items[3], "struct_pattern").len(), 1);
     let tree = expression("for i in b { i }");
     assert!(nodes(&tree.root, "list_pattern").is_empty());
     let tree = expression("for [i] in b { i }");
@@ -549,9 +533,9 @@ fn annotated_local_prefix_selects_body_before_list_value_refusal() {
         tree.text(locals[0].child("type").unwrap()),
         Some("[[Int; 2]; n]")
     );
-    assert!(nodes(&tree.root, "map").is_empty());
+    assert!(nodes(&tree.root, "struct_literal").is_empty());
     let tree = valid_document("x = { y: [1, 2] }");
-    assert_eq!(nodes(&tree.root, "map").len(), 1);
+    assert_eq!(nodes(&tree.root, "struct_literal").len(), 1);
     assert!(nodes(&tree.root, "local").is_empty());
 }
 

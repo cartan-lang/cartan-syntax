@@ -21,7 +21,7 @@ pub mod literal;
 pub mod prompt;
 
 pub use diagnostic::{Comprehension, Diagnostic, DiagnosticKind, Field, Rule, Span, Unclosed};
-pub use lexer::{KEYWORDS, PARAM, PERIODIC};
+pub use lexer::{KEYWORDS, PARAM};
 pub use treegram::Node;
 
 /// **The deepest a syntax tree may nest**: the nodes on the longest path from

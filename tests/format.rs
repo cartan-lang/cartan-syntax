@@ -360,8 +360,8 @@ fn a_merge_prints_spaced_and_a_bar_opening_a_line_continues_it() {
     formats("x:Real | None = a|b\n", "x: Real|None = a | b\n");
     // a bar opening a line stands with the merge's other operator lines
     formats(
-        "m = settings\n  |{tolerance:1.0e-6}\n      | overrides but (x:1.0)\n",
-        "m = settings\n    | { tolerance: 1.0e-6 }\n    | overrides but (x: 1.0)\n",
+        "m = settings\n  |{tolerance:1.0e-6}\n      | overrides but {x:1.0}\n",
+        "m = settings\n    | { tolerance: 1.0e-6 }\n    | overrides but { x: 1.0 }\n",
     );
     formats(
         "m =\n  settings\n  | defaults\n     | {a: 1}\n",

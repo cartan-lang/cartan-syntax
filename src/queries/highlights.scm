@@ -68,7 +68,7 @@
   !type
   name: (identifier) @type
   (#eq? @type "None"))
-(map_entry
+(struct_entry
   key: (identifier) @property)
 
 (port_declaration

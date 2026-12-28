@@ -230,7 +230,7 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
         ExprKind::Product(entries) => {
             for entry in entries {
                 assert!(source.get(entry.span.start..entry.span.end).is_some());
-                assert_key_spans(source, &entry.key);
+                assert_name_span(source, &entry.key);
                 assert_expr_spans(source, &entry.value);
             }
         }
@@ -253,22 +253,20 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
                 assert_expr_spans(source, expr);
             }
         }
+        ExprKind::Struct(entries) => {
+            for entry in entries {
+                assert!(source.get(entry.span.start..entry.span.end).is_some());
+                assert_name_span(source, &entry.key);
+                assert_expr_spans(source, &entry.value);
+            }
+        }
         ExprKind::Map(entries) => {
             for entry in entries {
                 assert!(source.get(entry.span.start..entry.span.end).is_some());
-                let separator = match &entry.key {
-                    MapKey::Static(name) => {
-                        assert_name_span(source, name);
-                        ":"
-                    }
-                    MapKey::Computed(key) => {
-                        assert_expr_spans(source, key);
-                        "=>"
-                    }
-                };
+                assert_expr_spans(source, &entry.key);
                 assert_eq!(
                     &source[entry.separator_span.start..entry.separator_span.end],
-                    separator
+                    "=>"
                 );
                 assert_expr_spans(source, &entry.value);
             }
@@ -525,8 +523,6 @@ fn preserves_annotations_typed_patterns_and_source_spelling() {
 fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
     for source in [
         "fiber Cell<k> = (v: Real)",
-        "x = reduce a = 0 for i in 0..2 while true { a + i }",
-        "x = reduce a = 0 { a }",
         "x = f'(1)",
         "x = f(:1)",
         "x = { y <- 1\n y }",
@@ -555,49 +551,9 @@ fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
     }
 }
 
-/// A refused labelled part of a construct gives its own kind and the label
-/// of its field at its span: a `while` clause's condition is any
-/// expression, and its label says it is the clause.
-#[test]
-fn an_unsupported_labelled_part_gives_its_field() {
-    for (source, expected, label, written) in [
-        (
-            "x = reduce a = 0 for i in 0..2 while a < 3 { a + i }",
-            "binary_expression",
-            "guard",
-            "a < 3",
-        ),
-        (
-            "x = reduce a = 0 for i in 0..2 while done { a + i }",
-            "identifier",
-            "guard",
-            "done",
-        ),
-        ("x = f'(1)", "primes", "primes", "'"),
-    ] {
-        let errors = ast::parse_document(source).unwrap_err();
-        let [Error::Form(FormDiagnostic {
-            kind: FormDiagnosticKind::UnsupportedConstruct { kind, field },
-            span,
-        })] = errors.as_slice()
-        else {
-            panic!("{source}: {errors:?}");
-        };
-        assert_eq!(
-            (
-                kind.as_str(),
-                field.as_deref(),
-                &source[span.start..span.end]
-            ),
-            (expected, Some(label), written),
-            "{source}"
-        );
-    }
-}
-
 #[test]
 fn preserves_ranges_collections_and_reduction_without_interpreting_them() {
-    let expr = expression("[0..n periodic, ..=4, 2.., ..]");
+    let expr = expression("[..0..n, ..=4, 2.., ..]");
     let ExprKind::List(items) = expr.kind else {
         panic!()
     };
@@ -776,29 +732,23 @@ fn incomplete_selections_retain_grammar_diagnostics() {
 }
 
 #[test]
-fn named_maps_preserve_empty_nested_duplicate_entries_and_utf8_spans() {
-    assert!(matches!(expression("{}").kind, ExprKind::Map(entries) if entries.is_empty()));
+fn struct_literals_preserve_empty_nested_duplicate_entries_and_utf8_spans() {
+    assert!(matches!(expression("{}").kind, ExprKind::Struct(entries) if entries.is_empty()));
     let source = "{# λ\n a: 1, a: {b: value}, other: xs[0]}";
     let expr = expression(source);
     assert_eq!(&source[expr.span.start..expr.span.end], source);
-    let ExprKind::Map(entries) = expr.kind else {
+    let ExprKind::Struct(entries) = expr.kind else {
         panic!()
     };
     assert_eq!(entries.len(), 3);
-    let MapKey::Static(first) = &entries[0].key else {
-        panic!()
-    };
-    let MapKey::Static(second) = &entries[1].key else {
-        panic!()
-    };
-    assert_eq!(first.text, "a");
-    assert_eq!(second.text, "a");
+    let [first, second] = [&entries[0].key, &entries[1].key];
+    assert_eq!([&first.text, &second.text], ["a", "a"]);
     assert_ne!(first.span, second.span);
     assert_eq!(
         &source[entries[1].span.start..entries[1].span.end],
         "a: {b: value}"
     );
-    assert!(matches!(entries[1].value.kind, ExprKind::Map(_)));
+    assert!(matches!(entries[1].value.kind, ExprKind::Struct(_)));
     assert!(matches!(entries[2].value.kind, ExprKind::Index { .. }));
     assert!(matches!(expression("{value}").kind, ExprKind::Body(_)));
 }
@@ -807,7 +757,7 @@ fn named_maps_preserve_empty_nested_duplicate_entries_and_utf8_spans() {
 fn brace_pattern_locals_keep_nested_struct_and_discard_readings() {
     // Unchanged source forms used by graph's Struct-pattern consumer.
     let structs = "flag = false\n\
-        t = for [i] in [0..4 periodic] { 1.0 }\n\
+        t = for [i] in [..0..4] { 1.0 }\n\
         s = {x: 1.0, n: 2, w: t[1], inner: {scale: 3.0}}\n\
         other = {x: 5.0, n: 6, w: t[2], inner: {scale: 7.0}}\n";
     for tail in [
@@ -835,7 +785,7 @@ fn nested_value_bodies_do_not_commit_speculative_type_errors() {
         panic!()
     };
     assert_expr_spans(source, &binding.value);
-    let ExprKind::Map(entries) = &binding.value.kind else {
+    let ExprKind::Struct(entries) = &binding.value.kind else {
         panic!()
     };
     assert!(matches!(entries[0].value.kind, ExprKind::Body(_)));
@@ -867,42 +817,7 @@ fn nested_value_bodies_do_not_commit_speculative_type_errors() {
 }
 
 #[test]
-fn mixed_map_entries_retain_key_forms_source_order_and_utf8_spans() {
-    let source = "{# λ\n name: 1, k => value, \"name\" => {nested: \"λ\"}, name: 3}";
-    let expr = expression(source);
-    assert_expr_spans(source, &expr);
-    assert_eq!(&source[expr.span.start..expr.span.end], source);
-    let ExprKind::Map(entries) = &expr.kind else {
-        panic!("{expr:?}")
-    };
-    assert_eq!(entries.len(), 4);
-    assert!(matches!(&entries[0].key, MapKey::Static(name) if name.text == "name"));
-    assert!(
-        matches!(&entries[1].key, MapKey::Computed(Expr {kind: ExprKind::Name(name), ..}) if name.text == "k")
-    );
-    // A constant String key remains computed, even beside the same static name.
-    assert!(
-        matches!(&entries[2].key, MapKey::Computed(Expr {kind: ExprKind::String(key), ..}) if key.value == "name")
-    );
-    assert!(matches!(&entries[3].key, MapKey::Static(name) if name.text == "name"));
-    let written: Vec<_> = entries
-        .iter()
-        .map(|entry| &source[entry.span.start..entry.span.end])
-        .collect();
-    assert_eq!(
-        written,
-        [
-            "name: 1",
-            "k => value",
-            "\"name\" => {nested: \"λ\"}",
-            "name: 3"
-        ]
-    );
-    assert!(matches!(entries[2].value.kind, ExprKind::Map(_)));
-}
-
-#[test]
-fn computed_map_keys_keep_complete_expressions_and_separator_spans() {
+fn map_keys_keep_complete_expressions_ranges_and_separator_spans() {
     for key in [
         "key",
         "\"λ\"",
@@ -916,44 +831,38 @@ fn computed_map_keys_keep_complete_expressions_and_separator_spans() {
         "a == b",
         "if condition { \"a\" } else { \"b\" }",
         "{a: 1}",
-        "{a: 1, key => value}",
+        "[key => value]",
         "{local = key\n local}",
         "[1, 2]",
         "1",
+        "1..3",
+        "2..",
+        "..n + 1",
+        "..",
     ] {
-        let source = format!("{{{key}\n =>\n value}}");
+        let source = format!("[{key}\n =>\n value, 0 => 1\n 2 => 3]");
         let expr = expression(&source);
         assert_expr_spans(&source, &expr);
         let ExprKind::Map(entries) = expr.kind else {
             panic!("{key}")
         };
-        assert_eq!(entries.len(), 1);
-        let MapKey::Computed(computed) = &entries[0].key else {
-            panic!("{key}")
-        };
-        assert_eq!(&source[computed.span.start..computed.span.end], key);
-        assert_eq!(
-            &source[entries[0].separator_span.start..entries[0].separator_span.end],
-            "=>"
-        );
+        assert_eq!(entries.len(), 3);
+        let written = entries[0].key.span;
+        assert_eq!(&source[written.start..written.end], key);
     }
-    let source = "{name\n :\n value}";
-    let expr = expression(source);
-    assert_expr_spans(source, &expr);
-    let ExprKind::Map(entries) = expr.kind else {
-        panic!()
-    };
-    assert!(matches!(&entries[0].key, MapKey::Static(name) if name.text == "name"));
 }
 
 #[test]
-fn malformed_computed_map_entries_return_grammar_diagnostics() {
+fn malformed_map_entries_return_grammar_diagnostics() {
     for source in [
-        "{=> 1}",
-        "{key =>}",
-        "{key = > 1}",
-        "{key => 1 => 2}",
-        "{name: 1, key => 2",
+        "[=> 1]",
+        "[key =>]",
+        "[key = > 1]",
+        "[key => 1 => 2]",
+        "[key => 1, 2]",
+        "[key => 2",
+        "{key => 1}",
+        "{name: 1, key => 2}",
     ] {
         let tree = cartan_syntax::parse_expression(source);
         assert!(tree.has_errors(), "{source}");
@@ -1023,7 +932,7 @@ fn merge_is_the_loosest_operator_and_groups_left() {
     assert!(is_name(&first, "a") && is_name(&second, "b"));
 
     // every other operator binds its operands first
-    let (left, right) = merge(expression("u | e but (x: 1.0)"));
+    let (left, right) = merge(expression("u | e but {x: 1.0}"));
     assert!(is_name(&left, "u"));
     assert!(matches!(right.kind, ExprKind::Update { .. }));
     let (left, right) = merge(expression("a ?? b | c"));
@@ -1138,7 +1047,7 @@ fn merge_stands_wherever_an_expression_does() {
     assert!(matches!(entries[0].value.kind, ExprKind::Merge { .. }));
 
     // a brace entry, an argument, a List item and a header
-    let ExprKind::Map(entries) = expression("{ a: m | n | o, b: 2 }").kind else {
+    let ExprKind::Struct(entries) = expression("{ a: m | n | o, b: 2 }").kind else {
         panic!()
     };
     assert!(matches!(entries[0].value.kind, ExprKind::Merge { .. }));
@@ -1162,8 +1071,8 @@ fn merge_stands_wherever_an_expression_does() {
     let (left, right) = merge(expression("prim | (tracer: 0.0)"));
     assert!(is_name(&left, "prim"));
     assert!(matches!(right.kind, ExprKind::Product(_)));
-    let (left, right) = merge(expression("{a: 1} | each k in ks { {k => 2.5} }"));
-    assert!(matches!(left.kind, ExprKind::Map(_)));
+    let (left, right) = merge(expression("{a: 1} | each k in ks { [k => 2.5] }"));
+    assert!(matches!(left.kind, ExprKind::Struct(_)));
     assert!(matches!(right.kind, ExprKind::Each(_)));
 }
 
@@ -1475,7 +1384,7 @@ fn kind_declarations_keep_ordered_duplicate_entries_and_named_annotations() {
         &binding.annotation.as_ref().unwrap().kind,
         AnnotationKind::Named(NameRef::Local(name)) if name.text == "P"
     ));
-    assert!(matches!(binding.value.kind, ExprKind::Map(_)));
+    assert!(matches!(binding.value.kind, ExprKind::Struct(_)));
     // An inline struct may stand as an entry's type.
     let document = ast::parse_document("kind S = {p: {x: Real}}").unwrap();
     let ItemKind::Struct(declaration) = &document.items[0].kind else {
@@ -1846,7 +1755,7 @@ fn unary_signatures_match_parenthesized_ones_with_written_spans() {
         matches!(
             errors.as_slice(),
             [Error::Form(FormDiagnostic {
-                kind: FormDiagnosticKind::UnsupportedConstruct { kind: found, .. },
+                kind: FormDiagnosticKind::UnsupportedConstruct { kind: found },
                 ..
             })] if found == "component"
         ),
@@ -1968,7 +1877,7 @@ fn component_reads_take_name_and_position_keys_at_their_precedence() {
 
 #[test]
 fn updates_take_partial_products_chain_left_and_bind_looser_than_reads() {
-    let source = "u but (D: 9.0, 0: x, D: 2.0)";
+    let source = "u but {D: 9.0, S: x, D: 2.0}";
     let ExprKind::Update {
         base,
         overrides,
@@ -1979,33 +1888,38 @@ fn updates_take_partial_products_chain_left_and_bind_looser_than_reads() {
     };
     assert_eq!(&source[operator_span.start..operator_span.end], "but");
     assert!(matches!(base.kind, ExprKind::Name(name) if name.text == "u"));
-    let ExprKind::Product(entries) = &overrides.kind else {
+    let ExprKind::Struct(entries) = &overrides.kind else {
         panic!();
     };
     let keys: Vec<_> = entries
         .iter()
-        .map(|entry| key_text(source, &entry.key))
+        .map(|entry| entry.key.text.as_str())
         .collect();
-    assert_eq!(keys, ["D", "0", "D"]);
+    assert_eq!(keys, ["D", "S", "D"]);
     assert_eq!(
         &source[entries[2].span.start..entries[2].span.end],
         "D: 2.0"
     );
     // Updates group left, continue across a line, and bind looser than `of`.
-    let ExprKind::Update { base, .. } = expression("u but (D: 9.0) but (S: 7.0)").kind else {
+    let ExprKind::Update { base, .. } = expression("u but {D: 9.0} but {S: 7.0}").kind else {
         panic!();
     };
     assert!(matches!(base.kind, ExprKind::Update { .. }));
     assert!(matches!(
-        expression("u\n but (D: 1.0)").kind,
+        expression("u\n but {D: 1.0}").kind,
         ExprKind::Update { .. }
     ));
-    let ExprKind::Update { base, .. } = expression("0 of v but (D: 1.0)").kind else {
+    let ExprKind::Update { base, .. } = expression("0 of v but {D: 1.0}").kind else {
         panic!();
     };
     assert!(matches!(base.kind, ExprKind::Projection { .. }));
     // Overrides are ordinary values, and nested partial products stay nested.
-    for source in ["u but o", "u but f(x)", "u but (D: (x: 1.0))"] {
+    for source in [
+        "u but o",
+        "u but f(x)",
+        "u but {D: {x: 1.0}}",
+        "v but [0 => 1.0]",
+    ] {
         assert!(
             matches!(expression(source).kind, ExprKind::Update { .. }),
             "{source}"
@@ -2257,7 +2171,7 @@ fn conditional_branches_are_braced_bodies() {
     };
     assert!(matches!(
         refused("x = if c { u <- 1 }"),
-        FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "write"
+        FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "write"
     ));
     assert_eq!(
         refused("x = if c { 1 } else { }"),
@@ -3070,7 +2984,7 @@ fn open_ranges_are_ordinary_values() {
     assert_eq!(range_parts(&consequence).1, None);
     assert_eq!(range_parts(&alternative).0, None);
     range_parts(&binding_value("x = (..)"));
-    let ExprKind::List(axes) = binding_value("x = [.., 0..n periodic, ..=m]").kind else {
+    let ExprKind::List(axes) = binding_value("x = [.., ..0..n, ..=m]").kind else {
         panic!();
     };
     assert!(matches!(axes[1].kind, ExprKind::Periodic(_)));
@@ -3130,31 +3044,21 @@ fn the_range_binds_loosest_and_never_chains() {
 
 #[test]
 fn a_leading_range_operator_spells_the_periodic_axis() {
-    for (sugar, keyword) in [
-        ("x = ..0..n", "x = 0..n periodic"),
-        (
-            "x = [..0..ny, ..0..nx]",
-            "x = [0..ny periodic, 0..nx periodic]",
-        ),
-        ("x = [..0..n, 0..m]", "x = [0..n periodic, 0..m]"),
-        ("x = ..lo..hi + 1", "x = lo..hi + 1 periodic"),
-        (
-            "x = for i in ..lo..=hi + 1 { i }",
-            "x = for i in lo..=hi + 1 periodic { i }",
-        ),
-        (
-            "x = each i in ..0..n { i }",
-            "x = each i in 0..n periodic { i }",
-        ),
-        (
-            "x = reduce s = 0 for i in ..0..n { s + i }",
-            "x = reduce s = 0 for i in 0..n periodic { s + i }",
-        ),
+    for source in [
+        "for i in ..lo..=hi + 1 { i }",
+        "each i in ..lo..=hi + 1 { i }",
+        "reduce s = 0 for i in ..lo..=hi + 1 { s + i }",
     ] {
+        let expr = expression(source);
+        let collection = match &expr.kind {
+            ExprKind::For(walk) | ExprKind::Each(walk) => &walk.collection,
+            ExprKind::Reduce(reduction) => &reduction.collection,
+            _ => panic!("{expr:?}"),
+        };
+        assert!(matches!(collection.kind, ExprKind::Periodic(_)), "{source}");
         assert_eq!(
-            without_spans(&binding_value(sugar)),
-            without_spans(&binding_value(keyword)),
-            "{sugar}"
+            &source[collection.span.start..collection.span.end],
+            "..lo..=hi + 1"
         );
     }
     let source = "x = [..0..n + 1, ..m]";
@@ -3167,17 +3071,6 @@ fn a_leading_range_operator_spells_the_periodic_axis() {
     assert_eq!(&source[axes[0].span.start..axes[0].span.end], "..0..n + 1");
     assert_eq!(&source[axis.span.start..axis.span.end], "0..n + 1");
     assert!(matches!(range_parts(&axes[1]), (None, Some(_), false)));
-    let source = "x = ..0..n periodic";
-    assert_eq!(
-        ast::parse_document(source).unwrap_err(),
-        [Error::Form(FormDiagnostic {
-            kind: FormDiagnosticKind::PeriodicTwice,
-            span: Span {
-                start: 4,
-                end: source.len()
-            }
-        })]
-    );
 }
 
 #[test]
@@ -3358,7 +3251,7 @@ fn repeated_tuple_annotations_on_leading_locals_preserve_nested_types_and_spans(
     }
     assert!(matches!(
         expression("{ values: [1, 2] }").kind,
-        ExprKind::Map(_)
+        ExprKind::Struct(_)
     ));
     for source in ["[1; 2]", "{ values: [1; 2] }", "{ values: [Int; 2] }"] {
         let errors = ast::parse_expression(source).unwrap_err();
@@ -4660,10 +4553,7 @@ fn the_actions_of_a_screen_nest_decisions_that_a_step_refuses() {
     ] {
         let (error, span) = form_error(source);
         let kind = kind.into();
-        assert_eq!(
-            error,
-            FormDiagnosticKind::UnsupportedConstruct { kind, field: None }
-        );
+        assert_eq!(error, FormDiagnosticKind::UnsupportedConstruct { kind });
         assert_eq!(spelled(source, span), refused);
     }
     // Without its `else`, an update could select no branch.
@@ -4733,7 +4623,7 @@ fn a_service_is_one_syntax_item_outside_the_executable_subset() {
     let block = "service echo { request: T, reply: T, handle x { reply x } }";
     let (kind, span) = form_error(&format!("{block}\nmain = 1"));
     assert!(
-        matches!(kind, FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "service_block")
+        matches!(kind, FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "service_block")
     );
     assert_eq!(span.start..span.end, 0..block.len());
     for source in [
@@ -4741,7 +4631,7 @@ fn a_service_is_one_syntax_item_outside_the_executable_subset() {
         "screen size { handle e { reply e }, size }",
     ] {
         assert!(matches!(form_error(source).0,
-            FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "service_reply"));
+            FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "service_reply"));
     }
 }
 
@@ -4757,7 +4647,7 @@ fn a_screen_keeps_window_literals_in_order_for_analysis() {
     let [Window(first), Window(second)] = screen.items.as_slice() else {
         panic!()
     };
-    let ExprKind::Map(entries) = &first.kind else {
+    let ExprKind::Struct(entries) = &first.kind else {
         panic!()
     };
     assert!(matches!(entries[0].value.kind, ExprKind::Template(_)));
@@ -4772,7 +4662,7 @@ fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     );
     assert!(matches!(
         form_error("screen size { n <- 1 }").0,
-        FormDiagnosticKind::UnsupportedConstruct { kind, .. } if kind == "write"
+        FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "write"
     ));
     for source in [
         "screen size { size\nx = 1 }",

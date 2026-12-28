@@ -48,12 +48,12 @@ module.exports = grammar({
     [$.service_channel, $.identifier],
     [$.service_reply, $.identifier],
     [$._expression, $._pattern],
-    [$._expression, $.map_sub_pattern],
-    [$._expression, $._pattern, $.map_sub_pattern],
+    [$._expression, $.struct_sub_pattern],
+    [$._expression, $._pattern, $.struct_sub_pattern],
     [$.fiber_type, $._expression],
-    [$._pattern, $.map_entry],
-    [$._pattern, $.map_sub_pattern, $.map_entry],
-    [$.kind_member, $._pattern, $.map_entry],
+    [$._pattern, $.struct_entry],
+    [$._pattern, $.struct_sub_pattern, $.struct_entry],
+    [$.kind_member, $._pattern, $.struct_entry],
     [$.variant_argument, $._pattern],
     [$.range_to, $.open_range],
     [$.fiber_type, $.signature_type],
@@ -274,7 +274,7 @@ module.exports = grammar({
     // separated by `,` or a newline, or a Sum's variants, separated by
     // `|`. Each member is a bare name and, where it holds one, the
     // kind it holds, in the order the text writes them. A struct is
-    // the Map literal read backwards, as the brace pattern is, and
+    // the literal read backwards, as the brace pattern is, and
     // both forms nest.
     //
     // **Parens describe a fiber and braces a general kind.** A fiber
@@ -489,7 +489,7 @@ module.exports = grammar({
       seq(
         field(
           "pattern",
-          choice($.bare_list_pattern, $.list_pattern, $.map_pattern),
+          choice($.bare_list_pattern, $.list_pattern, $.struct_pattern),
         ),
         optional(seq(":", field("type", $.type_annotation))),
         "=",
@@ -678,7 +678,8 @@ module.exports = grammar({
       ),
 
     // `window { … }` supplies the screen's window settings.
-    screen_window: ($) => seq(token("window"), field("value", $.map)),
+    screen_window: ($) =>
+      seq(token("window"), field("value", $.struct_literal)),
 
     // `state x = e` inside a screen or service.
     private_state: ($) =>
@@ -861,9 +862,10 @@ module.exports = grammar({
         $.triple_string,
         $.string,
         $.list,
+        $.map,
         $.product,
         $.parenthesized_expression,
-        $.map,
+        $.struct_literal,
         $.body,
         $.for_expression,
         $.each_expression,
@@ -877,7 +879,6 @@ module.exports = grammar({
         $.range_to,
         $.range_expression,
         $.range_from,
-        $.periodic_expression,
         $.but_expression,
         $.absent_expression,
         $.index_expression,
@@ -1023,8 +1024,7 @@ module.exports = grammar({
     // `..a..b` — a periodic axis. The bounded range after the leading
     // `..` follows ordinary precedence. For example,
     // `..0..n + 1` wraps `0..(n + 1)` and `for i in ..0..n { i }`
-    // leaves the brace for the comprehension body. `a..b periodic` is
-    // the equivalent postfix spelling.
+    // leaves the brace for the comprehension body.
     periodic_range: ($) =>
       prec.right(
         3,
@@ -1069,14 +1069,6 @@ module.exports = grammar({
           $._no_operand,
         ),
       ),
-
-    // `0..n periodic` — the other spelling of the periodic axis `..0..n`,
-    // still accepted. It stands on a range and nowhere else, so it reads at
-    // the range's own precedence and a later analysis stage refuses it on
-    // anything but a range: the word states an axis of a box, and a box's
-    // axis is a range.
-    periodic_expression: ($) =>
-      prec.left(2, seq(field("axis", $._expression), "periodic")),
 
     // `base but override` replaces the named components of a product. Updates group left.
     but_expression: ($) =>
@@ -1174,10 +1166,6 @@ module.exports = grammar({
           ),
           seq(
             field("function", choice($.qualified_identifier, $.identifier)),
-            field("arguments", $.argument_list),
-          ),
-          seq(
-            field("function", "periodic"),
             field("arguments", $.argument_list),
           ),
           prec.dynamic(
@@ -1297,8 +1285,7 @@ module.exports = grammar({
       ),
 
     // `reduce s = s0 for x in seq { body }` computes the next
-    // accumulator from each element. The source AST rejects
-    // guards.
+    // accumulator from each element.
     fold_expression: ($) =>
       prec.dynamic(
         1,
@@ -1307,15 +1294,10 @@ module.exports = grammar({
           field("accumulator", $.identifier),
           "=",
           field("seed", $._expression),
-          optional(
-            seq(
-              "for",
-              field("element", $.binder_list),
-              "in",
-              field("driver", choice($.open_range, $._expression)),
-            ),
-          ),
-          optional(seq("while", field("guard", $._expression))),
+          "for",
+          field("element", $.binder_list),
+          "in",
+          field("driver", choice($.open_range, $._expression)),
           field("body", $.body),
         ),
       ),
@@ -1456,9 +1438,9 @@ module.exports = grammar({
     // top-level item. A name binds the value whole, `_` binds nothing,
     // `[i, j]` reads positions, and `{ rho, vel }` reads parts by
     // name. Every sub-pattern position takes any pattern, so the form
-    // nests. The braced form begins the way a Map literal does, and
+    // nests. The braced form begins the way a literal does, and
     // the `=` after it decides.
-    _pattern: ($) => choice($.list_pattern, $.map_pattern, $.identifier),
+    _pattern: ($) => choice($.list_pattern, $.struct_pattern, $.identifier),
 
     // `[i, j]`, `[[i, j], t]` — a static list destructured, one
     // sub-pattern per position: the List literal read
@@ -1490,21 +1472,21 @@ module.exports = grammar({
       prec.dynamic(1, seq($._pattern, repeat1(seq(",", $._pattern)))),
 
     // `{ rho, vel }`, `{ rho: r }`, `{ pos: [x, y] }` — parts by
-    // name: the Map literal read backwards, with the binder
+    // name: the literal read backwards, with the binder
     // where the literal puts the value. A bare name is the key and the
     // binder at once, a sub-pattern after the colon renames, and the
     // sub-pattern nests. A key that stands twice refuses.
-    map_pattern: ($) =>
+    struct_pattern: ($) =>
       seq(
         "{",
         repeat(choice(",", $._newline)),
-        $.map_sub_pattern,
-        repeat(seq(repeat1(choice(",", $._newline)), $.map_sub_pattern)),
+        $.struct_sub_pattern,
+        repeat(seq(repeat1(choice(",", $._newline)), $.struct_sub_pattern)),
         repeat(choice(",", $._newline)),
         "}",
       ),
 
-    map_sub_pattern: ($) =>
+    struct_sub_pattern: ($) =>
       choice(
         seq(field("key", $.identifier), ":", field("pattern", $._pattern)),
         field("key", $.identifier),
@@ -1518,12 +1500,9 @@ module.exports = grammar({
     component_key: ($) => choice($.identifier, $.number),
 
     // `(D: 1.0, S: vec(0.3, 0.4), tau: 2.5)` — a product fiber's value
-    // stated component by component, and the override
-    // a `but` takes, one component included. A component
+    // stated component by component. A component
     // key and its colon tell it from grouping parens, which hold a bare
-    // expression. An integer key names
-    // a component by position, so `v but (0: e)` updates a `vec`
-    // .
+    // expression.
     product: ($) =>
       seq(
         "(",
@@ -1534,16 +1513,10 @@ module.exports = grammar({
         ")",
       ),
 
-    // A component by name or position. A pair of positions names
-    // a matrix entry, as in `m but ((0, 1): 1.0)`.
     product_component: ($) =>
       prec(
         15,
-        seq(
-          field("name", choice($.identifier, $.number)),
-          ":",
-          field("value", $._expression),
-        ),
+        seq(field("name", $.identifier), ":", field("value", $._expression)),
       ),
 
     // parens group one expression
@@ -1577,10 +1550,30 @@ module.exports = grammar({
         "]",
       ),
 
-    // `{ name: v, expression => w }` — a brace literal with static
-    // names and computed keys in source order. An empty brace is
-    // a literal rather than a body.
+    // `[key => value]` — a Map literal, and the override a `but` takes
+    // for a value read by position. A key is any expression or a
+    // range, as a subscript is.
     map: ($) =>
+      seq(
+        "[",
+        repeat(choice(",", $._newline)),
+        $.map_entry,
+        repeat(seq(repeat1(choice(",", $._newline)), $.map_entry)),
+        repeat(choice(",", $._newline)),
+        "]",
+      ),
+
+    map_entry: ($) =>
+      seq(
+        field("key", choice($.open_range, $._expression)),
+        field("separator", "=>"),
+        field("value", $._expression),
+      ),
+
+    // `{ name: v }` — parts by name, and the override a `but`
+    // takes for a struct or a product. An empty brace is
+    // a literal rather than a body.
+    struct_literal: ($) =>
       prec(
         1,
         seq(
@@ -1588,8 +1581,8 @@ module.exports = grammar({
           repeat(choice(",", $._newline)),
           optional(
             seq(
-              $.map_entry,
-              repeat(seq(repeat1(choice(",", $._newline)), $.map_entry)),
+              $.struct_entry,
+              repeat(seq(repeat1(choice(",", $._newline)), $.struct_entry)),
               repeat(choice(",", $._newline)),
             ),
           ),
@@ -1597,23 +1590,10 @@ module.exports = grammar({
         ),
       ),
 
-    // A literal entry has a static name (`name: v`) or a computed
-    // key (`expression => v`).
-    map_entry: ($) =>
+    struct_entry: ($) =>
       prec.dynamic(
         2,
-        choice(
-          seq(
-            field("key", $.identifier),
-            field("separator", ":"),
-            field("value", $._expression),
-          ),
-          seq(
-            field("key", $._expression),
-            field("separator", "=>"),
-            field("value", $._expression),
-          ),
-        ),
+        seq(field("key", $.identifier), ":", field("value", $._expression)),
       ),
 
     // A value body holds locals and one result. Recognize `p <- e`

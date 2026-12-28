@@ -52,7 +52,6 @@ static const char *const KEYWORDS[] = {
   "of",
   "or",
   "param",
-  "periodic",
   "protocol",
   "reduce",
   "run",
@@ -355,9 +354,8 @@ static bool begins_expression(Next next) {
     case 12:
     case 14:
     case 15:
-    case 19:
-    case 21:
-    case 25:
+    case 20:
+    case 24:
       return true;
     case 0:
       return true;
@@ -390,7 +388,6 @@ static bool continues_expression(Next next) {
     case 1:
     case 2:
     case 17:
-    case 19:
       return true;
     case 0:
       return false;

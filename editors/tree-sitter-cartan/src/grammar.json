@@ -1735,7 +1735,7 @@
               },
               {
                 "type": "SYMBOL",
-                "name": "map_pattern"
+                "name": "struct_pattern"
               }
             ]
           }
@@ -2630,7 +2630,7 @@
           "name": "value",
           "content": {
             "type": "SYMBOL",
-            "name": "map"
+            "name": "struct_literal"
           }
         }
       ]
@@ -3450,6 +3450,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "map"
+        },
+        {
+          "type": "SYMBOL",
           "name": "product"
         },
         {
@@ -3458,7 +3462,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "map"
+          "name": "struct_literal"
         },
         {
           "type": "SYMBOL",
@@ -3511,10 +3515,6 @@
         {
           "type": "SYMBOL",
           "name": "range_from"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "periodic_expression"
         },
         {
           "type": "SYMBOL",
@@ -4134,27 +4134,6 @@
         ]
       }
     },
-    "periodic_expression": {
-      "type": "PREC_LEFT",
-      "value": 2,
-      "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "FIELD",
-            "name": "axis",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_expression"
-            }
-          },
-          {
-            "type": "STRING",
-            "value": "periodic"
-          }
-        ]
-      }
-    },
     "but_expression": {
       "type": "PREC_LEFT",
       "value": 12,
@@ -4422,27 +4401,6 @@
                       "name": "identifier"
                     }
                   ]
-                }
-              },
-              {
-                "type": "FIELD",
-                "name": "arguments",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "argument_list"
-                }
-              }
-            ]
-          },
-          {
-            "type": "SEQ",
-            "members": [
-              {
-                "type": "FIELD",
-                "name": "function",
-                "content": {
-                  "type": "STRING",
-                  "value": "periodic"
                 }
               },
               {
@@ -4999,75 +4957,37 @@
             }
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SEQ",
-                "members": [
-                  {
-                    "type": "STRING",
-                    "value": "for"
-                  },
-                  {
-                    "type": "FIELD",
-                    "name": "element",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "binder_list"
-                    }
-                  },
-                  {
-                    "type": "STRING",
-                    "value": "in"
-                  },
-                  {
-                    "type": "FIELD",
-                    "name": "driver",
-                    "content": {
-                      "type": "CHOICE",
-                      "members": [
-                        {
-                          "type": "SYMBOL",
-                          "name": "open_range"
-                        },
-                        {
-                          "type": "SYMBOL",
-                          "name": "_expression"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
+            "type": "STRING",
+            "value": "for"
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SEQ",
-                "members": [
-                  {
-                    "type": "STRING",
-                    "value": "while"
-                  },
-                  {
-                    "type": "FIELD",
-                    "name": "guard",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_expression"
-                    }
-                  }
-                ]
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
+            "type": "FIELD",
+            "name": "element",
+            "content": {
+              "type": "SYMBOL",
+              "name": "binder_list"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": "in"
+          },
+          {
+            "type": "FIELD",
+            "name": "driver",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "open_range"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_expression"
+                }
+              ]
+            }
           },
           {
             "type": "FIELD",
@@ -5585,7 +5505,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "map_pattern"
+          "name": "struct_pattern"
         },
         {
           "type": "SYMBOL",
@@ -5699,7 +5619,7 @@
         ]
       }
     },
-    "map_pattern": {
+    "struct_pattern": {
       "type": "SEQ",
       "members": [
         {
@@ -5724,7 +5644,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "map_sub_pattern"
+          "name": "struct_sub_pattern"
         },
         {
           "type": "REPEAT",
@@ -5749,7 +5669,7 @@
               },
               {
                 "type": "SYMBOL",
-                "name": "map_sub_pattern"
+                "name": "struct_sub_pattern"
               }
             ]
           }
@@ -5776,7 +5696,7 @@
         }
       ]
     },
-    "map_sub_pattern": {
+    "struct_sub_pattern": {
       "type": "CHOICE",
       "members": [
         {
@@ -5914,17 +5834,8 @@
             "type": "FIELD",
             "name": "name",
             "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "identifier"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "number"
-                }
-              ]
+              "type": "SYMBOL",
+              "name": "identifier"
             }
           },
           {
@@ -6100,6 +6011,121 @@
       ]
     },
     "map": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "["
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": ","
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_newline"
+              }
+            ]
+          }
+        },
+        {
+          "type": "SYMBOL",
+          "name": "map_entry"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "REPEAT1",
+                "content": {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "STRING",
+                      "value": ","
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_newline"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "SYMBOL",
+                "name": "map_entry"
+              }
+            ]
+          }
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": ","
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_newline"
+              }
+            ]
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "]"
+        }
+      ]
+    },
+    "map_entry": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "key",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "open_range"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_expression"
+              }
+            ]
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "separator",
+          "content": {
+            "type": "STRING",
+            "value": "=>"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_expression"
+          }
+        }
+      ]
+    },
+    "struct_literal": {
       "type": "PREC",
       "value": 1,
       "content": {
@@ -6133,7 +6159,7 @@
                 "members": [
                   {
                     "type": "SYMBOL",
-                    "name": "map_entry"
+                    "name": "struct_entry"
                   },
                   {
                     "type": "REPEAT",
@@ -6158,7 +6184,7 @@
                         },
                         {
                           "type": "SYMBOL",
-                          "name": "map_entry"
+                          "name": "struct_entry"
                         }
                       ]
                     }
@@ -6193,69 +6219,31 @@
         ]
       }
     },
-    "map_entry": {
+    "struct_entry": {
       "type": "PREC_DYNAMIC",
       "value": 2,
       "content": {
-        "type": "CHOICE",
+        "type": "SEQ",
         "members": [
           {
-            "type": "SEQ",
-            "members": [
-              {
-                "type": "FIELD",
-                "name": "key",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "identifier"
-                }
-              },
-              {
-                "type": "FIELD",
-                "name": "separator",
-                "content": {
-                  "type": "STRING",
-                  "value": ":"
-                }
-              },
-              {
-                "type": "FIELD",
-                "name": "value",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_expression"
-                }
-              }
-            ]
+            "type": "FIELD",
+            "name": "key",
+            "content": {
+              "type": "SYMBOL",
+              "name": "identifier"
+            }
           },
           {
-            "type": "SEQ",
-            "members": [
-              {
-                "type": "FIELD",
-                "name": "key",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_expression"
-                }
-              },
-              {
-                "type": "FIELD",
-                "name": "separator",
-                "content": {
-                  "type": "STRING",
-                  "value": "=>"
-                }
-              },
-              {
-                "type": "FIELD",
-                "name": "value",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_expression"
-                }
-              }
-            ]
+            "type": "STRING",
+            "value": ":"
+          },
+          {
+            "type": "FIELD",
+            "name": "value",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_expression"
+            }
           }
         ]
       }
@@ -6939,12 +6927,12 @@
     ],
     [
       "_expression",
-      "map_sub_pattern"
+      "struct_sub_pattern"
     ],
     [
       "_expression",
       "_pattern",
-      "map_sub_pattern"
+      "struct_sub_pattern"
     ],
     [
       "fiber_type",
@@ -6952,17 +6940,17 @@
     ],
     [
       "_pattern",
-      "map_entry"
+      "struct_entry"
     ],
     [
       "_pattern",
-      "map_sub_pattern",
-      "map_entry"
+      "struct_sub_pattern",
+      "struct_entry"
     ],
     [
       "kind_member",
       "_pattern",
-      "map_entry"
+      "struct_entry"
     ],
     [
       "variant_argument",

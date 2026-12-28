@@ -61,7 +61,7 @@ The source constructs are:
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
 | Patterns | Name, wildcard, list and brace entries, nesting. A pattern at a binding, a local or a parameter can state a type. |
-| Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
+| Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, struct, Map, map join, merge, applied expression, range, periodic range, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Value body | Locals and exactly one result in source order. The result can appear anywhere in the body. |
 | Screen | `ItemKind::Screen` retains a size pattern, an optional clock name, ordered private declarations, locals, an optional handler and an optional step, followed by one result expression. |
 | Terminal | `ItemKind::Terminal` holds an ordinary value body and an optional size pattern. `terminal { … }` omits the pattern. `terminal size { … }` and `terminal [cols, rows] { … }` bind it as in a screen. The word `terminal` remains a name in equations and calls. |
@@ -84,11 +84,9 @@ analysis refuses it.
 A periodic axis is written `..a..b`: a leading `..` before a bounded range
 `a..b` or `a..=b`, whose bounds read as they do without it, so `..0..n + 1`
 wraps `0..(n + 1)`. It stands wherever a range does, including in
-`for i in ..0..n { i }` and `[..0..ny, 0..nx]`. `a..b periodic` is the equivalent
-postfix spelling. Both normalize to `ExprKind::Periodic` around the
-`ExprKind::Range`, with the periodic expression's span covering the whole
-spelling. `..a..`, `..=a..b` and `..a..b..c` are range chains, and `..a..b periodic`
-is refused as periodic twice.
+`for i in ..0..n { i }` and `[..0..ny, 0..nx]`. It normalizes to
+`ExprKind::Periodic` around the `ExprKind::Range`, with a span covering the
+whole spelling. `..a..`, `..=a..b` and `..a..b..c` are range chains.
 
 A write `u <- e` names a whole State: `Write` has its target, value and span.
 Comprehensions retain their pattern, collection and
@@ -211,7 +209,7 @@ belong to the compiler and application. Syntax provides no runtime template pars
 Each `StructEntry` retains `name`, `annotation` and the entry span in source
 order, including duplicate keys; the compiler checks their semantic validity.
 Annotations naming a struct use `AnnotationKind::Named`, and a brace
-value remains `ExprKind::Map`. A struct declaration is a structural alias, not a
+value remains `ExprKind::Struct`. A struct declaration is a structural alias, not a
 nominal constructor or type identity; the compiler interprets an annotated brace value
 structurally through the alias, never from AST spelling alone.
 
@@ -355,14 +353,14 @@ The grammar fixes precedence: `of` binds tighter than arithmetic, comparison,
 power and unary minus, looser than postfix calls and indexing, and nests from the
 right.
 
-A product value or partial product `(D: 9.0, 0: x, (0, 1): 1.0)` is
-`ExprKind::Product(Vec<ProductEntry { key, value, span }>)`, keeping source order
+A product value `(D: 9.0, S: x)` is
+`ExprKind::Product(Vec<NamedEntry { key, value, span }>)`, keeping source order
 and duplicate keys for analysis to diagnose. `base but overrides` is
 `ExprKind::Update { base, overrides, operator_span }`, where `operator_span`
 covers the `but` keyword and `overrides` is any value. `but` binds looser than
 `of` and arithmetic, groups left, and a line beginning with `but` continues the
-previous expression. Every update law (keys, fitting, recursion over nested
-partial products, arrays of products, structs) belongs to analysis.
+previous expression. Every update law (keys, fitting and recursion over nested
+overrides) belongs to analysis.
 
 ## Conditionals
 
@@ -467,7 +465,7 @@ the size. Either size pattern can be followed by `at t`, then by
 Its `ScreenItem` values retain `window { … }` settings, `state x = e`
 declarations, `=` locals, at most one `handle e { … }` and at most one
 `step every dt { … }` in source order. `ScreenItem::Window` holds the
-ordinary brace literal (`ExprKind::Map`), with its span covering the
+ordinary brace literal (`ExprKind::Struct`), with its span covering the
 braces. Analysis checks the fields and rejects repeated window declarations.
 The handler binds one event name. The step keeps
 its period and optional `while` guard. The `actions` of both are the
@@ -575,42 +573,18 @@ run {
 block, as it holds no `step`. A documentation string before a `run` block is
 `MisplacedDocumentation`, as before a `step`.
 
-## Maps
+## Structs and Maps
 
-The brace-literal source interface uses
-`ExprKind::Map(Vec<MapEntry>)` for static `name: value` entries and computed
-`expression => value` entries, including mixed literals such as
-`{name: 1, k => value}`. The variant name is not a semantic type: under the
-accepted collection contract,
-all-static literals represent Structs and any computed entry makes the literal
-a Map. `{}` retains an empty entry vector; `{value}` remains a body. Syntax
-does not infer a type for either form.
+`{ name: value }` is `ExprKind::Struct(Vec<NamedEntry>)`, whose entries have
+`key: Name`, `value` and their `span`. `{}` retains an empty entry vector and
+`{value}` remains a body. `[key => value]` is `ExprKind::Map(Vec<MapEntry>)`.
+A key is a complete expression, or a range as a subscript takes one, and is
+kept as written, including any grouping. `separator_span` covers only the
+`=>`, excluding leading whitespace and newlines. `[]` is the empty List
+literal, whatever annotation stands before it.
 
-Each `MapEntry` has `key: MapKey`, `value: Expr`, full entry `span` and
-`separator_span`. `MapKey::Static(Name)` retains exactly the written identifier
-and its span. `MapKey::Computed(Expr)` retains the complete expression and its
-span, including any grouping. A String literal before `=>` stays computed;
-normalization neither folds it into a static name nor synthesizes a String
-expression for a static field. Checking the required String key type belongs
-to semantic analysis. Consumers must classify a literal before applying
-Struct-specific checks; syntax acceptance does not establish compiler Map support.
-
-The outer expression span includes braces. Entries stay in written order with
-duplicates retained and no evaluation or collision policy inferred. Key/value
-spans and nested supported expressions are preserved. `separator_span` covers
-only the written `:` or `=>`, excluding leading whitespace and newlines. Both
-separators admit line continuation before and after them. The CST's `map_entry`
-node labels `key`, `separator` and `value` for both forms.
-
-String typing, Map evaluation, duplicate handling and iteration semantics belong to
-consumers and are not implemented here.
-
-Static Struct consumers match `MapKey::Static` explicitly and handle `Computed`
-before applying static-field rules. Each consumer owns its dependency revision.
-The [AST tests](../tests/ast.rs) cover mixed entries, unchanged static/empty forms,
-expression keys, UTF-8/order/spans, malformed arrows and retained unsupported
-forms; the [CST tests](../tests/syntax.rs) cover entry field identity. Actual
-Tree-sitter parser generation/execution remains unverified.
+Entries stay in written order with duplicates retained. Key types, values and
+duplicates are analysis checks.
 
 `a <> b` uses `ExprKind::MapJoin { left, right, operator_span }`. It retains the
 existing additive precedence and left associativity: `a <> b <> c` means
@@ -620,8 +594,8 @@ operand types or implement strict joins, key compatibility or right bias.
 `a | b` uses `ExprKind::Merge { left, right, operator_span }`, the keyed overlay
 the language's collection rules
 define. It is the loosest operator, below the range, `??` and `but`, and groups
-left: `a | b | c` means `(a | b) | c`, `u | e but (x: 1.0)` means
-`u | (e but (x: 1.0))`, `a ?? b | c` means `(a ?? b) | c` and `0..n | m..k`
+left: `a | b | c` means `(a | b) | c`, `u | e but {x: 1.0}` means
+`u | (e but {x: 1.0})`, `a ?? b | c` means `(a ?? b) | c` and `0..n | m..k`
 merges two ranges. A line beginning with `|` continues the previous expression,
 and `operator_span` covers the bar alone. Syntax does not validate operand kinds
 or implement the overlay.
@@ -708,11 +682,8 @@ screen or a step is also outside the executable subset. All three
 words remain available as ordinary names.
 
 Only the value annotations described above, the imports above,
-and the listed expression forms are normalized. Guards on reductions
-return unsupported errors. `UnsupportedConstruct` gives the refused node's
-kind and, for a labelled part of a construct, the label of its field, which
-names the part whatever its value is: a reduction's `while` clause is
-`field: Some("guard")` at its condition, of whatever kind the condition is.
+and the listed expression forms are normalized. `UnsupportedConstruct` gives the refused node's
+kind.
 Broader syntax restrictions such as periodic operands
 or annotation-placement rules are not comprehensively validated. Names, type
 existence, arity, domain/rank restrictions and numeric representability remain

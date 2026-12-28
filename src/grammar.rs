@@ -40,7 +40,7 @@
 use std::sync::OnceLock;
 
 use crate::diagnostic::{Comprehension, Rule as Stated};
-use crate::lexer::{PARAM, PERIODIC};
+use crate::lexer::PARAM;
 use treegram::pattern::{self as p, Pat};
 use treegram::*;
 
@@ -570,26 +570,26 @@ fn build() -> Grammar {
             // item: the three parenthesized patterns are spelled exactly
             // as the values they mirror
             vec!["_expression".into(), "_pattern".into()],
-            // a brace opens a Map literal, a body and a Map pattern
+            // a brace opens a struct literal, a body and a pattern
             // alike, and a bare name inside opens an item, an entry
             // and a key at once: the `=` after the closing brace is
             // what tells the pattern from the two values
-            vec!["_expression".into(), "map_sub_pattern".into()],
+            vec!["_expression".into(), "struct_sub_pattern".into()],
             // a bare run of names opening a brace (T:78) reads as a body's
-            // item, a local's bare list pattern and a Map pattern's
+            // item, a local's bare list pattern and a brace pattern's
             // entries at once, and the `=` after the run, or the `}`
-            // closing a Map pattern, is what tells the three apart
-            vec!["_expression".into(), "_pattern".into(), "map_sub_pattern".into()],
+            // closing a brace pattern, is what tells the three apart
+            vec!["_expression".into(), "_pattern".into(), "struct_sub_pattern".into()],
             // a fiber description as a constructor head opens the way a
             // product value opens — a name, a colon, a name — and what
             // follows the closing paren is what tells the two apart
             vec!["fiber_type".into(), "_expression".into()],
-            // a brace item, a Map entry, a renaming entry of a pattern and
+            // a brace item, a literal's entry, a renaming entry of a pattern and
             // a braced kind's member open alike — a name, a colon, a name —
             // and the `=` after the kind or the brace decides
-            vec!["_pattern".into(), "map_entry".into()],
-            vec!["_pattern".into(), "map_sub_pattern".into(), "map_entry".into()],
-            vec!["kind_member".into(), "_pattern".into(), "map_entry".into()],
+            vec!["_pattern".into(), "struct_entry".into()],
+            vec!["_pattern".into(), "struct_sub_pattern".into(), "struct_entry".into()],
+            vec!["kind_member".into(), "_pattern".into(), "struct_entry".into()],
             // a local function's typed parameter and a call's named
             // argument open alike, and the `=` after the parens decides
             vec!["variant_argument".into(), "_pattern".into()],
@@ -610,7 +610,7 @@ fn build() -> Grammar {
             vec!["variant".into(), "fiber_type".into(), "_expression".into()],
             // where a paren holds a stated kind and a value at once, a
             // bare name opening a brace is a braced kind's member, a body's
-            // item, a local's pattern and a Map pattern's key alike, and
+            // item, a local's pattern and a brace pattern's key alike, and
             // the tokens after the brace decide: before a `,` all four,
             // before the `}` three, before a bar a braced Sum's variant and
             // a merge's operand, and in the nested parens and loop headers
@@ -820,7 +820,7 @@ fn build() -> Grammar {
                  separated by `,` or a newline, or a Sum's variants, separated by\n\
                  `|`. Each member is a bare name and, where it holds one, the\n\
                  kind it holds, in the order the text writes them. A struct is\n\
-                 the Map literal read backwards, as the brace pattern is, and\n\
+                 the literal read backwards, as the brace pattern is, and\n\
                  both forms nest.\n\
                  \n\
                  **Parens describe a fiber and braces a general kind.** A fiber\n\
@@ -1012,7 +1012,7 @@ fn build() -> Grammar {
                         choice(vec![
                             sym("bare_list_pattern"),
                             sym("list_pattern"),
-                            sym("map_pattern"),
+                            sym("struct_pattern"),
                         ]),
                     ),
                     optional(seq(vec![":".into(), field("type", sym("type_annotation"))])),
@@ -1194,7 +1194,7 @@ fn build() -> Grammar {
             def(
                 "screen_window",
                 "`window { … }` supplies the screen's window settings.",
-                seq(vec![contextual("window"), field("value", sym("map"))]),
+                seq(vec![contextual("window"), field("value", sym("struct_literal"))]),
             ),
             def("private_state", "`state x = e` inside a screen or service.", port("state".into())),
             def(
@@ -1381,9 +1381,10 @@ fn build() -> Grammar {
                     sym("triple_string"),
                     sym("string"),
                     sym("list"),
+                    sym("map"),
                     sym("product"),
                     sym("parenthesized_expression"),
-                    sym("map"),
+                    sym("struct_literal"),
                     sym("body"),
                     sym("for_expression"),
                     sym("each_expression"),
@@ -1402,15 +1403,13 @@ fn build() -> Grammar {
                         .doc("unary `+`, standing wherever unary `-` does, so `+0.5` and `-0.5`\nread alike. A line opening with `+` and whitespace continues the line\nabove, the continuation token taking it as the binary operator; `+x`\nwritten against its operand at a line start is this sign."),
                     prefix("periodic_range", RANGE + 1, seq(vec![field("operator", ".."), not_ahead("{")]), "axis")
                         .operand_root("range_expression")
-                        .doc("`..a..b` — a periodic axis. The bounded range after the leading\n`..` follows ordinary precedence. For example,\n`..0..n + 1` wraps `0..(n + 1)` and `for i in ..0..n { i }`\nleaves the brace for the comprehension body. `a..b periodic` is\nthe equivalent postfix spelling."),
+                        .doc("`..a..b` — a periodic axis. The bounded range after the leading\n`..` follows ordinary precedence. For example,\n`..0..n + 1` wraps `0..(n + 1)` and `for i in ..0..n { i }`\nleaves the brace for the comprehension body."),
                     prefix("range_to", RANGE, seq(vec![field("operator", range_op.clone()), not_ahead("{")]), "end")
                         .doc("`..e` / `..=e` — a range with no start, an ordinary value as any\nrange is: `r = ..e`, `f(..=e)`. Its end reads at the range's own\nprecedence, so `..n - 1` is `..(n - 1)`. Where a bounded range follows\nthe `..`, the whole is the periodic axis `..a..b` instead."),
                     infix("range_expression", RANGE, Assoc::Left, "left", seq(vec![field("operator", range_op.clone()), not_ahead("{")]), "right")
                         .doc("`a..b` / `a..=b` — looser than every operator but the merge, Rust's\nown precedence, so `0..n - 1` reads `0..(n - 1)`. It groups left here,\nand a later analysis stage refuses `a..b..c`: a range states two endpoints.\nAn end reads no brace, which is a header's body after `for i in 3..`.\nThe end stands on the operator's line: `0..` is complete as the open\nrange, so a newline after the operator ends it."),
                     postfix("range_from", RANGE, "start", seq(vec![field("operator", range_op.clone()), lookahead(NO_OPERAND)]))
                         .doc("`s..` — a range with no end, where no end follows the operator\n: the range above takes one where it can. A newline after the\noperator ends it, so `r = 0..` is complete."),
-                    postfix("periodic_expression", RANGE, "axis", PERIODIC)
-                        .doc("`0..n periodic` — the other spelling of the periodic axis `..0..n`,\nstill accepted. It stands on a range and nowhere else, so it reads at\nthe range's own precedence and a later analysis stage refuses it on\nanything but a range: the word states an axis of a box, and a box's\naxis is a range."),
                     infix("binary_expression", OR, Assoc::Left, "left", seq(vec![field("operator", cont_word("or")), nl()]), "right"),
                     infix("binary_expression", AND, Assoc::Left, "left", seq(vec![field("operator", cont_word("and")), nl()]), "right"),
                     infix("binary_expression", COMPARE, Assoc::Left, "left", seq(vec![field("operator", compare), nl()]), "right")
@@ -1489,16 +1488,6 @@ fn build() -> Grammar {
                         ]),
                         seq(vec![
                             field("function", choice(vec![sym("qualified_identifier"), sym("identifier")])),
-                            field("arguments", sym("argument_list")),
-                        ]),
-                        // **the topology word heads its own reader**
-                        //: `periodic` is reserved, so
-                        // the box axis's word and a name never collide,
-                        // and the reader `periodic(p)` reads the word
-                        // as the head it is, the call arm taking the
-                        // head's own text as it does for a name.
-                        seq(vec![
-                            field("function", Rule::from(PERIODIC)),
                             field("arguments", sym("argument_list")),
                         ]),
                         prec_dynamic(
@@ -1591,7 +1580,7 @@ fn build() -> Grammar {
             ),
             def(
                 "fold_expression",
-                "`reduce s = s0 for x in seq { body }` computes the next\naccumulator from each element. The source AST rejects\nguards.",
+                "`reduce s = s0 for x in seq { body }` computes the next\naccumulator from each element.",
                 prec_dynamic(
                     1,
                     seq(vec![
@@ -1601,16 +1590,13 @@ fn build() -> Grammar {
                         expecting("=", Stated::FoldSeed.label()),
                         nl(),
                         field("seed", expr()),
-                        optional(seq(vec![
-                            nl(),
-                            "for".into(),
-                            nl(),
-                            field("element", sym("binder_list")),
-                            expecting("in", Stated::FoldIn.label()),
-                            nl(),
-                            field("driver", choice(vec![sym("open_range"), expr()])),
-                        ])),
-                        optional(seq(vec![nl(), "while".into(), nl(), field("guard", expr())])),
+                        nl(),
+                        "for".into(),
+                        nl(),
+                        field("element", sym("binder_list")),
+                        expecting("in", Stated::FoldIn.label()),
+                        nl(),
+                        field("driver", choice(vec![sym("open_range"), expr()])),
                         expecting(field("body", sym("body")), Stated::FoldBody.label()),
                     ]),
                 ),
@@ -1757,11 +1743,11 @@ fn build() -> Grammar {
                  top-level item. A name binds the value whole, `_` binds nothing,\n\
                  `[i, j]` reads positions, and `{ rho, vel }` reads parts by\n\
                  name. Every sub-pattern position takes any pattern, so the form\n\
-                 nests. The braced form begins the way a Map literal does, and\n\
+                 nests. The braced form begins the way a literal does, and\n\
                  the `=` after it decides.",
                 choice(vec![
                     sym("list_pattern"),
-                    sym("map_pattern"),
+                    sym("struct_pattern"),
                     sym("identifier"),
                 ]),
             ),
@@ -1807,16 +1793,16 @@ fn build() -> Grammar {
                 ),
             ),
             def(
-                "map_pattern",
+                "struct_pattern",
                 "`{ rho, vel }`, `{ rho: r }`, `{ pos: [x, y] }` — parts by\n\
-                 name: the Map literal read backwards, with the binder\n\
+                 name: the literal read backwards, with the binder\n\
                  where the literal puts the value. A bare name is the key and the\n\
                  binder at once, a sub-pattern after the colon renames, and the\n\
                  sub-pattern nests. A key that stands twice refuses.",
-                seq(vec!["{".into(), items1(sym("map_sub_pattern")), "}".into()]),
+                seq(vec!["{".into(), items1(sym("struct_sub_pattern")), "}".into()]),
             ),
             def(
-                "map_sub_pattern",
+                "struct_sub_pattern",
                 "",
                 choice(vec![
                     seq(vec![
@@ -1840,21 +1826,18 @@ fn build() -> Grammar {
             def(
                 "product",
                 "`(D: 1.0, S: vec(0.3, 0.4), tau: 2.5)` — a product fiber's value\n\
-                 stated component by component, and the override\n\
-                 a `but` takes, one component included. A component\n\
+                 stated component by component. A component\n\
                  key and its colon tell it from grouping parens, which hold a bare\n\
-                 expression. An integer key names\n\
-                 a component by position, so `v but (0: e)` updates a `vec`\n\
-                .",
+                 expression.",
                 seq(vec!["(".into(), items1(sym("product_component")), ")".into()]),
             ),
             def(
                 "product_component",
-                "A component by name or position. A pair of positions names\na matrix entry, as in `m but ((0, 1): 1.0)`.",
+                "",
                 prec(
                     POSTFIX + 1,
                     seq(vec![
-                        field("name", choice(vec![sym("identifier"), sym("number")])),
+                        field("name", sym("identifier")),
                         ":".into(),
                         nl(),
                         field("value", expr()),
@@ -1885,17 +1868,34 @@ fn build() -> Grammar {
                     "]".into(),
                 ]),
             ),
-            // ---- braces --------------------------------------------------
             def(
                 "map",
-                "`{ name: v, expression => w }` — a brace literal with static\n\
-                 names and computed keys in source order. An empty brace is\n\
-                 a literal rather than a body.",
-                prec(1, seq(vec!["{".into(), items(sym("map_entry")), "}".into()])),
+                "`[key => value]` — a Map literal, and the override a `but` takes\n\
+                 for a value read by position. A key is any expression or a\n\
+                 range, as a subscript is.",
+                seq(vec!["[".into(), items1(sym("map_entry")), "]".into()]),
             ),
             def(
                 "map_entry",
-                "A literal entry has a static name (`name: v`) or a computed\nkey (`expression => v`).",
+                "",
+                seq(vec![
+                    field("key", choice(vec![sym("open_range"), expr()])),
+                    field("separator", cont("=>")),
+                    nl(),
+                    field("value", expr()),
+                ]),
+            ),
+            // ---- braces --------------------------------------------------
+            def(
+                "struct_literal",
+                "`{ name: v }` — parts by name, and the override a `but`\n\
+                 takes for a struct or a product. An empty brace is\n\
+                 a literal rather than a body.",
+                prec(1, seq(vec!["{".into(), items(sym("struct_entry")), "}".into()])),
+            ),
+            def(
+                "struct_entry",
+                "",
                 prec_dynamic(
                     2,
                     seq(vec![
@@ -1903,8 +1903,8 @@ fn build() -> Grammar {
                         // expression key. Leave it to `local` before the
                         // speculative expression can read nested pattern
                         // fields as type annotations.
-                        not_ahead(seq(vec![sym("map_pattern"), "=".into()])),
-                        // The interpreter tries a Map before a body. Recognize
+                        not_ahead(seq(vec![sym("struct_pattern"), "=".into()])),
+                        // The interpreter tries a literal before a body. Recognize
                         // an annotated local before its type can be read as a
                         // value whose failure is a stated, hard diagnostic.
                         // First rule out a complete value, such as the body in
@@ -1920,27 +1920,17 @@ fn build() -> Grammar {
                             not_ahead_soft(seq(vec![
                                 expr(),
                                 ahead(choice(vec![
-                                    sep(), "}".into(), "=>".into(),
+                                    sep(), "}".into(),
                                     not_ahead(Rule::Pat(p::not_class("", &[]))),
                                 ])),
                             ])),
                             sym("type_annotation"),
                             "=".into(),
                         ])),
-                        choice(vec![
-                            seq(vec![
-                                field("key", sym("identifier")),
-                                field("separator", cont(":")),
-                                nl(),
-                                field("value", expr()),
-                            ]),
-                            seq(vec![
-                                field("key", expr()),
-                                field("separator", cont("=>")),
-                                nl(),
-                                field("value", expr()),
-                            ]),
-                        ]),
+                        field("key", sym("identifier")),
+                        cont(":"),
+                        nl(),
+                        field("value", expr()),
                     ]),
                 ),
             ),
