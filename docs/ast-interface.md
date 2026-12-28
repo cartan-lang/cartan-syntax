@@ -646,8 +646,9 @@ as in `(A | B)(B)`.
 
 `scale(2.0)(x)` and `(if c { f } else { g })(x)` use
 `ExprKind::Apply { function, arguments }`. The span covers the whole
-application. The head can be a call, another application or a grouped
-expression. An indexed value or a product cannot stand directly as the head.
+application. The head can be a call, an index as in `t[0](x)`, another
+application or a grouped expression. A product cannot stand directly as the
+head.
 Applications chain to the left, so `make(a)(b)(c)` applies the result of
 `make(a)(b)`. The opening parenthesis must immediately follow the head,
 as in a named call. The compiler decides whether the head gives a function
@@ -668,8 +669,10 @@ name or position `ComponentKey`, and `{ k, k2: p }` is
 `PatternKind::Entries(Vec<EntryPattern { key, pattern, span }>)`, where a bare
 key has no sub-pattern and binds its own name. All forms nest and stand wherever
 a pattern is admitted. A constructor headed by an inline product description is
-an `UnsupportedConstruct` of kind `described_head`. Constructor patterns are
-not admitted at top level, so `P(a, b) = m` there is a function equation. Only a name, a discard `_` or a
+an `UnsupportedConstruct` of kind `described_head`. A constructor pattern does
+not stand alone before `=`: `f(a, b) = e` defines a function at top level and in
+a body, where it is the `Local` that `f = fn(a, b) { e }` gives, told apart by
+`Local::defines`. Only a name, a discard `_` or a
 positional tuple may carry a stated type; a typed discard takes part in overload
 selection. Any other pattern with one yields
 `FormDiagnosticKind::PatternTypeAnnotation { pattern_span }` spanning the type.

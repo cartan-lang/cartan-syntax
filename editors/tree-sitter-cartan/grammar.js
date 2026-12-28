@@ -46,6 +46,7 @@ module.exports = grammar({
 
   conflicts: ($) => [
     [$.service_channel, $.identifier],
+    [$.service_reply, $.identifier],
     [$.texture_expression, $._expression],
     [$._expression, $._pattern],
     [$._expression, $.map_sub_pattern],
@@ -56,8 +57,7 @@ module.exports = grammar({
     [$.fiber_type, $._pattern],
     [$.fiber_type, $._expression],
     [$.fiber_type, $._expression, $._pattern],
-    [$._pattern, $.map_entry],
-    [$._pattern, $.map_sub_pattern, $.map_entry],
+    [$.variant_argument, $._pattern],
     [$.range_to, $.open_range],
     [$.fiber_type, $.signature_type],
     [$.variant, $.fiber_type],
@@ -68,9 +68,8 @@ module.exports = grammar({
     [$.kind_member, $._expression],
     [$.kind_member, $._expression, $._pattern],
     [$.kind_member, $.map_sub_pattern],
-    [$.kind_member, $._pattern, $.map_entry],
-    [$.kind_member, $._pattern, $.map_sub_pattern, $.map_entry],
     [$.member_type],
+    [$.member_type, $.type_annotation],
   ],
 
   rules: {
@@ -491,9 +490,7 @@ module.exports = grammar({
     // document name holding that component, exported through a `use`
     // alias as any other document name is, and a field of products
     // binds its component fields. The parenthesized patterns and the
-    // braced one open where no other item does. The constructor form
-    // `Cons(D, S, tau) = U` is written the way a function definition
-    // is, and elaboration tells the two apart by what the head names.
+    // braced one open where no other item does.
     // A bare run, `a, b = t`, is `[a, b] = t` (T:78); it stands first,
     // so `[a, b], c = t` is one run rather than a bracket missing its
     // `=`, and a top-level comma separates no items.
@@ -640,20 +637,13 @@ module.exports = grammar({
         repeat(choice(",", $._newline)),
         optional(
           seq(
-            choice(
-              $.private_state,
-              $.handle_block,
-              $.function_definition,
-              $.local,
-              $.service_channel,
-            ),
+            choice($.private_state, $.handle_block, $.local, $.service_channel),
             repeat(
               seq(
                 repeat1(choice(",", $._newline)),
                 choice(
                   $.private_state,
                   $.handle_block,
-                  $.function_definition,
                   $.local,
                   $.service_channel,
                 ),
@@ -1156,7 +1146,7 @@ module.exports = grammar({
 
     // `scale(2.0)(x)` and `(if c { f } else { g })(x)` — an expression that
     // gives a function, applied. It stands on a call, on a parenthesized
-    // expression and on another application, so applications chain left. The
+    // expression, on an index, as in `t[0](x)`, and on another application, so applications chain left. The
     // argument paren is immediate, as a named call's is, so `(f) (x)` stays two
     // values. A description in head position is still a constructor,
     // `(A | B)(B)`, and a product value is not applied.
@@ -1170,6 +1160,7 @@ module.exports = grammar({
               $.call_expression,
               $.parenthesized_expression,
               $.apply_expression,
+              $.index_expression,
             ),
           ),
           field("arguments", $.argument_list),
@@ -1822,10 +1813,14 @@ module.exports = grammar({
       ),
 
     // A local binds a pattern with `=`. A name can have a stated
-    // kind, as in `c: Real = 2`.
+    // kind, as in `c: Real = 2`. `f(x) = e` defines a function, as at top level.
     local: ($) =>
       seq(
         choice(
+          seq(
+            field("name", $.identifier),
+            field("parameters", $.parameter_list),
+          ),
           seq(
             field("pattern", $.site_pattern),
             ":",
@@ -1833,7 +1828,15 @@ module.exports = grammar({
           ),
           field("pattern", $.bare_list_pattern),
           seq(
-            field("pattern", $._pattern),
+            field(
+              "pattern",
+              choice(
+                $.named_pattern,
+                $.list_pattern,
+                $.map_pattern,
+                $.identifier,
+              ),
+            ),
             optional(seq(":", field("type", $.type_annotation))),
           ),
         ),

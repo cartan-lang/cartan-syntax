@@ -2358,10 +2358,6 @@
                     },
                     {
                       "type": "SYMBOL",
-                      "name": "function_definition"
-                    },
-                    {
-                      "type": "SYMBOL",
                       "name": "local"
                     },
                     {
@@ -2401,10 +2397,6 @@
                           {
                             "type": "SYMBOL",
                             "name": "handle_block"
-                          },
-                          {
-                            "type": "SYMBOL",
-                            "name": "function_definition"
                           },
                           {
                             "type": "SYMBOL",
@@ -4335,6 +4327,10 @@
                 {
                   "type": "SYMBOL",
                   "name": "apply_expression"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "index_expression"
                 }
               ]
             }
@@ -7067,6 +7063,27 @@
               "members": [
                 {
                   "type": "FIELD",
+                  "name": "name",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "identifier"
+                  }
+                },
+                {
+                  "type": "FIELD",
+                  "name": "parameters",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "parameter_list"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "FIELD",
                   "name": "pattern",
                   "content": {
                     "type": "SYMBOL",
@@ -7102,8 +7119,25 @@
                   "type": "FIELD",
                   "name": "pattern",
                   "content": {
-                    "type": "SYMBOL",
-                    "name": "_pattern"
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "named_pattern"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "list_pattern"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "map_pattern"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "identifier"
+                      }
+                    ]
                   }
                 },
                 {
@@ -7614,6 +7648,10 @@
       "identifier"
     ],
     [
+      "service_reply",
+      "identifier"
+    ],
+    [
       "texture_expression",
       "_expression"
     ],
@@ -7657,13 +7695,8 @@
       "_pattern"
     ],
     [
-      "_pattern",
-      "map_entry"
-    ],
-    [
-      "_pattern",
-      "map_sub_pattern",
-      "map_entry"
+      "variant_argument",
+      "_pattern"
     ],
     [
       "range_to",
@@ -7711,18 +7744,11 @@
       "map_sub_pattern"
     ],
     [
-      "kind_member",
-      "_pattern",
-      "map_entry"
-    ],
-    [
-      "kind_member",
-      "_pattern",
-      "map_sub_pattern",
-      "map_entry"
-    ],
-    [
       "member_type"
+    ],
+    [
+      "member_type",
+      "type_annotation"
     ]
   ],
   "precedences": [],

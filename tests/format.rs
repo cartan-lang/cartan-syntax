@@ -26,6 +26,10 @@ fn formats_a_function_expression_inside_an_equation() {
         "scale(gain:Real)=fn (x :Real){gain*x}",
         "scale(gain: Real) = fn(x: Real) { gain * x }",
     );
+    formats(
+        "y={\ng( a:Int , b )=a*b\ng(1,2)\n}",
+        "y = {\n    g(a: Int, b) = a * b\n    g(1, 2)\n}",
+    );
 }
 
 #[test]

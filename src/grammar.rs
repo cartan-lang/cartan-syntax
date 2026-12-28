@@ -194,13 +194,25 @@ fn local() -> Rule {
     seq(vec![
         choice(vec![
             seq(vec![
+                field("name", sym("identifier")),
+                field("parameters", sym("parameter_list")),
+            ]),
+            seq(vec![
                 field("pattern", sym("site_pattern")),
                 cont(":"),
                 field("type", sym("type_annotation")),
             ]),
             field("pattern", sym("bare_list_pattern")),
             seq(vec![
-                field("pattern", sym("_pattern")),
+                field(
+                    "pattern",
+                    choice(vec![
+                        sym("named_pattern"),
+                        sym("list_pattern"),
+                        sym("map_pattern"),
+                        sym("identifier"),
+                    ]),
+                ),
                 optional(seq(vec![cont(":"), field("type", sym("type_annotation"))])),
             ]),
         ]),
@@ -571,6 +583,8 @@ fn build() -> Grammar {
             // A service channel and a local named request or reply
             // share the stated kind until a possible `=`.
             vec!["service_channel".into(), "identifier".into()],
+            // So do a reply and a local function named reply.
+            vec!["service_reply".into(), "identifier".into()],
             // A texture's body is either a braced body or an expression,
             // and the closing paren can share a newline with the caller.
             vec!["texture_expression".into(), "_expression".into()],
@@ -608,15 +622,9 @@ fn build() -> Grammar {
             vec!["fiber_type".into(), "_pattern".into()],
             vec!["fiber_type".into(), "_expression".into()],
             vec!["fiber_type".into(), "_expression".into(), "_pattern".into()],
-            // a brace item and a Map entry open alike — a name, a colon,
-            // a name — and the `=` after the fiber is what tells the
-            // annotated local from the entry
-            vec!["_pattern".into(), "map_entry".into()],
-            vec![
-                "_pattern".into(),
-                "map_sub_pattern".into(),
-                "map_entry".into(),
-            ],
+            // a local function's typed parameter and a call's named
+            // argument open alike, and the `=` after the parens decides
+            vec!["variant_argument".into(), "_pattern".into()],
             // `..e` standing alone in a List or a subscript is the range
             // to and an open axis alike; the open axis's dynamic
             // precedence keeps it
@@ -649,20 +657,14 @@ fn build() -> Grammar {
             vec!["kind_member".into(), "_expression".into()],
             vec!["kind_member".into(), "_expression".into(), "_pattern".into()],
             vec!["kind_member".into(), "map_sub_pattern".into()],
-            // A colon inside a component's braces can introduce a
-            // field of a kind, a pattern or a value.
-            vec!["kind_member".into(), "_pattern".into(), "map_entry".into()],
-            vec![
-                "kind_member".into(),
-                "_pattern".into(),
-                "map_sub_pattern".into(),
-                "map_entry".into(),
-            ],
             // a bar after a braced member's type opens a one-argument
             // signature's absent argument, `f: Int|None -> Int`, or the next
             // member, and the arrow after the alternative, or its absence,
             // is what decides; only one reading survives it
             vec!["member_type".into()],
+            // a bar after a typed local's kind opens its absent
+            // alternative or a braced kind's next member
+            vec!["member_type".into(), "type_annotation".into()],
         ],
         brackets: vec![
             ("(".into(), ")".into()),
@@ -1045,9 +1047,7 @@ fn build() -> Grammar {
                  document name holding that component, exported through a `use`\n\
                  alias as any other document name is, and a field of products\n\
                  binds its component fields. The parenthesized patterns and the\n\
-                 braced one open where no other item does. The constructor form\n\
-                 `Cons(D, S, tau) = U` is written the way a function definition\n\
-                 is, and elaboration tells the two apart by what the head names.\n\
+                 braced one open where no other item does.\n\
                  A bare run, `a, b = t`, is `[a, b] = t` (T:78); it stands first,\n\
                  so `[a, b], c = t` is one run rather than a bracket missing its\n\
                  `=`, and a top-level comma separates no items.",
@@ -1210,7 +1210,6 @@ fn build() -> Grammar {
                     items(choice(vec![
                         sym("private_state"),
                         sym("handle_block"),
-                        sym("function_definition"),
                         sym("local"),
                         sym("service_channel"),
                     ])),
@@ -1517,8 +1516,8 @@ fn build() -> Grammar {
                         .doc("`f(x?, y)` — the argument mark: a postfix `?` says\nthe slot it stands on licenses absence. It rides the postfix chain,\nso a call result marks too — `points(vec(x, y)?)`."),
                     postfix("index_expression", POSTFIX, "target", field("index", sym("subscript"))),
                     postfix("apply_expression", POSTFIX, "head", field("arguments", sym("argument_list")))
-                        .targets(&["call_expression", "parenthesized_expression", "apply_expression"])
-                        .doc("`scale(2.0)(x)` and `(if c { f } else { g })(x)` — an expression that\ngives a function, applied. It stands on a call, on a parenthesized\nexpression and on another application, so applications chain left. The\nargument paren is immediate, as a named call's is, so `(f) (x)` stays two\nvalues. A description in head position is still a constructor,\n`(A | B)(B)`, and a product value is not applied."),
+                        .targets(&["call_expression", "parenthesized_expression", "apply_expression", "index_expression"])
+                        .doc("`scale(2.0)(x)` and `(if c { f } else { g })(x)` — an expression that\ngives a function, applied. It stands on a call, on a parenthesized\nexpression, on an index, as in `t[0](x)`, and on another application, so applications chain left. The\nargument paren is immediate, as a named call's is, so `(f) (x)` stays two\nvalues. A description in head position is still a constructor,\n`(A | B)(B)`, and a product value is not applied."),
                     prefix(
                         "component_expression",
                         OF,
@@ -2146,7 +2145,7 @@ fn build() -> Grammar {
             ),
             def(
                 "local",
-                "A local binds a pattern with `=`. A name can have a stated\nkind, as in `c: Real = 2`.",
+                "A local binds a pattern with `=`. A name can have a stated\nkind, as in `c: Real = 2`. `f(x) = e` defines a function, as at top level.",
                 local(),
             ),
             def(

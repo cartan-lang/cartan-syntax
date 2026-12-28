@@ -892,6 +892,26 @@ impl Reader<'_> {
     }
 
     fn local(&self, node: &Node) -> Result<Local> {
+        // `f(x) = e` is `f = fn(x) { e }`.
+        if let Some(parameters) = node.child("parameters") {
+            shape(node, &["name", "parameters", "value"], &[])?;
+            let name = self.name(field(node, "name")?)?;
+            return Ok(Local {
+                pattern: Pattern {
+                    span: name.span,
+                    kind: PatternKind::Name(name),
+                },
+                annotation: None,
+                value: Expr {
+                    kind: ExprKind::Function {
+                        parameters: self.parameters(parameters)?,
+                        body: Box::new(self.expr(field(node, "value")?)?),
+                    },
+                    span: span(node),
+                },
+                span: span(node),
+            });
+        }
         shape(node, &["pattern", "type", "value"], &[])?;
         Ok(Local {
             pattern: self.typed_pattern(field(node, "pattern")?, node.child("type"))?,

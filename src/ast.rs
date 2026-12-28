@@ -974,6 +974,22 @@ pub struct Local {
     pub span: Span,
 }
 
+impl Local {
+    /// The name `f` where this local is written as the definition
+    /// `f(x) = e`. Its value is then the function, which spans the whole
+    /// local, as no value after an `=` does.
+    pub fn defines(&self) -> Option<&Name> {
+        match (&self.pattern.kind, &self.value.kind) {
+            (PatternKind::Name(name), ExprKind::Function { .. })
+                if self.value.span == self.span =>
+            {
+                Some(name)
+            }
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Comprehension {

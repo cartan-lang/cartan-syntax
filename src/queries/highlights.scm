@@ -22,6 +22,8 @@
 
 (function_definition
   name: (identifier) @function)
+(local
+  name: (identifier) @function)
 (call_expression
   function: (identifier) @function)
 (call_expression

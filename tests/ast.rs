@@ -1267,8 +1267,11 @@ fn a_parenthesized_expression_is_applied_when_arguments_follow_it_at_once() {
         expression("lib::scale(2.0)(x)").kind,
         ExprKind::Apply { .. }
     ));
-    // an indexed value and a product are not applied
-    assert!(ast::parse_document("y = u[0](x)\n").is_err());
+    // an indexed value is applied, and a product is not
+    let ExprKind::Apply { function, .. } = expression("t[0](x)").kind else {
+        panic!()
+    };
+    assert!(matches!(function.kind, ExprKind::Index { .. }));
     assert!(ast::parse_document("y = (a: 1.0)(x)\n").is_err());
 
     // a named call stays a call, and a description in head position stays
@@ -2050,8 +2053,11 @@ fn local_pattern(source: &str) -> Pattern {
 
 #[test]
 fn constructor_component_and_brace_patterns_nest_with_spans() {
-    let source = "{ P(_, (k: a, 0: [b, c]), { rho, vel: (x: v) }) = m\n a }";
-    let pattern = local_pattern(source);
+    let source = "{ [P(_, (k: a, 0: [b, c]), { rho, vel: (x: v) })] = m\n a }";
+    let PatternKind::List(patterns) = local_pattern(source).kind else {
+        panic!();
+    };
+    let pattern = &patterns[0];
     let text = |span: Span| &source[span.start..span.end];
     let PatternKind::Constructor { head, items } = &pattern.kind else {
         panic!("{pattern:?}");
@@ -2090,7 +2096,7 @@ fn constructor_component_and_brace_patterns_nest_with_spans() {
         assert!(ast::parse_document(source).is_ok(), "{source}");
     }
     // An inline description head is outside this subset.
-    let errors = ast::parse_document("x = { (D: Real, E: Real)(d, e) = m\n d }").unwrap_err();
+    let errors = ast::parse_document("x = for (D: Real, E: Real)(d, e) in m { d }").unwrap_err();
     assert!(matches!(
         errors.as_slice(),
         [Error::Form(FormDiagnostic { kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. }, .. })]
@@ -2099,11 +2105,35 @@ fn constructor_component_and_brace_patterns_nest_with_spans() {
 }
 
 #[test]
+fn a_definition_in_a_block_is_the_function_it_names() {
+    // A call with the same head stays the block's result.
+    let source = "{ g(y: Real, [a, b]) = a * y\n g(2.0, p) }";
+    let ExprKind::Body(body) = expression(source).kind else {
+        panic!();
+    };
+    let [BodyItem::Local(local), BodyItem::Result(result)] = body.items.as_slice() else {
+        panic!("{body:?}");
+    };
+    assert_eq!(local.defines().map(|name| name.text.as_str()), Some("g"));
+    let ExprKind::Function { parameters, body } = &local.value.kind else {
+        panic!("{local:?}");
+    };
+    assert_eq!(parameters.len(), 2);
+    assert!(parameters[0].annotation.is_some());
+    assert!(matches!(body.kind, ExprKind::Binary { .. }));
+    let written = "g(y: Real, [a, b]) = a * y";
+    for span in [local.span, local.value.span] {
+        assert_eq!(&source[span.start..span.end], written);
+    }
+    assert!(matches!(result.kind, ExprKind::Call { .. }));
+}
+
+#[test]
 fn only_names_discards_and_positional_tuples_take_a_stated_type() {
     for (source, pattern, written) in [
         ("x = { [a, b]: T = m\n a }", "[a, b]", "T"),
         ("x = { { rho }: S = m\n rho }", "{ rho }", "S"),
-        ("x = { P(a): Q = m\n a }", "P(a)", "Q"),
+        ("f(P(a): Q) = a", "P(a)", "Q"),
         ("f([a, b]: T) = a", "[a, b]", "T"),
     ] {
         let errors = ast::parse_document(source).unwrap_err();

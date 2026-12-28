@@ -229,6 +229,18 @@ const FIXTURES: &[&str] = &[
     "y = match s {\n  elsewhere { 1 }\n  else{ 0 }\n}",
     "x = { y = 2\n y }",
     "x = { [a, b] = p\n a }",
+    // a local function and a call, told apart by the `=` after the parens
+    "x = { g(y) = 2 * y\n g(3) }",
+    "x = { g(y)\n }",
+    "x = { g(a: b)\n }",
+    "x = { g(a: Int, (b, c): P) = a\n h() = 1\n g(h(), p) }",
+    "x = { g(f: (Real, Real) -> Real) = { y = f(1, 2)\n y }\n g(h) }",
+    "x = { c: {a: Real|None} = m\n c }",
+    "x = { c: {ok: Int | retry} = m\n c }",
+    "x = for i in 0..n { g(y) = y + i\n g(1) }",
+    "screen size { g(x) = x, handle e { h(x) = g(x), n <- h(n) }, g(size) }",
+    "service s { g(x) = x, handle m { reply(x) = x\n reply (n) } }",
+    "y = t[0](4)[1](x)",
     "step { u <- u + 1 }",
     "step {}",
     // a step match: arms holding writes, locals and commands
@@ -599,7 +611,7 @@ fn an_absence_alternative_in_braces_is_a_type_and_a_none_entry_a_property() {
 
 #[test]
 fn a_constructor_pattern_names_its_fiber_as_a_type() {
-    let text = "f(p: Pair) = {\n    Pair(a, b) = p\n    a\n}\n";
+    let text = "f(p: Pair) = for Pair(a, b) in p { a }\n";
     assert_eq!(highlighted(text, "Pair(", 4), ["type"]);
 }
 
