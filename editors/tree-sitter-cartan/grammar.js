@@ -84,7 +84,6 @@ module.exports = grammar({
         $.port_declaration,
         $._definition,
         $.step_block,
-        $.run_block,
       ),
 
     _definition: ($) =>
@@ -715,27 +714,6 @@ module.exports = grammar({
     // update whose chosen arm writes or runs a command.
     step_block: ($) => seq("step", field("body", $.step_body)),
 
-    // `run { :zones size(cons) }` — the configuration a document
-    // supplies a run: session commands a fresh or restored run takes
-    // as its defaults. Which commands stand here and what they mean,
-    // a later analysis stage and the session state.
-    run_block: ($) => seq("run", field("body", $.run_body)),
-
-    // A `run` block's braces: commands in source order.
-    run_body: ($) =>
-      seq(
-        "{",
-        repeat(choice(",", $._newline)),
-        optional(
-          seq(
-            $.command,
-            repeat(seq(repeat1(choice(",", $._newline)), $.command)),
-            repeat(choice(",", $._newline)),
-          ),
-        ),
-        "}",
-      ),
-
     // The actions of a step, a handler or a selected arm. Source
     // normalization checks which actions the enclosing block admits.
     // A `match` or `if` here decides an update. A pure `match` or
@@ -753,6 +731,7 @@ module.exports = grammar({
               $.service_reply,
               $.step_match,
               $.step_if,
+              $.zones,
             ),
             repeat(
               seq(
@@ -764,6 +743,7 @@ module.exports = grammar({
                   $.service_reply,
                   $.step_match,
                   $.step_if,
+                  $.zones,
                 ),
               ),
             ),
@@ -772,6 +752,10 @@ module.exports = grammar({
         ),
         "}",
       ),
+
+    // `zones { size(cons) }` in a science step — the work of one update,
+    // read from the State before it.
+    zones: ($) => seq(token("zones"), field("value", $.body)),
 
     // `match advance(u, dt) { ok(v) { u <- v }, retry { cfl <- 0.5 } }`
     // — the match that decides an update. Its scrutinee and arm heads
@@ -828,8 +812,8 @@ module.exports = grammar({
     // `reply x` answers a service request.
     service_reply: ($) => seq(token("reply"), field("value", $._expression)),
 
-    // `:zones size(u)`, `:exit` and `:step while t < 1` — a session
-    // command an arm runs when selected or a `run` block supplies: its
+    // `:exit` and `:step 10 while t < 1` — a session
+    // command an arm runs when selected: its
     // name, the one value it is given and its condition. Which
     // commands stand where and what their arguments mean, a later
     // analysis stage and the session state; the names are ordinary
@@ -1737,6 +1721,7 @@ module.exports = grammar({
         token("window"),
         token("handle"),
         token("every"),
+        token("zones"),
       ),
 
     // the fractional part takes at least one digit, so the dots of

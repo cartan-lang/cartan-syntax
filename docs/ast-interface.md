@@ -56,7 +56,7 @@ The source constructs are:
 
 | Area | Supported source representation |
 | --- | --- |
-| Items | Imports, ordinary and `param` bindings, `state` declarations, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks and `run` blocks; documentation strings on the document and on declarations. |
+| Items | Imports, ordinary and `param` bindings, `state` declarations, fiber declarations, `kind` declarations of structs and braced Sums, function equations, `step` update blocks; documentation strings on the document and on declarations. |
 | Functions | Named equations and `fn` expressions share ordered parameters with patterns and optional value or function-signature annotations. |
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
@@ -116,7 +116,7 @@ an initializer may read is an analysis check.
 A `module` is an `ItemKind::Module` with a name and an ordered list of
 items. The members share the enclosing source text and its byte offsets.
 Modules can nest and contain declarations and selections. Ports and the
-`step`, `run`, `screen` and `terminal` blocks belong to the document.
+`step`, `screen` and `terminal` blocks belong to the document.
 
 `ItemKind::Use` holds one `Use` per selection in written order. A single
 selection and a one-entry `use { … }` block have the same representation.
@@ -555,23 +555,18 @@ Command names are ordinary identifiers. Analysis checks variant coverage,
 whether an arm may both write and run a command, which commands exist,
 argument and condition types, and write targets.
 
-## Run blocks
+## Zones
 
-`run { … }` is `ItemKind::Run(Run { commands, body_span })`, `body_span`
-covering the braces: commands only, in source order, read as a step arm's are,
-so `run { :zones size(cons) }` holds one command given one value. A block with
-no brace after `run` is `Rule::RunBody`. Which commands a `run` block may hold
-and what they mean, analysis and the session state.
+`zones { size(cons) }` in a science step is `Step::zones`, a braced value that
+may stand anywhere in the block, once. A second is `ExtraZones`. An arm and a
+screen hold none. `zones` stays an ordinary name elsewhere.
 
 ```cartan
-run {
-    :zones size(cons)
+step {
+    cons <- advance(cons)
+    zones { size(cons) }
 }
 ```
-
-`run` is a reserved word, as `step` is; a module body holds no `run`
-block, as it holds no `step`. A documentation string before a `run` block is
-`MisplacedDocumentation`, as before a `step`.
 
 ## Structs and Maps
 

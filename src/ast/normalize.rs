@@ -83,8 +83,7 @@ fn declarations(
                         ItemKind::Use(_)
                         | ItemKind::Step(_)
                         | ItemKind::Screen(_)
-                        | ItemKind::Terminal(_)
-                        | ItemKind::Run(_) => errors.push(misplaced(written, Some(item.span))),
+                        | ItemKind::Terminal(_) => errors.push(misplaced(written, Some(item.span))),
                     }
                 }
                 items.push(item);
@@ -134,6 +133,11 @@ fn span(node: &Node) -> Span {
 
 fn children(node: &Node) -> impl Iterator<Item = &Node> {
     node.named_children().filter(|child| !child.extra)
+}
+
+/// The items of a science step that update, which `zones` does not.
+fn work(body: &Node) -> impl Iterator<Item = &Node> {
+    children(body).filter(|item| item.kind != "zones")
 }
 
 /// Refuse a decision inside the decision of a science step.
@@ -625,22 +629,16 @@ impl Reader<'_> {
             "step_block" => {
                 shape(node, &["body"], &[])?;
                 let body = field(node, "body")?;
+                let mut zones = None;
+                for item in children(body).filter(|item| item.kind == "zones") {
+                    shape(item, &["value"], &[])?;
+                    if zones.replace(self.expr(field(item, "value")?)?).is_some() {
+                        return Err(form(item, FormDiagnosticKind::ExtraZones));
+                    }
+                }
                 ItemKind::Step(Step {
                     body: self.step_body(body)?,
-                    body_span: span(body),
-                })
-            }
-            "run_block" => {
-                shape(node, &["body"], &[])?;
-                let body = field(node, "body")?;
-                let commands = children(body)
-                    .map(|item| match item.kind.as_str() {
-                        "command" => self.command(item),
-                        _ => Err(unsupported(item)),
-                    })
-                    .collect::<Result<_>>()?;
-                ItemKind::Run(Run {
-                    commands,
+                    zones,
                     body_span: span(body),
                 })
             }
@@ -770,13 +768,13 @@ impl Reader<'_> {
         if body.kind != "step_body" {
             return Err(unsupported(body));
         }
-        let items: Vec<&Node> = children(body).collect();
+        let items: Vec<&Node> = work(body).collect();
         let decides = |item: &&Node| matches!(item.kind.as_str(), "step_match" | "step_if");
         let Some(position) = items.iter().position(decides) else {
             if let Some(command) = items.iter().find(|item| item.kind == "command") {
                 return Err(unsupported(command));
             }
-            return self.step_actions(body).map(StepBody::Actions);
+            return self.actions(work(body)).map(StepBody::Actions);
         };
         if let Some(after) = items.get(position + 1) {
             return Err(unsupported(after));
@@ -975,8 +973,12 @@ impl Reader<'_> {
         if node.kind != "step_body" {
             return Err(unsupported(node));
         }
+        self.actions(children(node))
+    }
+
+    fn actions<'n>(&self, items: impl Iterator<Item = &'n Node>) -> Result<Vec<StepAction>> {
         let mut actions = Vec::new();
-        let mut below = children(node).peekable();
+        let mut below = items.peekable();
         while let Some(item) = below.next() {
             actions.push(match item.kind.as_str() {
                 "local" => StepAction::Local(self.local(item, &mut below)?),

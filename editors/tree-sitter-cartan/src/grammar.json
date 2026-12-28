@@ -85,10 +85,6 @@
         {
           "type": "SYMBOL",
           "name": "step_block"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "run_block"
         }
       ]
     },
@@ -2795,113 +2791,6 @@
         }
       ]
     },
-    "run_block": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "run"
-        },
-        {
-          "type": "FIELD",
-          "name": "body",
-          "content": {
-            "type": "SYMBOL",
-            "name": "run_body"
-          }
-        }
-      ]
-    },
-    "run_body": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "{"
-        },
-        {
-          "type": "REPEAT",
-          "content": {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "STRING",
-                "value": ","
-              },
-              {
-                "type": "SYMBOL",
-                "name": "_newline"
-              }
-            ]
-          }
-        },
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SEQ",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "command"
-                },
-                {
-                  "type": "REPEAT",
-                  "content": {
-                    "type": "SEQ",
-                    "members": [
-                      {
-                        "type": "REPEAT1",
-                        "content": {
-                          "type": "CHOICE",
-                          "members": [
-                            {
-                              "type": "STRING",
-                              "value": ","
-                            },
-                            {
-                              "type": "SYMBOL",
-                              "name": "_newline"
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "type": "SYMBOL",
-                        "name": "command"
-                      }
-                    ]
-                  }
-                },
-                {
-                  "type": "REPEAT",
-                  "content": {
-                    "type": "CHOICE",
-                    "members": [
-                      {
-                        "type": "STRING",
-                        "value": ","
-                      },
-                      {
-                        "type": "SYMBOL",
-                        "name": "_newline"
-                      }
-                    ]
-                  }
-                }
-              ]
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
-        },
-        {
-          "type": "STRING",
-          "value": "}"
-        }
-      ]
-    },
     "step_body": {
       "type": "SEQ",
       "members": [
@@ -2957,6 +2846,10 @@
                     {
                       "type": "SYMBOL",
                       "name": "step_if"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "zones"
                     }
                   ]
                 },
@@ -3007,6 +2900,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "step_if"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "zones"
                           }
                         ]
                       }
@@ -3039,6 +2936,26 @@
         {
           "type": "STRING",
           "value": "}"
+        }
+      ]
+    },
+    "zones": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "zones"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "body"
+          }
         }
       ]
     },
@@ -6769,6 +6686,13 @@
           "content": {
             "type": "STRING",
             "value": "every"
+          }
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "zones"
           }
         }
       ]

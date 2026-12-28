@@ -146,7 +146,7 @@ pub enum Rule {
     ModuleName,
     /// A module with no opening brace.
     ModuleBrace,
-    /// A module body holding a port or an update or run block.
+    /// A module body holding a port or an update block.
     ModuleItem,
     /// A port with no `=` and initial value.
     PortValue,
@@ -170,8 +170,6 @@ pub enum Rule {
     AnnotationAlternative,
     /// An update block with no braced writes.
     UpdateBody,
-    /// A `run` block with no braces after its keyword.
-    RunBody,
     /// A conditional's branch with no braced body after its condition or
     /// its `else`.
     IfBody,
@@ -219,7 +217,6 @@ impl Rule {
         Rule::FunctionBody,
         Rule::AnnotationAlternative,
         Rule::UpdateBody,
-        Rule::RunBody,
         Rule::IfBody,
         Rule::PrimedCall,
         Rule::FoldSeed,

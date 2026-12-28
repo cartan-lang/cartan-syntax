@@ -67,7 +67,6 @@ pub enum ItemKind {
     Step(Step),
     Screen(Screen),
     Terminal(Terminal),
-    Run(Run),
 }
 
 impl Item {
@@ -84,7 +83,7 @@ impl Item {
             Sum(sum) | SumKind(sum) => &sum.name,
             Struct(shape) => &shape.name,
             Protocol(protocol) => &protocol.name,
-            Use(_) | Step(_) | Screen(_) | Terminal(_) | Run(_) => return Vec::new(),
+            Use(_) | Step(_) | Screen(_) | Terminal(_) => return Vec::new(),
         }]
     }
 }
@@ -398,6 +397,8 @@ pub struct ScreenStep {
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Step {
     pub body: StepBody,
+    /// The value in `zones { … }`, the work that one update counts.
+    pub zones: Option<Expr>,
     pub body_span: Span,
 }
 
@@ -496,9 +497,9 @@ pub enum StepAction {
     If(Box<StepIf>),
 }
 
-/// A command in a step, a handler or a `run` block, with an optional
+/// A command in a step or a handler, with an optional
 /// argument and condition, as in `:step 10 while t < 1`. The span runs
-/// from the colon through the last token in `:exit` or `:zones size(u)`.
+/// from the colon through the last token.
 /// Analysis and the session determine its meaning.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -507,15 +508,6 @@ pub struct Command {
     pub argument: Option<Expr>,
     pub condition: Option<Expr>,
     pub span: Span,
-}
-
-/// `run { … }`: the session commands a run takes as its defaults, in source
-/// order. `body_span` covers the braces.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct Run {
-    pub commands: Vec<Command>,
-    pub body_span: Span,
 }
 
 /// `u <- e`: a write names a whole State.
@@ -1071,6 +1063,8 @@ pub enum FormDiagnosticKind {
     /// The `if` of a science step has no final `else`, so an update could
     /// select no branch. The span is the `if`.
     StepElse,
+    /// A second `zones` in one step.
+    ExtraZones,
     /// A second `else` arm in one `match`; the span is the second arm and
     /// `first_span` the first.
     DuplicateElseArm {

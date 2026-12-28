@@ -260,9 +260,9 @@ const FIXTURES: &[&str] = &[
     "step { if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else { u <- advance(u) } }",
     "step {\n  dt = cfl * 2\n  if done(u) {\n    :exit\n  }\n  else if f(u) { u <- 1 }\n  else {\n    w = advance(u, dt)\n    u <- w\n  }\n}",
     "step { if c { u <- if d { 1 } else { 2 } } else { :exit } }",
-    "run { :zones size(cons) }",
+    "step { u <- 1, zones { size(cons) } }",
     "state cons: Array<Real, 1> = {\n  m = 2 * n\n  for i in 0..m { 0.0 }\n}",
-    "run {\n  :zones size(cons) + 1\n  :zones off\n}",
+    "step {\n  zones = 1\n  zones {\n    n = size(cons)\n    n + zones\n  }\n}",
     "step { match o { a { :zones size(u)\n :exit }, b { :zones 1 } } }",
     "y = require(n > 0, \"positive\")",
     // newlines: a separator where an item may end, whitespace where a

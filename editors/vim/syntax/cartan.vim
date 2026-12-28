@@ -11,7 +11,7 @@ if exists("b:current_syntax")
   finish
 endif
 
-syn keyword cartanKeyword and but each else fiber fn for if in kind match module not of or param protocol reduce run state step use while
+syn keyword cartanKeyword and but each else fiber fn for if in kind match module not of or param protocol reduce state step use while
 syn keyword cartanConstant false none true
 
 syn match cartanOperator ,\v\.\.\=|\!\=|\-\>|\.\.|\/\/|\:\:|\<\-|\<\=|\<\>|\=\=|\=\>|\>\=|\?\?|\#|\*|\+|\-|\/|\:|\;|\<|\=|\>|\?|\@|\^|\|,

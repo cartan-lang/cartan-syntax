@@ -6504,37 +6504,6 @@
     }
   },
   {
-    "type": "run_block",
-    "named": true,
-    "fields": {
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "run_body",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "run_body",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "command",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "screen_block",
     "named": true,
     "fields": {
@@ -7486,10 +7455,6 @@
           "named": true
         },
         {
-          "type": "run_block",
-          "named": true
-        },
-        {
           "type": "screen_block",
           "named": true
         },
@@ -7652,6 +7617,10 @@
         },
         {
           "type": "write",
+          "named": true
+        },
+        {
+          "type": "zones",
           "named": true
         }
       ]
@@ -9080,6 +9049,22 @@
     }
   },
   {
+    "type": "zones",
+    "named": true,
+    "fields": {
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "body",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "!=",
     "named": false
   },
@@ -9361,10 +9346,6 @@
     "named": false
   },
   {
-    "type": "run",
-    "named": false
-  },
-  {
     "type": "screen",
     "named": false
   },
@@ -9410,6 +9391,10 @@
   },
   {
     "type": "with",
+    "named": false
+  },
+  {
+    "type": "zones",
     "named": false
   },
   {

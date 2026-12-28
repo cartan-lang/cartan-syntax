@@ -674,7 +674,6 @@ fn build() -> Grammar {
                     sym("port_declaration"),
                     sym("_definition"),
                     sym("step_block"),
-                    sym("run_block"),
                 ]),
             ),
             def(
@@ -747,7 +746,7 @@ fn build() -> Grammar {
                     expecting("{", Stated::ModuleBrace.label()),
                     items(seq(vec![
                         refusing(
-                            choice(vec![PARAM.into(), "state".into(), "step".into(), "run".into()]),
+                            choice(vec![PARAM.into(), "state".into(), "step".into()]),
                             Stated::ModuleItem.label(),
                         ),
                         sym("_definition"),
@@ -1233,23 +1232,6 @@ fn build() -> Grammar {
                 ]),
             ),
             def(
-                "run_block",
-                "`run { :zones size(cons) }` — the configuration a document\n\
-                 supplies a run: session commands a fresh or restored run takes\n\
-                 as its defaults. Which commands stand here and what they mean,\n\
-                 a later analysis stage and the session state.",
-                seq(vec![
-                    "run".into(),
-                    nl(),
-                    expecting(field("body", sym("run_body")), Stated::RunBody.label()),
-                ]),
-            ),
-            def(
-                "run_body",
-                "A `run` block's braces: commands in source order.",
-                seq(vec!["{".into(), items(sym("command")), "}".into()]),
-            ),
-            def(
                 "step_body",
                 "The actions of a step, a handler or a selected arm. Source\n\
                  normalization checks which actions the enclosing block admits.\n\
@@ -1264,9 +1246,16 @@ fn build() -> Grammar {
                         sym("service_reply"),
                         sym("step_match"),
                         sym("step_if"),
+                        sym("zones"),
                     ])),
                     "}".into(),
                 ]),
+            ),
+            def(
+                "zones",
+                "`zones { size(cons) }` in a science step — the work of one update,\n\
+                 read from the State before it.",
+                seq(vec![contextual("zones"), field("value", sym("body"))]),
             ),
             def(
                 "step_match",
@@ -1336,8 +1325,8 @@ fn build() -> Grammar {
             ),
             def(
                 "command",
-                "`:zones size(u)`, `:exit` and `:step while t < 1` — a session\n\
-                 command an arm runs when selected or a `run` block supplies: its\n\
+                "`:exit` and `:step 10 while t < 1` — a session\n\
+                 command an arm runs when selected: its\n\
                  name, the one value it is given and its condition. Which\n\
                  commands stand where and what their arguments mean, a later\n\
                  analysis stage and the session state; the names are ordinary\n\
@@ -2087,6 +2076,7 @@ fn build() -> Grammar {
                     token(Rule::from("window")),
                     token(Rule::from("handle")),
                     token(Rule::from("every")),
+                    token(Rule::from("zones")),
                 ]),
             ),
             def(

@@ -54,7 +54,6 @@ static const char *const KEYWORDS[] = {
   "param",
   "protocol",
   "reduce",
-  "run",
   "state",
   "step",
   "true",
@@ -355,7 +354,7 @@ static bool begins_expression(Next next) {
     case 14:
     case 15:
     case 20:
-    case 24:
+    case 23:
       return true;
     case 0:
       return true;

@@ -4692,55 +4692,40 @@ fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     }
 }
 
+/// `zones` stands once anywhere in a science step, apart from what updates.
 #[test]
-fn a_run_block_keeps_its_commands_in_order() {
-    let source = "run {\n    :zones size(cons)\n    :zones off\n}\n";
-    let parsed = document(source);
-    let [Item {
-        kind: ItemKind::Run(run),
-        ..
-    }] = parsed.items.as_slice()
-    else {
-        panic!("{:?}", parsed.items)
-    };
-    assert!(spelled(source, run.body_span).starts_with('{'));
-    let [first, second] = run.commands.as_slice() else {
-        panic!("{:?}", run.commands)
-    };
-    assert_eq!(first.name.text, "zones");
-    assert!(matches!(
-        &first.argument,
-        Some(value) if spelled(source, value.span) == "size(cons)"
-    ));
-    assert!(matches!(
-        &second.argument,
-        Some(Expr { kind: ExprKind::Name(name), .. }) if name.text == "off"
-    ));
-    let parsed = document("run {}");
-    assert!(matches!(&parsed.items[0].kind, ItemKind::Run(run) if run.commands.is_empty()));
-}
-
-#[test]
-fn a_run_block_refuses_what_it_does_not_hold() {
-    for source in ["run { u <- 1 }", "run { x = 1 }", "run = 3", "run(x) = x"] {
-        let errors = ast::parse_document(source).unwrap_err();
-        assert!(
-            matches!(errors.as_slice(), [Error::Grammar(_), ..]),
-            "{source:?}: {errors:?}"
-        );
+fn a_step_states_its_zones_once() {
+    for source in [
+        "step { u <- f(u), zones { size(u) } }",
+        "step { zones { size(u) }\n v = f(u)\n u <- v }",
+        "step { v = f(u)\n zones { size(u) }\n if v > 0 { u <- v } else { :exit } }",
+        "step { match f(u) { A { u <- 1 }, B { :exit } }\n zones { size(u) } }",
+        "step { zones = 2\n u <- zones\n zones { size(u) } }",
+    ] {
+        let parsed = document(source);
+        let ItemKind::Step(step) = &parsed.items[0].kind else {
+            panic!("{source}")
+        };
+        let zones = step.zones.as_ref().expect(source);
+        assert_eq!(spelled(source, zones.span), "{ size(u) }");
     }
-    // documentation stands before a declaration, not a block
-    let errors = ast::parse_document("x = 1\n\"\"\"Run it.\"\"\"\nrun {}").unwrap_err();
-    assert!(
-        matches!(
-            errors.as_slice(),
-            [Error::Form(FormDiagnostic {
-                kind: FormDiagnosticKind::MisplacedDocumentation { .. },
-                ..
-            })]
-        ),
-        "{errors:?}"
+    let kind = |source: &str| match ast::parse_document(source).unwrap_err().as_slice() {
+        [Error::Form(diagnostic)] => diagnostic.kind.clone(),
+        errors => panic!("{source}: {errors:?}"),
+    };
+    assert_eq!(
+        kind("step { zones { 1 }, u <- 1, zones { 2 } }"),
+        FormDiagnosticKind::ExtraZones
     );
+    for source in [
+        "step { if c { u <- 1, zones { 1 } } else { :exit } }",
+        "screen s { state a = 1\n step every 1 { a <- 2, zones { 1 } }\n a }",
+    ] {
+        assert!(matches!(
+            kind(source),
+            FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "zones"
+        ));
+    }
 }
 
 /// A command is given one value or nothing; which commands take which,

@@ -171,8 +171,8 @@ fn a_step_match_keeps_its_arms_commands_and_lines() {
     let scalar = "step {\n    match advance(n, cfl) {\n        ok(value) {\n            n <- value\n            stamp <- n\n        }\n        retry {\n            cfl <- 1\n        }\n    }\n}\n";
     formats(scalar, scalar);
     formats(
-        "step{match o{ok (v){n<-v},retry{:zones size(u)+1\n:exit}}}",
-        "step { match o { ok(v) { n <- v }, retry { :zones size(u) + 1\n    :exit } } }",
+        "step{zones{size( u )}\nmatch o{ok (v){n<-v},retry{:zones size(u)+1\n:exit}}}",
+        "step { zones { size(u) }\n    match o { ok(v) { n <- v }, retry { :zones size(u) + 1\n        :exit } } }",
     );
     formats(
         "step {\ndt=cfl*2\nmatch f(u,dt){\nok({x:p}){u<-p}\nelse {:exit}\n}\n}",
@@ -192,18 +192,6 @@ fn a_step_if_keeps_its_branches_and_its_else_lines() {
     formats(
         "step {\n  dt=cfl*2\n  if done(u) { :exit }\n      else if stalled(u,dt) { cfl<-0.5 }\n  else {\nw=advance(u,dt)\nu<-w\n}\n}\n",
         "step {\n    dt = cfl * 2\n    if done(u) { :exit }\n    else if stalled(u, dt) { cfl <- 0.5 }\n    else {\n        w = advance(u, dt)\n        u <- w\n    }\n}\n",
-    );
-}
-
-#[test]
-fn a_run_block_formats_as_a_step_block_does() {
-    formats(
-        "run{\n:zones size(cons)\n}\n",
-        "run {\n    :zones size(cons)\n}\n",
-    );
-    formats(
-        "run{:zones   size( cons )+1}",
-        "run { :zones size(cons) + 1 }",
     );
 }
 

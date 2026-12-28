@@ -347,12 +347,7 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
     assert_spans(&tree);
 
     // A module can select science definitions but cannot start its own run.
-    for block in [
-        "state u = 1",
-        "param q = 1",
-        "step { u <- 1 }",
-        "run { :zones 1 }",
-    ] {
+    for block in ["state u = 1", "param q = 1", "step { u <- 1 }"] {
         let tree = parse_document(&format!("module a {{ {block} }}"));
         assert!(
             matches!(
@@ -370,23 +365,6 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
             tree.diagnostics
         );
     }
-    let tree = parse_document("run :zones 1");
-    let [diagnostic, ..] = tree.diagnostics.as_slice() else {
-        panic!("{:?}", tree.diagnostics);
-    };
-    assert!(
-        matches!(
-            diagnostic.kind,
-            DiagnosticKind::Stated {
-                rule: Rule::RunBody,
-                refused: false,
-                ..
-            }
-        ),
-        "{diagnostic:?}"
-    );
-    assert_spans(&tree);
-
     let tree = parse_document("param n =");
     assert!(tree.has_errors());
     assert!(tree.diagnostics[0].incomplete);

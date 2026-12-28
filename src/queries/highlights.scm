@@ -47,7 +47,7 @@
   variant: (identifier) @variant)
 (step_arm
   variant: (identifier) @variant)
-; a step arm's or a run block's command
+; a step arm's command
 (command
   name: (identifier) @function)
 (command
@@ -86,6 +86,8 @@
   "reply" @keyword)
 (screen_window
   "window" @keyword)
+(zones
+  "zones" @keyword)
 (screen_block
   "screen" @keyword)
 (terminal_block
