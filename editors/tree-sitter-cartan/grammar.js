@@ -51,25 +51,21 @@ module.exports = grammar({
     [$._expression, $._pattern],
     [$._expression, $.map_sub_pattern],
     [$._expression, $._pattern, $.map_sub_pattern],
-    [$.parameter, $.constructor_pattern],
     [$._expression, $.component_key],
     [$._expression, $.component_key, $.position_pair],
-    [$.fiber_type, $._pattern],
     [$.fiber_type, $._expression],
-    [$.fiber_type, $._expression, $._pattern],
+    [$._pattern, $.map_entry],
+    [$._pattern, $.map_sub_pattern, $.map_entry],
+    [$.kind_member, $._pattern, $.map_entry],
     [$.variant_argument, $._pattern],
     [$.range_to, $.open_range],
     [$.fiber_type, $.signature_type],
     [$.variant, $.fiber_type],
     [$.variant, $._expression],
     [$.variant, $.fiber_type, $._expression],
-    [$.kind_member, $._expression, $._pattern, $.map_sub_pattern],
-    [$.kind_member, $._expression, $.map_sub_pattern],
     [$.kind_member, $._expression],
     [$.kind_member, $._expression, $._pattern],
-    [$.kind_member, $.map_sub_pattern],
     [$.member_type],
-    [$.member_type, $.type_annotation],
   ],
 
   rules: {
@@ -485,12 +481,10 @@ module.exports = grammar({
         field("value", $._expression),
       ),
 
-    // `(D: D) = U`, `[i, j] = s` and `{ rho, vel } = m` — a top-level
+    // `[i, j] = s` and `{ rho, vel }: P = m` — a top-level
     // pattern item: each name the pattern binds is a
     // document name holding that component, exported through a `use`
-    // alias as any other document name is, and a field of products
-    // binds its component fields. The parenthesized patterns and the
-    // braced one open where no other item does.
+    // alias as any other document name is.
     // A bare run, `a, b = t`, is `[a, b] = t` (T:78); it stands first,
     // so `[a, b], c = t` is one run rather than a bracket missing its
     // `=`, and a top-level comma separates no items.
@@ -498,13 +492,9 @@ module.exports = grammar({
       seq(
         field(
           "pattern",
-          choice(
-            $.bare_list_pattern,
-            $.named_pattern,
-            $.list_pattern,
-            $.map_pattern,
-          ),
+          choice($.bare_list_pattern, $.list_pattern, $.map_pattern),
         ),
+        optional(seq(":", field("type", $.type_annotation))),
         "=",
         field("value", $._expression),
       ),
@@ -538,26 +528,17 @@ module.exports = grammar({
         ")",
       ),
 
-    // `xr: Interval`, `at: Real|None`, `Cons(d, s, _)` — a parameter
-    // binds a pattern and states an optional type, which stands on the
-    // whole slot. That `None` is the one alternative an annotation
-    // takes, a later analysis stage states. A positional tuple stands
-    // only with the fiber it reads stated after it,
-    // `(rho, _, pre): Primitive`.
+    // `xr: Interval`, `at: Real|None`, `{ rho, pre }: Primitive` — a
+    // parameter binds a pattern and states an optional type, which
+    // stands on the whole slot. That `None` is the one alternative an
+    // annotation takes, a later analysis stage states.
     parameter: ($) =>
-      choice(
-        seq(
-          field("name", $.site_pattern),
-          ":",
-          field("type", $.type_annotation),
-        ),
-        seq(
-          field("name", $._pattern),
-          optional(
-            seq(
-              choice(token.immediate(":"), ":"),
-              field("type", $.type_annotation),
-            ),
+      seq(
+        field("name", $._pattern),
+        optional(
+          seq(
+            choice(token.immediate(":"), ":"),
+            field("type", $.type_annotation),
           ),
         ),
       ),
@@ -1447,10 +1428,9 @@ module.exports = grammar({
     // by an ordinary braced body with locals and one result.
     match_arm: ($) => seq($._match_arm_head, field("body", $.body)),
 
-    // `A(x)`, `B(X: x, Y: y)`, `Unit` or `(x: Real)` — the head
+    // `A(x)`, `B({ x, y })`, `Unit` or `(x: Real)` — the head
     // of an expression or step match arm. A named head gives the
-    // variant name and an optional payload pattern. `B(X: x, Y: y)`
-    // is shorthand for `B((X: x, Y: y))`. A payload-kind head gives
+    // variant name and an optional payload pattern. A payload-kind head gives
     // an ordinary kind annotation on a name or `_` for the whole
     // payload. A bare variant is selected by name or covered by
     // `else`. Elaboration checks each head against the Sum.
@@ -1458,23 +1438,7 @@ module.exports = grammar({
       choice(
         seq(
           field("variant", $.identifier),
-          optional(
-            seq(
-              "(",
-              choice(
-                seq(
-                  repeat(choice(",", $._newline)),
-                  $.named_sub_pattern,
-                  repeat(
-                    seq(repeat1(choice(",", $._newline)), $.named_sub_pattern),
-                  ),
-                  repeat(choice(",", $._newline)),
-                ),
-                field("pattern", $._pattern),
-              ),
-              ")",
-            ),
-          ),
+          optional(seq("(", field("pattern", $._pattern), ")")),
         ),
         seq(
           "(",
@@ -1530,7 +1494,7 @@ module.exports = grammar({
     // name takes the element whole, a bracket destructures — the site of
     // a box one name per axis, or a lockstep's collections one pattern
     // apiece, which a later analysis stage tells apart by the collection — and a
-    // constructor pattern reads components. Two or more patterns written
+    // brace reads parts by name. Two or more patterns written
     // with commas and no bracket are the bracket's pattern
     // (`bare_list_pattern`): `for i, j in [.., ..]` is `for [i, j] in`.
     binder_list: ($) => choice($.bare_list_pattern, $._pattern),
@@ -1538,24 +1502,11 @@ module.exports = grammar({
     // A pattern — what stands wherever a name is bound: a
     // local, a `for` binder, a parameter and a
     // top-level item. A name binds the value whole, `_` binds nothing,
-    // `[i, j]` reads a static list's positions,
-    // `Cons(d, s, tau)` reads a declared product's components in the
-    // declared order, `(at: p)` reads components by name
-    // , and `{ rho, vel }` reads a Map's entries by
-    // key. Every sub-pattern position takes any pattern, so the form
-    // nests. The named parens begin the way an expression does, and
-    // the token after the first name decides; the braced form begins
-    // the way a Map literal does, and the `=` after it decides. A
-    // positional tuple, `(rho, _, pre)`, stands only at a parameter or
-    // a local stating the fiber it reads.
-    _pattern: ($) =>
-      choice(
-        $.constructor_pattern,
-        $.named_pattern,
-        $.list_pattern,
-        $.map_pattern,
-        $.identifier,
-      ),
+    // `[i, j]` reads positions, and `{ rho, vel }` reads parts by
+    // name. Every sub-pattern position takes any pattern, so the form
+    // nests. The braced form begins the way a Map literal does, and
+    // the `=` after it decides.
+    _pattern: ($) => choice($.list_pattern, $.map_pattern, $.identifier),
 
     // `[i, j]`, `[[i, j], t]` — a static list destructured, one
     // sub-pattern per position: the List literal read
@@ -1586,65 +1537,11 @@ module.exports = grammar({
     bare_list_pattern: ($) =>
       prec.dynamic(1, seq($._pattern, repeat1(seq(",", $._pattern)))),
 
-    // `Cons(d, vec(sx, sy), _)` — the components of `vec` or of a
-    // declared product fiber, positional in the declared order, one
-    // sub-pattern each. It mirrors the constructor literal
-    // , and the arity is checked against the
-    // declaration at elaboration. A fiber description heads it too,
-    // `(D: Real, E: Real)(D, E) = u`, which states the fiber the
-    // value takes and reads its components. The paren
-    // follows the head immediately, as the constructor literal's does.
-    constructor_pattern: ($) =>
-      choice(
-        seq(
-          field("head", $.identifier),
-          token.immediate("("),
-          repeat(choice(",", $._newline)),
-          $._pattern,
-          repeat(seq(repeat1(choice(",", $._newline)), $._pattern)),
-          repeat(choice(",", $._newline)),
-          ")",
-        ),
-        prec.dynamic(
-          2,
-          seq(
-            field("described", $.described_head),
-            token.immediate("("),
-            repeat(choice(",", $._newline)),
-            $._pattern,
-            repeat(seq(repeat1(choice(",", $._newline)), $._pattern)),
-            repeat(choice(",", $._newline)),
-            ")",
-          ),
-        ),
-      ),
-
-    // `(mass: m, energy: e)` and `(0: x, 2: z)` select components
-    // by name or position in any order.
-    named_pattern: ($) =>
-      seq(
-        "(",
-        repeat(choice(",", $._newline)),
-        $.named_sub_pattern,
-        repeat(seq(repeat1(choice(",", $._newline)), $.named_sub_pattern)),
-        repeat(choice(",", $._newline)),
-        ")",
-      ),
-
-    named_sub_pattern: ($) =>
-      seq(
-        field("name", choice($.identifier, $.number)),
-        ":",
-        field("pattern", $._pattern),
-      ),
-
-    // `{ rho, vel }`, `{ rho: r }`, `{ pos: (x, y) }` — a Map's entries
-    // by key: the Map literal read backwards, with the binder
+    // `{ rho, vel }`, `{ rho: r }`, `{ pos: [x, y] }` — parts by
+    // name: the Map literal read backwards, with the binder
     // where the literal puts the value. A bare name is the key and the
-    // binder at once, renaming puts a sub-pattern after the colon as a
-    // named-parens pattern does, and the sub-pattern nests. A key
-    // stands twice refuses, and each key is the subscript that reads
-    // it.
+    // binder at once, a sub-pattern after the colon renames, and the
+    // sub-pattern nests. A key that stands twice refuses.
     map_pattern: ($) =>
       seq(
         "{",
@@ -1659,20 +1556,6 @@ module.exports = grammar({
       choice(
         seq(field("key", $.identifier), ":", field("pattern", $._pattern)),
         field("key", $.identifier),
-      ),
-
-    // `(rho, _, pre): Primitive` — a positional tuple, one sub-pattern
-    // per component of the fiber the binding site states after it, in
-    // declared order, a nested tuple reading a
-    // component's own components, `(d, (sx, _), _): Cons`. A site is a
-    // static list and destructures with a bracket, `[i, j]`
-    // .
-    site_pattern: ($) =>
-      seq(
-        "(",
-        choice($.site_pattern, $._pattern),
-        repeat(seq(",", choice($.site_pattern, $._pattern))),
-        ")",
       ),
 
     // The key of a component read: a name for a
@@ -1821,22 +1704,9 @@ module.exports = grammar({
             field("name", $.identifier),
             field("parameters", $.parameter_list),
           ),
-          seq(
-            field("pattern", $.site_pattern),
-            ":",
-            field("type", $.type_annotation),
-          ),
           field("pattern", $.bare_list_pattern),
           seq(
-            field(
-              "pattern",
-              choice(
-                $.named_pattern,
-                $.list_pattern,
-                $.map_pattern,
-                $.identifier,
-              ),
-            ),
+            field("pattern", $._pattern),
             optional(seq(":", field("type", $.type_annotation))),
           ),
         ),

@@ -189,7 +189,7 @@ const FIXTURES: &[&str] = &[
     "h(k: (Real, Real) -> Real) = k(1, 2)",
     "scale(gain: Real) = fn(x: Real) { gain * x }",
     "main = apply(fn(x) { y = x + 1\n y }, 3)",
-    "main = fn\n(f: Real -> Real, (a, b): Pair)\n{ f(a) }",
+    "main = fn\n(f: Real -> Real, {a, b: [c, _]}: Pair)\n{ f(a) }",
     "fnx(x) = x",
     "\"\"\"A document.\"\"\"",
     "x = if a { 1 } else { 2 }",
@@ -229,11 +229,16 @@ const FIXTURES: &[&str] = &[
     "y = match s {\n  elsewhere { 1 }\n  else{ 0 }\n}",
     "x = { y = 2\n y }",
     "x = { [a, b] = p\n a }",
+    "{ rho, pre: p }: Prim = w",
+    "[a, b]: [Int, Int] = t",
+    "x = { { rho, pre: p }: Prim = w\n rho }",
+    "x = { [a, { b }]: T = w\n a }",
+    "x = { { rho: Prim, pre: p }\n }",
     // a local function and a call, told apart by the `=` after the parens
     "x = { g(y) = 2 * y\n g(3) }",
     "x = { g(y)\n }",
     "x = { g(a: b)\n }",
-    "x = { g(a: Int, (b, c): P) = a\n h() = 1\n g(h(), p) }",
+    "x = { g(a: Int, {b, c}: P) = a\n h() = 1\n g(h(), p) }",
     "x = { g(f: (Real, Real) -> Real) = { y = f(1, 2)\n y }\n g(h) }",
     "x = { c: {a: Real|None} = m\n c }",
     "x = { c: {ok: Int | retry} = m\n c }",
@@ -248,7 +253,7 @@ const FIXTURES: &[&str] = &[
     "step { match advance(u, d) { success(next) { u <- next }, retry { :exit } } }",
     "step {\n  dt = cfl * 2\n  match f(u, dt) {\n    ok(v) {\n      w = v + 1\n      u <- w\n    }\n    else { :exit }\n  }\n}",
     "step {\n  match s {\n    ok { u <- 1 }\n    else{ :exit }\n  }\n}",
-    "step { match o { a(x: p, y: q) { u <- p }, b { c <- -1\n :exit } } }",
+    "step { match o { a({x: p, y}) { u <- p }, b { c <- -1\n :exit } } }",
     "step { match s { (v: Real) { u <- v }, (_: None) { :exit }, unit { :exit } } }",
     "step { u <- match o { a(x) { x }, b { 0 } } }",
     "step { if done(u) { :exit } else if stalled(u) { cfl <- 0.5 } else { u <- advance(u) } }",
@@ -607,12 +612,6 @@ fn an_absence_alternative_in_braces_is_a_type_and_a_none_entry_a_property() {
     // a one-argument signature's absent argument is a type's
     let signature = "protocol P = {f: Int|None -> Int}\n";
     assert_eq!(highlighted(signature, "None", 4), ["type"]);
-}
-
-#[test]
-fn a_constructor_pattern_names_its_fiber_as_a_type() {
-    let text = "f(p: Pair) = for Pair(a, b) in p { a }\n";
-    assert_eq!(highlighted(text, "Pair(", 4), ["type"]);
 }
 
 #[test]

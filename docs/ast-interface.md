@@ -60,7 +60,7 @@ The source constructs are:
 | Functions | Named equations and `fn` expressions share ordered parameters with patterns and optional value or function-signature annotations. |
 | Fibers | Name and ordered named components with annotations; field kinds determine algebra, in the compiler. |
 | Annotations | Local or qualified named types, generic applications, inline struct, braced Sum, product and sum types and fixed positional tuple annotations, preserving names and numeric arguments such as `Array<Primitive, 1>` without interpreting rank. |
-| Patterns | Name, wildcard, list, positional site pattern with its enclosing annotation retained, constructor, named components and brace entries, all nesting. |
+| Patterns | Name, wildcard, list and brace entries, nesting. A pattern at a binding, a local or a parameter can state a type. |
 | Expressions | Literal number/boolean/string, tagged template, local/qualified name, unary/binary operation, conditional, local/qualified call, indexing, `of` component read, product value, `but` update, `none`, presence default `??`, absence mark `?`, list, named map, map join, merge, applied expression, range, `periodic`, body, `for` and value-producing `each` comprehensions, and `reduce`. |
 | Value body | Locals and exactly one result in source order. The result can appear anywhere in the body. |
 | Screen | `ItemKind::Screen` retains a size pattern, an optional clock name, ordered private declarations, locals, an optional handler and an optional step, followed by one result expression. |
@@ -440,9 +440,7 @@ checks.
 expression and step matches use `MatchArmHead`:
 
 - `Named { variant, payload }` keeps the written variant and optional pattern.
-  `Unit` has no payload pattern. `B(X: x, Y: y)` carries the same
-  `PatternKind::Components` payload as `B((X: x, Y: y))`, spanning the
-  components without the outer parentheses.
+  `Unit` has no payload pattern.
 - `PayloadKind { binding, annotation }` represents `(x: Real)` or
   `(_: Array<Real, 2>)`. The binding is a name or a wildcard pattern. The
   annotation has the same syntax as other value kind annotations. Which
@@ -660,23 +658,18 @@ fields `head` and `arguments`.
 Bare `i, j` and bracketed `[i, j]` patterns normalize to the same list-pattern
 variant with the same ordered name structure. Their whole-pattern and child
 spans remain different, matching the source. A scalar binder `i` stays a name;
-it must not normalize to the singleton pattern `[i]`. Site patterns such as
-`(rho, _, pre): Primitive` remain distinct from list patterns.
+it must not normalize to the singleton pattern `[i]`.
 
-`Head(p, …)` is `PatternKind::Constructor { head, items }`, `(k: p, …)` is
-`PatternKind::Components(Vec<ComponentPattern { key, pattern, span }>)` with a
-name or position `ComponentKey`, and `{ k, k2: p }` is
-`PatternKind::Entries(Vec<EntryPattern { key, pattern, span }>)`, where a bare
-key has no sub-pattern and binds its own name. All forms nest and stand wherever
-a pattern is admitted. A constructor headed by an inline product description is
-an `UnsupportedConstruct` of kind `described_head`. A constructor pattern does
-not stand alone before `=`: `f(a, b) = e` defines a function at top level and in
-a body, where it is the `Local` that `f = fn(a, b) { e }` gives, told apart by
-`Local::defines`. Only a name, a discard `_` or a
-positional tuple may carry a stated type; a typed discard takes part in overload
-selection. Any other pattern with one yields
-`FormDiagnosticKind::PatternTypeAnnotation { pattern_span }` spanning the type.
-Arity, heads, keys, duplicates and names bound twice are analysis checks.
+`{ k, k2: p }` is `PatternKind::Entries(Vec<EntryPattern { key, pattern, span }>)`,
+where a bare key has no sub-pattern and binds its own name. Both forms nest and
+stand wherever a pattern is admitted. A pattern at a binding, a local or a
+parameter may carry a stated type; a typed discard takes part in overload
+selection.
+
+`f(a, b) = e` defines a function at top level and in a body. In a body,
+definitions of one name directly below each other are one `Local`, whose value
+is `ExprKind::Definitions(Vec<Function>)`.
+Arity, keys, duplicates and names bound twice are analysis checks.
 
 Grouping parentheses normalize away after form validation, with the outer
 expression span covering the grouping. A comparison refuses an immediately
@@ -690,8 +683,7 @@ Structured errors distinguish `Grammar(Diagnostic)` from
 relevant payloads: unsupported construct and its CST kind, comparison/range
 chain, body result count, a use alias combined with selectors, malformed
 format precision or notation, misplaced signatures, component keys of the
-wrong length, stated types on patterns other than
-names, discards and positional tuples, a type alternative other than `None`,
+wrong length, a type alternative other than `None`,
 a brace roster's mixed separators, untyped struct entry or stray `None`,
 and misplaced documentation. `Error::span()` returns the full byte range; errors
 derive `Clone`, `Debug`, `PartialEq` and `Eq`. Grammar diagnostics are preserved
@@ -719,7 +711,7 @@ words remain available as ordinary names.
 
 Only the value annotations described above, the imports above,
 and the listed expression forms are normalized. General `fold`,
-guards on reductions and inline-description pattern heads
+and guards on reductions
 return unsupported errors. `UnsupportedConstruct` gives the refused node's
 kind and, for a labelled part of a construct, the label of its field, which
 names the part whatever its value is: a reduction's `while` clause is
@@ -763,8 +755,7 @@ against a param's declared type, belong to the consumer.
 
 ## Adopted source contracts
 
-These form rules are adopted design. List patterns stay distinct from site
-patterns, written grouping is checked before parentheses are removed, and a body
+These form rules are adopted design. Written grouping is checked before parentheses are removed, and a body
 requires exactly one result without requiring it to come last. The normalizer is
 implemented over this component's CST; adopting these rules adds no evaluation,
 semantic analysis or full-language obligations.

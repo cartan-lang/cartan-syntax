@@ -100,18 +100,9 @@ impl Pattern {
     fn collect_names<'a>(&'a self, names: &mut Vec<&'a Name>) {
         match &self.kind {
             PatternKind::Name(name) => names.push(name),
-            PatternKind::List(patterns)
-            | PatternKind::Site(patterns)
-            | PatternKind::Constructor {
-                items: patterns, ..
-            } => {
+            PatternKind::List(patterns) => {
                 for pattern in patterns {
                     pattern.collect_names(names);
-                }
-            }
-            PatternKind::Components(components) => {
-                for component in components {
-                    component.pattern.collect_names(names);
                 }
             }
             PatternKind::Entries(entries) => {
@@ -275,6 +266,7 @@ pub struct Function {
     pub name: Name,
     pub parameters: Vec<Parameter>,
     pub body: Expr,
+    pub span: Span,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -613,26 +605,8 @@ pub enum PatternKind {
     Wildcard,
     /// Both `a, b` and `[a, b]` normalize to this variant.
     List(Vec<Pattern>),
-    /// Positional product destructuring, distinct from a list pattern.
-    Site(Vec<Pattern>),
-    /// `Head(p, …)`: a named product's components in declared order.
-    Constructor {
-        head: Name,
-        items: Vec<Pattern>,
-    },
-    /// `(k: p, …)`: components by name or position, in any order.
-    Components(Vec<ComponentPattern>),
-    /// `{ k, k2: p }`: struct fields or Map entries by key.
+    /// `{ k, k2: p }`: parts by name, in any order.
     Entries(Vec<EntryPattern>),
-}
-
-/// One `k: p` of a named-components pattern; `k` is a name or position.
-#[derive(Clone, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(serde::Serialize))]
-pub struct ComponentPattern {
-    pub key: ComponentKey,
-    pub pattern: Pattern,
-    pub span: Span,
 }
 
 /// One entry of a brace pattern. A bare key (`pattern: None`) binds the
@@ -699,6 +673,9 @@ pub enum ExprKind {
         parameters: Vec<Parameter>,
         body: Box<Expr>,
     },
+    /// `f(x) = e` in a body, with every definition of `f` directly below it:
+    /// the value of the local that binds the name.
+    Definitions(Vec<Function>),
     Call {
         function: NameRef,
         arguments: Vec<Expr>,
@@ -974,22 +951,6 @@ pub struct Local {
     pub span: Span,
 }
 
-impl Local {
-    /// The name `f` where this local is written as the definition
-    /// `f(x) = e`. Its value is then the function, which spans the whole
-    /// local, as no value after an `=` does.
-    pub fn defines(&self) -> Option<&Name> {
-        match (&self.pattern.kind, &self.value.kind) {
-            (PatternKind::Name(name), ExprKind::Function { .. })
-                if self.value.span == self.span =>
-            {
-                Some(name)
-            }
-            _ => None,
-        }
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Comprehension {
@@ -1009,9 +970,7 @@ pub struct Match {
     pub otherwise: Option<ElseArm>,
 }
 
-/// One variant's arm. A bare unit arm has no payload pattern; `B(X: x, Y: y)`
-/// has the same `PatternKind::Components` payload as `B((X: x, Y: y))`. The
-/// braced body normalizes as a conditional's branch does: its result alone,
+/// One variant's arm. A bare unit arm has no payload pattern. The braced body normalizes as a conditional's branch does: its result alone,
 /// or an [`ExprKind::Body`] where it holds locals.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
@@ -1128,11 +1087,6 @@ pub enum FormDiagnosticKind {
     /// payload, as in `{None: Int | retry}`; the span is the `None`. A struct
     /// entry may be named `None`.
     AbsenceVariant,
-    /// A stated type on a pattern other than a name, discard or positional tuple. The
-    /// diagnostic span is the type; `pattern_span` covers the pattern.
-    PatternTypeAnnotation {
-        pattern_span: Span,
-    },
     /// An inline sum head applied to something other than one bare unit-variant
     /// name, as in `(A: Real | B)(1.0)`; a bare payload never chooses a
     /// variant. The span covers the parenthesized arguments.

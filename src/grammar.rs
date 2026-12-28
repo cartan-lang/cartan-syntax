@@ -197,22 +197,9 @@ fn local() -> Rule {
                 field("name", sym("identifier")),
                 field("parameters", sym("parameter_list")),
             ]),
-            seq(vec![
-                field("pattern", sym("site_pattern")),
-                cont(":"),
-                field("type", sym("type_annotation")),
-            ]),
             field("pattern", sym("bare_list_pattern")),
             seq(vec![
-                field(
-                    "pattern",
-                    choice(vec![
-                        sym("named_pattern"),
-                        sym("list_pattern"),
-                        sym("map_pattern"),
-                        sym("identifier"),
-                    ]),
-                ),
+                field("pattern", sym("_pattern")),
                 optional(seq(vec![cont(":"), field("type", sym("type_annotation"))])),
             ]),
         ]),
@@ -603,10 +590,6 @@ fn build() -> Grammar {
             // entries at once, and the `=` after the run, or the `}`
             // closing a Map pattern, is what tells the three apart
             vec!["_expression".into(), "_pattern".into(), "map_sub_pattern".into()],
-            // a top-level item opening `f(x` is a definition's parameters
-            // or, through a bare run's first position, a constructor
-            // pattern, and the `=` or the `,` after the parens decides
-            vec!["parameter".into(), "constructor_pattern".into()],
             // a component read's key opens the way an expression opens
             // — a name, a number, a parenthesized run of numbers — and
             // the `of` after it is what tells the two apart
@@ -616,12 +599,15 @@ fn build() -> Grammar {
             // way a component read's key and a grouping open
             vec!["_expression".into(), "component_key".into(), "position_pair".into()],
             // a fiber description as a constructor head opens the way a
-            // named-parens pattern and a product value open — a name, a
-            // colon, a name — and what follows the closing paren is what
-            // tells the three apart
-            vec!["fiber_type".into(), "_pattern".into()],
+            // product value opens — a name, a colon, a name — and what
+            // follows the closing paren is what tells the two apart
             vec!["fiber_type".into(), "_expression".into()],
-            vec!["fiber_type".into(), "_expression".into(), "_pattern".into()],
+            // a brace item, a Map entry, a renaming entry of a pattern and
+            // a braced kind's member open alike — a name, a colon, a name —
+            // and the `=` after the kind or the brace decides
+            vec!["_pattern".into(), "map_entry".into()],
+            vec!["_pattern".into(), "map_sub_pattern".into(), "map_entry".into()],
+            vec!["kind_member".into(), "_pattern".into(), "map_entry".into()],
             // a local function's typed parameter and a call's named
             // argument open alike, and the `=` after the parens decides
             vec!["variant_argument".into(), "_pattern".into()],
@@ -647,24 +633,13 @@ fn build() -> Grammar {
             // before the `}` three, before a bar a braced Sum's variant and
             // a merge's operand, and in the nested parens and loop headers
             // that read fewer of them, the readings they keep
-            vec![
-                "kind_member".into(),
-                "_expression".into(),
-                "_pattern".into(),
-                "map_sub_pattern".into(),
-            ],
-            vec!["kind_member".into(), "_expression".into(), "map_sub_pattern".into()],
             vec!["kind_member".into(), "_expression".into()],
             vec!["kind_member".into(), "_expression".into(), "_pattern".into()],
-            vec!["kind_member".into(), "map_sub_pattern".into()],
             // a bar after a braced member's type opens a one-argument
             // signature's absent argument, `f: Int|None -> Int`, or the next
             // member, and the arrow after the alternative, or its absence,
             // is what decides; only one reading survives it
             vec!["member_type".into()],
-            // a bar after a typed local's kind opens its absent
-            // alternative or a braced kind's next member
-            vec!["member_type".into(), "type_annotation".into()],
         ],
         brackets: vec![
             ("(".into(), ")".into()),
@@ -1042,12 +1017,10 @@ fn build() -> Grammar {
             ),
             def(
                 "pattern_binding",
-                "`(D: D) = U`, `[i, j] = s` and `{ rho, vel } = m` — a top-level\n\
+                "`[i, j] = s` and `{ rho, vel }: P = m` — a top-level\n\
                  pattern item: each name the pattern binds is a\n\
                  document name holding that component, exported through a `use`\n\
-                 alias as any other document name is, and a field of products\n\
-                 binds its component fields. The parenthesized patterns and the\n\
-                 braced one open where no other item does.\n\
+                 alias as any other document name is.\n\
                  A bare run, `a, b = t`, is `[a, b] = t` (T:78); it stands first,\n\
                  so `[a, b], c = t` is one run rather than a bracket missing its\n\
                  `=`, and a top-level comma separates no items.",
@@ -1056,11 +1029,11 @@ fn build() -> Grammar {
                         "pattern",
                         choice(vec![
                             sym("bare_list_pattern"),
-                            sym("named_pattern"),
                             sym("list_pattern"),
                             sym("map_pattern"),
                         ]),
                     ),
+                    optional(seq(vec![":".into(), field("type", sym("type_annotation"))])),
                     expecting("=", Stated::PatternValue.label()),
                     nl(),
                     field("value", expr()),
@@ -1101,18 +1074,10 @@ fn build() -> Grammar {
             ),
             def(
                 "parameter",
-                "`xr: Interval`, `at: Real|None`, `Cons(d, s, _)` — a parameter\n\
-                 binds a pattern and states an optional type, which stands on the\n\
-                 whole slot. That `None` is the one alternative an annotation\n\
-                 takes, a later analysis stage states. A positional tuple stands\n\
-                 only with the fiber it reads stated after it,\n\
-                 `(rho, _, pre): Primitive`.",
-                choice(vec![
-                    seq(vec![
-                        field("name", sym("site_pattern")),
-                        ":".into(),
-                        field("type", sym("type_annotation")),
-                    ]),
+                "`xr: Interval`, `at: Real|None`, `{ rho, pre }: Primitive` — a\n\
+                 parameter binds a pattern and states an optional type, which\n\
+                 stands on the whole slot. That `None` is the one alternative an\n\
+                 annotation takes, a later analysis stage states.",
                     // the colon stands in both spellings the lexer
                     // knows, as the parameter list's paren does: a sum
                     // constructor's variant argument takes the tight
@@ -1128,7 +1093,6 @@ fn build() -> Grammar {
                             field("type", sym("type_annotation")),
                         ])),
                     ]),
-                ]),
             ),
             def(
                 "type_annotation",
@@ -1779,10 +1743,9 @@ fn build() -> Grammar {
             ),
             def(
                 "_match_arm_head",
-                "`A(x)`, `B(X: x, Y: y)`, `Unit` or `(x: Real)` — the head\n\
+                "`A(x)`, `B({ x, y })`, `Unit` or `(x: Real)` — the head\n\
                  of an expression or step match arm. A named head gives the\n\
-                 variant name and an optional payload pattern. `B(X: x, Y: y)`\n\
-                 is shorthand for `B((X: x, Y: y))`. A payload-kind head gives\n\
+                 variant name and an optional payload pattern. A payload-kind head gives\n\
                  an ordinary kind annotation on a name or `_` for the whole\n\
                  payload. A bare variant is selected by name or covered by\n\
                  `else`. Elaboration checks each head against the Sum.",
@@ -1791,10 +1754,7 @@ fn build() -> Grammar {
                         field("variant", sym("identifier")),
                         optional(seq(vec![
                             "(".into(),
-                            choice(vec![
-                                items1(sym("named_sub_pattern")),
-                                field("pattern", sym("_pattern")),
-                            ]),
+                            field("pattern", sym("_pattern")),
                             ")".into(),
                         ])),
                     ]),
@@ -1841,7 +1801,7 @@ fn build() -> Grammar {
                  name takes the element whole, a bracket destructures — the site of\n\
                  a box one name per axis, or a lockstep's collections one pattern\n\
                  apiece, which a later analysis stage tells apart by the collection — and a\n\
-                 constructor pattern reads components. Two or more patterns written\n\
+                 brace reads parts by name. Two or more patterns written\n\
                  with commas and no bracket are the bracket's pattern\n\
                  (`bare_list_pattern`): `for i, j in [.., ..]` is `for [i, j] in`.",
                 choice(vec![sym("bare_list_pattern"), sym("_pattern")]),
@@ -1851,19 +1811,11 @@ fn build() -> Grammar {
                 "A pattern — what stands wherever a name is bound: a\n\
                  local, a `for` binder, a parameter and a\n\
                  top-level item. A name binds the value whole, `_` binds nothing,\n\
-                 `[i, j]` reads a static list's positions,\n\
-                 `Cons(d, s, tau)` reads a declared product's components in the\n\
-                 declared order, `(at: p)` reads components by name\n\
-                , and `{ rho, vel }` reads a Map's entries by\n\
-                 key. Every sub-pattern position takes any pattern, so the form\n\
-                 nests. The named parens begin the way an expression does, and\n\
-                 the token after the first name decides; the braced form begins\n\
-                 the way a Map literal does, and the `=` after it decides. A\n\
-                 positional tuple, `(rho, _, pre)`, stands only at a parameter or\n\
-                 a local stating the fiber it reads.",
+                 `[i, j]` reads positions, and `{ rho, vel }` reads parts by\n\
+                 name. Every sub-pattern position takes any pattern, so the form\n\
+                 nests. The braced form begins the way a Map literal does, and\n\
+                 the `=` after it decides.",
                 choice(vec![
-                    sym("constructor_pattern"),
-                    sym("named_pattern"),
                     sym("list_pattern"),
                     sym("map_pattern"),
                     sym("identifier"),
@@ -1911,57 +1863,12 @@ fn build() -> Grammar {
                 ),
             ),
             def(
-                "constructor_pattern",
-                "`Cons(d, vec(sx, sy), _)` — the components of `vec` or of a\n\
-                 declared product fiber, positional in the declared order, one\n\
-                 sub-pattern each. It mirrors the constructor literal\n\
-                , and the arity is checked against the\n\
-                 declaration at elaboration. A fiber description heads it too,\n\
-                 `(D: Real, E: Real)(D, E) = u`, which states the fiber the\n\
-                 value takes and reads its components. The paren\n\
-                 follows the head immediately, as the constructor literal's does.",
-                choice(vec![
-                    seq(vec![
-                        field("head", sym("identifier")),
-                        immediate("("),
-                        items1(sym("_pattern")),
-                        ")".into(),
-                    ]),
-                    prec_dynamic(
-                        2,
-                        seq(vec![
-                            field("described", sym("described_head")),
-                            immediate("("),
-                            items1(sym("_pattern")),
-                            ")".into(),
-                        ]),
-                    ),
-                ]),
-            ),
-            def(
-                "named_pattern",
-                "`(mass: m, energy: e)` and `(0: x, 2: z)` select components\nby name or position in any order.",
-                seq(vec!["(".into(), items1(sym("named_sub_pattern")), ")".into()]),
-            ),
-            def(
-                "named_sub_pattern",
-                "",
-                seq(vec![
-                    field("name", choice(vec![sym("identifier"), sym("number")])),
-                    ":".into(),
-                    nl(),
-                    field("pattern", sym("_pattern")),
-                ]),
-            ),
-            def(
                 "map_pattern",
-                "`{ rho, vel }`, `{ rho: r }`, `{ pos: (x, y) }` — a Map's entries\n\
-                 by key: the Map literal read backwards, with the binder\n\
+                "`{ rho, vel }`, `{ rho: r }`, `{ pos: [x, y] }` — parts by\n\
+                 name: the Map literal read backwards, with the binder\n\
                  where the literal puts the value. A bare name is the key and the\n\
-                 binder at once, renaming puts a sub-pattern after the colon as a\n\
-                 named-parens pattern does, and the sub-pattern nests. A key\n\
-                 stands twice refuses, and each key is the subscript that reads\n\
-                 it.",
+                 binder at once, a sub-pattern after the colon renames, and the\n\
+                 sub-pattern nests. A key that stands twice refuses.",
                 seq(vec!["{".into(), items1(sym("map_sub_pattern")), "}".into()]),
             ),
             def(
@@ -1975,26 +1882,6 @@ fn build() -> Grammar {
                         field("pattern", sym("_pattern")),
                     ]),
                     field("key", sym("identifier")),
-                ]),
-            ),
-            def(
-                "site_pattern",
-                "`(rho, _, pre): Primitive` — a positional tuple, one sub-pattern\n\
-                 per component of the fiber the binding site states after it, in\n\
-                 declared order, a nested tuple reading a\n\
-                 component's own components, `(d, (sx, _), _): Cons`. A site is a\n\
-                 static list and destructures with a bracket, `[i, j]`\n\
-                .",
-                seq(vec![
-                    "(".into(),
-                    choice(vec![sym("site_pattern"), sym("_pattern")]),
-                    repeat(seq(vec![
-                        nl(),
-                        ",".into(),
-                        nl(),
-                        choice(vec![sym("site_pattern"), sym("_pattern")]),
-                    ])),
-                    ")".into(),
                 ]),
             ),
             def(

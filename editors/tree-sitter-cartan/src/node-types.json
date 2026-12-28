@@ -352,10 +352,6 @@
       "required": true,
       "types": [
         {
-          "type": "constructor_pattern",
-          "named": true
-        },
-        {
           "type": "identifier",
           "named": true
         },
@@ -365,10 +361,6 @@
         },
         {
           "type": "map_pattern",
-          "named": true
-        },
-        {
-          "type": "named_pattern",
           "named": true
         }
       ]
@@ -755,10 +747,6 @@
           "named": true
         },
         {
-          "type": "constructor_pattern",
-          "named": true
-        },
-        {
           "type": "identifier",
           "named": true
         },
@@ -768,10 +756,6 @@
         },
         {
           "type": "map_pattern",
-          "named": true
-        },
-        {
-          "type": "named_pattern",
           "named": true
         }
       ]
@@ -2136,58 +2120,6 @@
           }
         ]
       }
-    }
-  },
-  {
-    "type": "constructor_pattern",
-    "named": true,
-    "fields": {
-      "described": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "described_head",
-            "named": true
-          }
-        ]
-      },
-      "head": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      }
-    },
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "constructor_pattern",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "list_pattern",
-          "named": true
-        },
-        {
-          "type": "map_pattern",
-          "named": true
-        },
-        {
-          "type": "named_pattern",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -4099,10 +4031,6 @@
       "required": true,
       "types": [
         {
-          "type": "constructor_pattern",
-          "named": true
-        },
-        {
           "type": "identifier",
           "named": true
         },
@@ -4112,10 +4040,6 @@
         },
         {
           "type": "map_pattern",
-          "named": true
-        },
-        {
-          "type": "named_pattern",
           "named": true
         }
       ]
@@ -4163,14 +4087,6 @@
           },
           {
             "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
-            "named": true
-          },
-          {
-            "type": "site_pattern",
             "named": true
           }
         ]
@@ -4682,10 +4598,6 @@
         "required": false,
         "types": [
           {
-            "type": "constructor_pattern",
-            "named": true
-          },
-          {
             "type": "identifier",
             "named": true
           },
@@ -4695,10 +4607,6 @@
           },
           {
             "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
             "named": true
           }
         ]
@@ -4734,10 +4642,6 @@
         "required": false,
         "types": [
           {
-            "type": "constructor_pattern",
-            "named": true
-          },
-          {
             "type": "identifier",
             "named": true
           },
@@ -4747,10 +4651,6 @@
           },
           {
             "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
             "named": true
           }
         ]
@@ -4775,16 +4675,6 @@
           }
         ]
       }
-    },
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "named_sub_pattern",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -5055,67 +4945,6 @@
           "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "named_pattern",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "named_sub_pattern",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "named_sub_pattern",
-    "named": true,
-    "fields": {
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          }
-        ]
-      },
-      "pattern": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "constructor_pattern",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "list_pattern",
-            "named": true
-          },
-          {
-            "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -5431,10 +5260,6 @@
         "required": true,
         "types": [
           {
-            "type": "constructor_pattern",
-            "named": true
-          },
-          {
             "type": "identifier",
             "named": true
           },
@@ -5444,14 +5269,6 @@
           },
           {
             "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
-            "named": true
-          },
-          {
-            "type": "site_pattern",
             "named": true
           }
         ]
@@ -5649,9 +5466,15 @@
           {
             "type": "map_pattern",
             "named": true
-          },
+          }
+        ]
+      },
+      "type": {
+        "multiple": false,
+        "required": false,
+        "types": [
           {
-            "type": "named_pattern",
+            "type": "type_annotation",
             "named": true
           }
         ]
@@ -8172,41 +7995,6 @@
     }
   },
   {
-    "type": "site_pattern",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "constructor_pattern",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "list_pattern",
-          "named": true
-        },
-        {
-          "type": "map_pattern",
-          "named": true
-        },
-        {
-          "type": "named_pattern",
-          "named": true
-        },
-        {
-          "type": "site_pattern",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "source_file",
     "named": true,
     "root": true,
@@ -8337,10 +8125,6 @@
         "required": false,
         "types": [
           {
-            "type": "constructor_pattern",
-            "named": true
-          },
-          {
             "type": "identifier",
             "named": true
           },
@@ -8350,10 +8134,6 @@
           },
           {
             "type": "map_pattern",
-            "named": true
-          },
-          {
-            "type": "named_pattern",
             "named": true
           }
         ]
@@ -8378,16 +8158,6 @@
           }
         ]
       }
-    },
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "named_sub_pattern",
-          "named": true
-        }
-      ]
     }
   },
   {

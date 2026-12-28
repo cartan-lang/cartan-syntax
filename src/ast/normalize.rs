@@ -1,6 +1,7 @@
 use super::text;
 use super::*;
 use crate::{Node, SyntaxTree};
+use std::iter::Peekable;
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -627,14 +628,7 @@ impl Reader<'_> {
                     )?,
                 })
             }
-            "function_definition" => {
-                shape(node, &["name", "parameters", "body"], &[])?;
-                ItemKind::Function(Function {
-                    name: self.name(field(node, "name")?)?,
-                    parameters: self.parameters(field(node, "parameters")?)?,
-                    body: self.expr(field(node, "body")?)?,
-                })
-            }
+            "function_definition" => ItemKind::Function(self.function(node, "body")?),
             "screen_block" => ItemKind::Screen(self.screen(node)?),
             "terminal_block" => {
                 shape(node, &["size", "body"], &[])?;
@@ -684,7 +678,8 @@ impl Reader<'_> {
         let mut handler = false;
         let mut step = false;
         let mut result = None;
-        for child in children(body) {
+        let mut below = children(body).peekable();
+        while let Some(child) = below.next() {
             if result.is_some() {
                 return Err(unsupported(child));
             }
@@ -694,7 +689,7 @@ impl Reader<'_> {
                     ScreenItem::Window(self.expr(field(child, "value")?)?)
                 }
                 "private_state" => ScreenItem::State(self.state(child)?),
-                "local" => ScreenItem::Local(self.local(child)?),
+                "local" => ScreenItem::Local(self.local(child, &mut below)?),
                 "handle_block" if !handler => {
                     handler = true;
                     shape(child, &["event", "body"], &[])?;
@@ -764,11 +759,10 @@ impl Reader<'_> {
     /// A binding, including a Param or a data declaration.
     fn binding(&self, node: &Node) -> Result<Binding> {
         shape(node, &["name", "pattern", "type", "kind", "value"], &[])?;
-        let pattern = self.typed_pattern(
+        let pattern = self.pattern(
             node.child("pattern")
                 .or_else(|| node.child("name"))
                 .ok_or_else(|| unsupported(node))?,
-            node.child("type"),
         )?;
         let kind = match node.child("kind").map(|kind| self.text(kind)) {
             None => BindingKind::Ordinary,
@@ -805,13 +799,14 @@ impl Reader<'_> {
         if let Some(after) = items.get(position + 1) {
             return Err(unsupported(after));
         }
-        let locals = items[..position]
-            .iter()
-            .map(|item| match item.kind.as_str() {
-                "local" => self.local(item),
-                _ => Err(unsupported(item)),
-            })
-            .collect::<Result<_>>()?;
+        let mut locals = Vec::new();
+        let mut below = items[..position].iter().copied().peekable();
+        while let Some(item) = below.next() {
+            if item.kind != "local" {
+                return Err(unsupported(item));
+            }
+            locals.push(self.local(item, &mut below)?);
+        }
         let decision = items[position];
         sole_decision(decision)?;
         if decision.kind == "step_if" {
@@ -891,11 +886,40 @@ impl Reader<'_> {
         })
     }
 
-    fn local(&self, node: &Node) -> Result<Local> {
-        // `f(x) = e` is `f = fn(x) { e }`.
-        if let Some(parameters) = node.child("parameters") {
-            shape(node, &["name", "parameters", "value"], &[])?;
-            let name = self.name(field(node, "name")?)?;
+    /// `name(parameters) = e`, where `e` is the field `body`.
+    fn function(&self, node: &Node, body: &str) -> Result<Function> {
+        shape(node, &["name", "parameters", body], &[])?;
+        Ok(Function {
+            name: self.name(field(node, "name")?)?,
+            parameters: self.parameters(field(node, "parameters")?)?,
+            body: self.expr(field(node, body)?)?,
+            span: span(node),
+        })
+    }
+
+    /// A local, which takes with it from `below` the definitions that join
+    /// the one it writes.
+    fn local<'n>(
+        &self,
+        node: &'n Node,
+        below: &mut Peekable<impl Iterator<Item = &'n Node>>,
+    ) -> Result<Local> {
+        if node.child("parameters").is_some() {
+            let mut functions = vec![self.function(node, "value")?];
+            let name = functions[0].name.clone();
+            while let Some(next) = below.next_if(|next| {
+                next.kind == "local"
+                    && next.child("parameters").is_some()
+                    && next
+                        .child("name")
+                        .is_some_and(|next| self.text(next) == name.text)
+            }) {
+                functions.push(self.function(next, "value")?);
+            }
+            let span = Span {
+                start: node.start,
+                end: functions[functions.len() - 1].span.end,
+            };
             return Ok(Local {
                 pattern: Pattern {
                     span: name.span,
@@ -903,18 +927,15 @@ impl Reader<'_> {
                 },
                 annotation: None,
                 value: Expr {
-                    kind: ExprKind::Function {
-                        parameters: self.parameters(parameters)?,
-                        body: Box::new(self.expr(field(node, "value")?)?),
-                    },
-                    span: span(node),
+                    kind: ExprKind::Definitions(functions),
+                    span,
                 },
-                span: span(node),
+                span,
             });
         }
         shape(node, &["pattern", "type", "value"], &[])?;
         Ok(Local {
-            pattern: self.typed_pattern(field(node, "pattern")?, node.child("type"))?,
+            pattern: self.pattern(field(node, "pattern")?)?,
             annotation: self.optional_annotation(node, SignaturePosition::Local)?,
             value: self.expr(field(node, "value")?)?,
             span: span(node),
@@ -972,18 +993,19 @@ impl Reader<'_> {
         if node.kind != "step_body" {
             return Err(unsupported(node));
         }
-        children(node).map(|item| self.step_action(item)).collect()
-    }
-
-    fn step_action(&self, item: &Node) -> Result<StepAction> {
-        match item.kind.as_str() {
-            "local" => self.local(item).map(StepAction::Local),
-            "write" => self.write(item).map(StepAction::Write),
-            "command" => self.command(item).map(StepAction::Command),
-            "step_match" => Ok(StepAction::Match(Box::new(self.step_match(item)?))),
-            "step_if" => Ok(StepAction::If(Box::new(self.step_if(item)?))),
-            _ => Err(unsupported(item)),
+        let mut actions = Vec::new();
+        let mut below = children(node).peekable();
+        while let Some(item) = below.next() {
+            actions.push(match item.kind.as_str() {
+                "local" => StepAction::Local(self.local(item, &mut below)?),
+                "write" => StepAction::Write(self.write(item)?),
+                "command" => StepAction::Command(self.command(item)?),
+                "step_match" => StepAction::Match(Box::new(self.step_match(item)?)),
+                "step_if" => StepAction::If(Box::new(self.step_if(item)?)),
+                _ => return Err(unsupported(item)),
+            });
         }
+        Ok(actions)
     }
 
     /// `:name`, with an optional value and `while` condition. The span
@@ -1437,7 +1459,7 @@ impl Reader<'_> {
                 shape(parameter, &["name", "type"], &[])?;
                 let written_type = parameter.child("type");
                 Ok(Parameter {
-                    pattern: self.typed_pattern(field(parameter, "name")?, written_type)?,
+                    pattern: self.pattern(field(parameter, "name")?)?,
                     annotation: written_type
                         .map(|written| self.parameter_annotation(written))
                         .transpose()?,
@@ -1445,22 +1467,6 @@ impl Reader<'_> {
                 })
             })
             .collect()
-    }
-
-    /// A pattern with an optional stated type, which only a name, a discard or
-    /// a positional tuple may carry.
-    fn typed_pattern(&self, node: &Node, written_type: Option<&Node>) -> Result<Pattern> {
-        let pattern = self.pattern(node)?;
-        match (&pattern.kind, written_type) {
-            (PatternKind::Name(_) | PatternKind::Wildcard | PatternKind::Site(_), _)
-            | (_, None) => Ok(pattern),
-            (_, Some(written_type)) => Err(form(
-                written_type,
-                FormDiagnosticKind::PatternTypeAnnotation {
-                    pattern_span: pattern.span,
-                },
-            )),
-        }
     }
 
     fn pattern(&self, node: &Node) -> Result<Pattern> {
@@ -1471,29 +1477,6 @@ impl Reader<'_> {
             "bare_list_pattern" | "list_pattern" => PatternKind::List(
                 children(node)
                     .map(|node| self.pattern(node))
-                    .collect::<Result<_>>()?,
-            ),
-            "site_pattern" => PatternKind::Site(
-                children(node)
-                    .map(|node| self.pattern(node))
-                    .collect::<Result<_>>()?,
-            ),
-            "constructor_pattern" => {
-                // An inline product description as the head stays unsupported.
-                if let Some(described) = node.child("described") {
-                    return Err(unsupported(described));
-                }
-                PatternKind::Constructor {
-                    head: self.name(field(node, "head")?)?,
-                    items: children(node)
-                        .filter(|child| child.field.is_none())
-                        .map(|item| self.pattern(item))
-                        .collect::<Result<_>>()?,
-                }
-            }
-            "named_pattern" => PatternKind::Components(
-                children(node)
-                    .map(|component| self.component_pattern(component))
                     .collect::<Result<_>>()?,
             ),
             "map_pattern" => PatternKind::Entries(
@@ -1522,27 +1505,16 @@ impl Reader<'_> {
         })
     }
 
-    fn component_pattern(&self, node: &Node) -> Result<ComponentPattern> {
-        if node.kind != "named_sub_pattern" {
-            return Err(unsupported(node));
-        }
-        shape(node, &["name", "pattern"], &[])?;
-        Ok(ComponentPattern {
-            key: self.component_key(field(node, "name")?)?,
-            pattern: self.pattern(field(node, "pattern")?)?,
-            span: span(node),
-        })
-    }
-
     fn body(&self, node: &Node) -> Result<Body> {
         if node.kind != "body" {
             return Err(unsupported(node));
         }
         let mut items = Vec::new();
         let mut results = 0;
-        for child in children(node) {
+        let mut below = children(node).peekable();
+        while let Some(child) = below.next() {
             items.push(match child.kind.as_str() {
-                "local" => BodyItem::Local(Box::new(self.local(child)?)),
+                "local" => BodyItem::Local(Box::new(self.local(child, &mut below)?)),
                 _ => {
                     results += 1;
                     BodyItem::Result(self.expr(child)?)
@@ -1988,10 +1960,13 @@ impl Reader<'_> {
 
     fn match_arm_head(&self, arm: &Node) -> Result<MatchArmHead> {
         if let Some(variant) = arm.child("variant") {
-            shape(arm, &["variant", "pattern", "body"], &["named_sub_pattern"])?;
+            shape(arm, &["variant", "pattern", "body"], &[])?;
             Ok(MatchArmHead::Named {
                 variant: self.name(variant)?,
-                payload: self.arm_payload(arm)?,
+                payload: arm
+                    .child("pattern")
+                    .map(|pattern| self.pattern(pattern))
+                    .transpose()?,
             })
         } else {
             shape(arm, &["binding", "type", "body"], &[])?;
@@ -2001,32 +1976,6 @@ impl Reader<'_> {
                     .annotation(field(arm, "type")?, SignaturePosition::MatchPayload)?,
             })
         }
-    }
-
-    /// An arm's payload pattern, a match arm's or a step arm's. `B(X: x, Y: y)`
-    /// stands for `B((X: x, Y: y))`; the span covers the components inside the
-    /// arm's parentheses.
-    fn arm_payload(&self, arm: &Node) -> Result<Option<Pattern>> {
-        let components: Vec<_> = children(arm)
-            .filter(|child| child.kind == "named_sub_pattern")
-            .collect();
-        Ok(match (arm.child("pattern"), components.as_slice()) {
-            (Some(pattern), []) => Some(self.pattern(pattern)?),
-            (None, []) => None,
-            (None, [first, ..]) => Some(Pattern {
-                kind: PatternKind::Components(
-                    components
-                        .iter()
-                        .map(|component| self.component_pattern(component))
-                        .collect::<Result<_>>()?,
-                ),
-                span: Span {
-                    start: first.start,
-                    end: components[components.len() - 1].end,
-                },
-            }),
-            (Some(_), [extra, ..]) => return Err(unsupported(extra)),
-        })
     }
 
     /// An arm's span from its first word.

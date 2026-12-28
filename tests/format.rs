@@ -175,8 +175,8 @@ fn a_step_match_keeps_its_arms_commands_and_lines() {
         "step { match o { ok(v) { n <- v }, retry { :zones size(u) + 1\n    :exit } } }",
     );
     formats(
-        "step {\ndt=cfl*2\nmatch f(u,dt){\nok(x:p){u<-p}\nelse {:exit}\n}\n}",
-        "step {\n    dt = cfl * 2\n    match f(u, dt) {\n        ok(x: p) { u <- p }\n        else { :exit }\n    }\n}",
+        "step {\ndt=cfl*2\nmatch f(u,dt){\nok({x:p}){u<-p}\nelse {:exit}\n}\n}",
+        "step {\n    dt = cfl * 2\n    match f(u, dt) {\n        ok({ x: p }) { u <- p }\n        else { :exit }\n    }\n}",
     );
 }
 

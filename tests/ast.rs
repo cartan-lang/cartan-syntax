@@ -63,22 +63,9 @@ fn assert_pattern_spans(source: &str, pattern: &Pattern) {
     match &pattern.kind {
         PatternKind::Name(name) => assert_name_span(source, name),
         PatternKind::Wildcard => assert_eq!(text, "_"),
-        PatternKind::List(patterns) | PatternKind::Site(patterns) => {
+        PatternKind::List(patterns) => {
             for pattern in patterns {
                 assert_pattern_spans(source, pattern);
-            }
-        }
-        PatternKind::Constructor { head, items } => {
-            assert_name_span(source, head);
-            assert!(text.starts_with(&head.text));
-            for pattern in items {
-                assert_pattern_spans(source, pattern);
-            }
-        }
-        PatternKind::Components(components) => {
-            for component in components {
-                assert_key_spans(source, &component.key);
-                assert_pattern_spans(source, &component.pattern);
             }
         }
         PatternKind::Entries(entries) => {
@@ -190,6 +177,12 @@ fn assert_expr_spans(source: &str, expr: &Expr) {
                 assert_pattern_spans(source, &parameter.pattern);
             }
             assert_expr_spans(source, body);
+        }
+        ExprKind::Definitions(functions) => {
+            for function in functions {
+                assert_name_span(source, &function.name);
+                assert_expr_spans(source, &function.body);
+            }
         }
         ExprKind::Call {
             function,
@@ -480,8 +473,8 @@ fn retains_full_grammar_diagnostics_and_incomplete_input() {
 }
 
 #[test]
-fn preserves_annotations_site_patterns_and_source_spelling() {
-    let source = "# λ\nf((rho, _, pre): Primitive, p: Array<Unknown, 17>) = pre of p[2]\nparam unused: Unknown = 1e99\n";
+fn preserves_annotations_typed_patterns_and_source_spelling() {
+    let source = "# λ\nf({rho, v: _, pre}: Primitive, p: Array<Unknown, 17>) = pre of p[2]\nparam unused: Unknown = 1e99\n";
     let document = ast::parse_document(source).unwrap();
     let ItemKind::Function(function) = &document.items[0].kind else {
         panic!()
@@ -493,12 +486,13 @@ fn preserves_annotations_site_patterns_and_source_spelling() {
             span: Span { start: 5, end: 6 }
         }
     );
-    let PatternKind::Site(parts) = &function.parameters[0].pattern.kind else {
+    let PatternKind::Entries(parts) = &function.parameters[0].pattern.kind else {
         panic!()
     };
     assert_eq!(parts.len(), 3);
-    assert!(matches!(parts[1].kind, PatternKind::Wildcard));
-    assert_eq!(&source[parts[1].span.start..parts[1].span.end], "_");
+    let discarded = parts[1].pattern.as_ref().unwrap();
+    assert!(matches!(discarded.kind, PatternKind::Wildcard));
+    assert_eq!(&source[discarded.span.start..discarded.span.end], "_");
     let Some(ParameterAnnotation::Value(annotation)) = &function.parameters[1].annotation else {
         panic!()
     };
@@ -2052,113 +2046,31 @@ fn local_pattern(source: &str) -> Pattern {
 }
 
 #[test]
-fn constructor_component_and_brace_patterns_nest_with_spans() {
-    let source = "{ [P(_, (k: a, 0: [b, c]), { rho, vel: (x: v) })] = m\n a }";
-    let PatternKind::List(patterns) = local_pattern(source).kind else {
-        panic!();
-    };
-    let pattern = &patterns[0];
-    let text = |span: Span| &source[span.start..span.end];
-    let PatternKind::Constructor { head, items } = &pattern.kind else {
+fn brace_and_bracket_patterns_nest_with_spans_and_state_a_type() {
+    let source = "{ { rho, vel: [_, { b: v }] }: Prim = m\n v }";
+    let pattern = local_pattern(source);
+    let PatternKind::Entries(entries) = &pattern.kind else {
         panic!("{pattern:?}");
     };
-    assert_eq!(head.text, "P");
-    assert_eq!(items.len(), 3);
-    assert!(matches!(items[0].kind, PatternKind::Wildcard));
-    let PatternKind::Components(components) = &items[1].kind else {
-        panic!();
-    };
-    assert_eq!(text(items[1].span), "(k: a, 0: [b, c])");
-    assert!(matches!(&components[0].key, ComponentKey::Name(name) if name.text == "k"));
-    assert!(matches!(&components[1].key, ComponentKey::Position(number) if number.text == "0"));
-    assert!(matches!(components[1].pattern.kind, PatternKind::List(_)));
-    assert_eq!(text(components[1].span), "0: [b, c]");
-    let PatternKind::Entries(entries) = &items[2].kind else {
-        panic!();
-    };
-    assert_eq!(text(items[2].span), "{ rho, vel: (x: v) }");
     assert!(entries[0].pattern.is_none());
     assert_eq!(entries[0].key.text, "rho");
-    assert!(matches!(
-        entries[1].pattern.as_ref().map(|pattern| &pattern.kind),
-        Some(PatternKind::Components(_))
-    ));
-    // Every admitted position takes the new forms.
+    let vel = entries[1].pattern.as_ref().unwrap();
+    assert_eq!(&source[vel.span.start..vel.span.end], "[_, { b: v }]");
+    let PatternKind::List(items) = &vel.kind else {
+        panic!("{vel:?}");
+    };
+    assert!(matches!(items[0].kind, PatternKind::Wildcard));
+    assert!(matches!(items[1].kind, PatternKind::Entries(_)));
+    // Every position takes both forms, and each that states a type states it
+    // for any pattern.
     for source in [
-        "{ rho } = m",
-        "(k: a) = m",
-        "f(P(a, b), { rho }, (k: c)) = a",
+        "{ rho }: Prim = m",
+        "[a, b]: T = m",
+        "f({ rho }: Prim, [a, b]: T, _: Int) = a",
+        "x = { [a, b]: T = m\n a }",
         "x = for { rho } in d { rho }",
-        "x = for P(a, b) in d { a }",
-        "x = reduce s = 0 for (k: a) in d { s + a }",
-        "f((a, P(b, c)): F) = a",
-    ] {
-        assert!(ast::parse_document(source).is_ok(), "{source}");
-    }
-    // An inline description head is outside this subset.
-    let errors = ast::parse_document("x = for (D: Real, E: Real)(d, e) in m { d }").unwrap_err();
-    assert!(matches!(
-        errors.as_slice(),
-        [Error::Form(FormDiagnostic { kind: FormDiagnosticKind::UnsupportedConstruct { kind, .. }, .. })]
-            if kind == "described_head"
-    ));
-}
-
-#[test]
-fn a_definition_in_a_block_is_the_function_it_names() {
-    // A call with the same head stays the block's result.
-    let source = "{ g(y: Real, [a, b]) = a * y\n g(2.0, p) }";
-    let ExprKind::Body(body) = expression(source).kind else {
-        panic!();
-    };
-    let [BodyItem::Local(local), BodyItem::Result(result)] = body.items.as_slice() else {
-        panic!("{body:?}");
-    };
-    assert_eq!(local.defines().map(|name| name.text.as_str()), Some("g"));
-    let ExprKind::Function { parameters, body } = &local.value.kind else {
-        panic!("{local:?}");
-    };
-    assert_eq!(parameters.len(), 2);
-    assert!(parameters[0].annotation.is_some());
-    assert!(matches!(body.kind, ExprKind::Binary { .. }));
-    let written = "g(y: Real, [a, b]) = a * y";
-    for span in [local.span, local.value.span] {
-        assert_eq!(&source[span.start..span.end], written);
-    }
-    assert!(matches!(result.kind, ExprKind::Call { .. }));
-}
-
-#[test]
-fn only_names_discards_and_positional_tuples_take_a_stated_type() {
-    for (source, pattern, written) in [
-        ("x = { [a, b]: T = m\n a }", "[a, b]", "T"),
-        ("x = { { rho }: S = m\n rho }", "{ rho }", "S"),
-        ("f(P(a): Q) = a", "P(a)", "Q"),
-        ("f([a, b]: T) = a", "[a, b]", "T"),
-    ] {
-        let errors = ast::parse_document(source).unwrap_err();
-        let [Error::Form(FormDiagnostic {
-            kind: FormDiagnosticKind::PatternTypeAnnotation { pattern_span },
-            span,
-        })] = errors.as_slice()
-        else {
-            panic!("{source}: {errors:?}");
-        };
-        assert_eq!(
-            &source[pattern_span.start..pattern_span.end],
-            pattern,
-            "{source}"
-        );
-        assert_eq!(&source[span.start..span.end], written, "{source}");
-    }
-    // A typed discard takes part in overload selection.
-    for source in [
-        "x = { a: Real = m\n a }",
-        "f((a, b): F) = a",
-        "x: Real = 1",
-        "f(g: (Real) -> Real) = 1",
-        "f(_: Real) = 1",
-        "x = { _: Real = m\n 1 }",
+        "x = reduce s = 0 for { k: a } in d { s + a }",
+        "x = match s { A({ rho }) { rho }, B([a, b]) { a } }",
     ] {
         assert!(ast::parse_document(source).is_ok(), "{source}");
     }
@@ -2171,6 +2083,36 @@ fn default_parts(expr: Expr) -> (Expr, Expr) {
         } => (*value, *fallback),
         kind => panic!("expected a default, found {kind:?}"),
     }
+}
+
+#[test]
+fn definitions_of_one_name_in_a_row_are_one_local() {
+    // A call with the same head stays the block's result.
+    let source = "{ g(y: Real, [a, b]) = a * y\n g(n: Int) = n\n k = 1\n g(z) = z\n g(2.0, p) }";
+    let ExprKind::Body(body) = expression(source).kind else {
+        panic!();
+    };
+    let [BodyItem::Local(family), BodyItem::Local(_), BodyItem::Local(later), BodyItem::Result(result)] =
+        body.items.as_slice()
+    else {
+        panic!("{body:?}");
+    };
+    assert!(matches!(&family.pattern.kind, PatternKind::Name(name) if name.text == "g"));
+    let ExprKind::Definitions(functions) = &family.value.kind else {
+        panic!("{family:?}");
+    };
+    let written: Vec<_> = functions
+        .iter()
+        .map(|function| &source[function.span.start..function.span.end])
+        .collect();
+    assert_eq!(written, ["g(y: Real, [a, b]) = a * y", "g(n: Int) = n"]);
+    assert_eq!(functions[0].parameters.len(), 2);
+    assert_eq!(
+        &source[family.span.start..family.span.end],
+        "g(y: Real, [a, b]) = a * y\n g(n: Int) = n"
+    );
+    assert!(matches!(&later.value.kind, ExprKind::Definitions(functions) if functions.len() == 1));
+    assert!(matches!(result.kind, ExprKind::Call { .. }));
 }
 
 #[test]
@@ -2717,19 +2659,20 @@ fn payload_shape(pattern: &Pattern) -> String {
     match &pattern.kind {
         PatternKind::Name(name) => name.text.clone(),
         PatternKind::Wildcard => "_".into(),
-        PatternKind::Components(components) => {
-            let items: Vec<_> = components
+        PatternKind::List(items) => {
+            let items: Vec<_> = items.iter().map(payload_shape).collect();
+            format!("[{}]", items.join(", "))
+        }
+        PatternKind::Entries(entries) => {
+            let entries: Vec<_> = entries
                 .iter()
-                .map(|component| {
-                    let ComponentKey::Name(key) = &component.key else {
-                        panic!();
-                    };
-                    format!("{}: {}", key.text, payload_shape(&component.pattern))
+                .map(|entry| match &entry.pattern {
+                    Some(pattern) => format!("{}: {}", entry.key.text, payload_shape(pattern)),
+                    None => entry.key.text.clone(),
                 })
                 .collect();
-            format!("({})", items.join(", "))
+            format!("{{{}}}", entries.join(", "))
         }
-        other => format!("{other:?}"),
     }
 }
 
@@ -2788,8 +2731,7 @@ fn malformed_payload_kind_heads_are_refused() {
 
 #[test]
 fn match_arms_keep_order_payload_patterns_and_a_final_else() {
-    let source = "match shape(i) { A(x) { x }, B(X: x, Y: y) { x + y }, \
-                  C((X: x)) { x }, D(_) { 0 }, Unit { 1 }, A(z) { z }, else { 2 } }";
+    let source = "match shape(i) { A(x) { x }, B({ X, Y: [y, _] }) { X + y }, D(_) { 0 }, Unit { 1 }, A(z) { z }, else { 2 } }";
     let written = match_of(source);
     assert!(matches!(written.scrutinee.kind, ExprKind::Call { .. }));
     let heads: Vec<_> = written
@@ -2808,19 +2750,15 @@ fn match_arms_keep_order_payload_patterns_and_a_final_else() {
         arms,
         [
             ("A", Some("x".into())),
-            ("B", Some("(X: x, Y: y)".into())),
-            ("C", Some("(X: x)".into())),
+            ("B", Some("{X, Y: [y, _]}".into())),
             ("D", Some("_".into())),
             ("Unit", None),
             // A repeated arm is kept for analysis to refuse.
             ("A", Some("z".into())),
         ]
     );
-    // The shorthand's payload spans its components; the explicit form its parens.
-    let shorthand = heads[1].1.unwrap().span;
-    assert_eq!(&source[shorthand.start..shorthand.end], "X: x, Y: y");
-    let explicit = heads[2].1.unwrap().span;
-    assert_eq!(&source[explicit.start..explicit.end], "(X: x)");
+    let payload = heads[1].1.unwrap().span;
+    assert_eq!(&source[payload.start..payload.end], "{ X, Y: [y, _] }");
     let otherwise = written.otherwise.unwrap();
     assert_eq!(
         &source[otherwise.span.start..otherwise.span.end],
@@ -3512,7 +3450,7 @@ The orbit, in elements: the total mass
 fiber Elements = (mass: Real, a: Real)
 
 """The mean motion."""
-frequency((mass, a): Elements) = sqrt(mass / a^3)
+frequency({mass, a}: Elements) = sqrt(mass / a^3)
 
     """  Its mass ratio. \n is no escape.  """
 param q = 0.25
@@ -3833,7 +3771,7 @@ fn a_line_opening_with_a_paren_begins_an_item() {
     let [Error::Grammar(error)] = errors.as_slice() else {
         panic!("{errors:?}")
     };
-    assert!(error.span.start > source.find('(').unwrap(), "{errors:?}");
+    assert!(error.span.start >= source.find('(').unwrap(), "{errors:?}");
 }
 
 /// A partly bad document reports every error, in source order: the grammar's
@@ -4373,7 +4311,7 @@ fn a_mixed_step_arm_keeps_each_action_for_analysis_to_refuse() {
 
 #[test]
 fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
-    let source = "step {\n  dt = cfl * 2\n  [a, b] = pair\n  match advance(u, dt) {\n    ok(x: p, y: q) {\n      w = p + q\n      u <- w\n    }\n    halt { :exit }\n    else {\n      :zones size(u)\n      :exit\n    }\n  }\n}\n";
+    let source = "step {\n  dt = cfl * 2\n  [a, b] = pair\n  match advance(u, dt) {\n    ok({x: p, y: q}) {\n      w = p + q\n      u <- w\n    }\n    halt { :exit }\n    else {\n      :zones size(u)\n      :exit\n    }\n  }\n}\n";
     let parsed = document(source);
     let (locals, decision) = step_match(&parsed);
     assert_eq!(locals.len(), 2);
@@ -4382,7 +4320,7 @@ fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
     let MatchArmHead::Named {
         payload:
             Some(Pattern {
-                kind: PatternKind::Components(components),
+                kind: PatternKind::Entries(components),
                 span,
             }),
         ..
@@ -4391,7 +4329,7 @@ fn a_step_match_takes_locals_payload_components_else_and_bare_commands() {
         panic!("{:?}", ok.head)
     };
     assert_eq!(components.len(), 2);
-    assert_eq!(spelled(source, *span), "x: p, y: q");
+    assert_eq!(spelled(source, *span), "{x: p, y: q}");
     assert!(matches!(
         ok.actions.as_slice(),
         [StepAction::Local(_), StepAction::Write(_)]

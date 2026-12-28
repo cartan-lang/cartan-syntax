@@ -262,12 +262,12 @@ fn preserves_newline_separation_continuation_and_open_ranges() {
 
 #[test]
 fn preserves_binding_pattern_and_postfix_distinctions() {
-    let tree = valid_document("f = 1\ng() = 1\nh(x: P) = x\nk((x): P) = x\n");
+    let tree = valid_document("f = 1\ng() = 1\nh(x: P) = x\nk({x}: P) = x\n");
     let items: Vec<_> = tree.root.named_children().collect();
     assert_eq!(items[0].kind, "binding");
     assert_eq!(items[1].kind, "function_definition");
-    assert_eq!(nodes(items[2], "site_pattern").len(), 0);
-    assert_eq!(nodes(items[3], "site_pattern").len(), 1);
+    assert_eq!(nodes(items[2], "map_pattern").len(), 0);
+    assert_eq!(nodes(items[3], "map_pattern").len(), 1);
     let tree = expression("for i in b { i }");
     assert!(nodes(&tree.root, "list_pattern").is_empty());
     let tree = expression("for [i] in b { i }");
