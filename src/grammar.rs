@@ -565,6 +565,8 @@ fn build() -> Grammar {
             vec!["service_channel".into(), "identifier".into()],
             // So do a reply and a local function named reply.
             vec!["service_reply".into(), "identifier".into()],
+            // `:set n = e`, and a command named set given a value
+            vec!["set_command".into(), "identifier".into()],
             // a brace item opens the same way as a pattern and as an
             // expression, and the `=` is what tells a local from a bare
             // item: the three parenthesized patterns are spelled exactly
@@ -756,15 +758,14 @@ fn build() -> Grammar {
             ),
             def(
                 "port_declaration",
-                "`data name = literal` declares writable document data. A\n\
-                 `param name = expr` belongs\n\
+                "`param name = expr` belongs\n\
                  to the text and its value is its default; a `state` belongs to\n\
                  the run and its value is its initializer, which may be a braced\n\
                  body. A port states an optional fiber after `:`,\n\
                  `state x: Vector<Real, 2>|None = vec(0, 0)`, and its value is\n\
                  held to it. What a default or an initializer may read, analysis\n\
                  states.",
-                choice(vec![port(PARAM.into()), port("state".into()), port(contextual("data"))]),
+                choice(vec![port(PARAM.into()), port("state".into())]),
             ),
             def(
                 "fiber_declaration",
@@ -1240,6 +1241,7 @@ fn build() -> Grammar {
                     items(choice(vec![
                         sym("local"),
                         sym("write"),
+                        sym("set_command"),
                         sym("command"),
                         sym("service_reply"),
                         sym("step_match"),
@@ -1320,6 +1322,19 @@ fn build() -> Grammar {
                 "service_reply",
                 "`reply x` answers a service request.",
                 seq(vec![contextual("reply"), field("value", expr())]),
+            ),
+            def(
+                "set_command",
+                "`:set done = not done` — a handler's change of a Param. Its\n\
+                 value is any expression.",
+                seq(vec![
+                    ":".into(),
+                    contextual("set"),
+                    field("target", sym("identifier")),
+                    "=".into(),
+                    nl(),
+                    field("value", expr()),
+                ]),
             ),
             def(
                 "command",
@@ -2064,7 +2079,7 @@ fn build() -> Grammar {
                 "Contextual keywords are ordinary names elsewhere.",
                 choice(vec![
                     sym("_word"),
-                    token(Rule::from("data")),
+                    token(Rule::from("set")),
                     token(Rule::from("screen")),
                     token(Rule::from("service")),
                     token(Rule::from("request")),

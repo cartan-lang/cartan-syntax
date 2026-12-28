@@ -47,6 +47,7 @@ module.exports = grammar({
   conflicts: ($) => [
     [$.service_channel, $.identifier],
     [$.service_reply, $.identifier],
+    [$.set_command, $.identifier],
     [$._expression, $._pattern],
     [$._expression, $.struct_sub_pattern],
     [$._expression, $._pattern, $.struct_sub_pattern],
@@ -165,7 +166,6 @@ module.exports = grammar({
         "}",
       ),
 
-    // `data name = literal` declares writable document data. A
     // `param name = expr` belongs
     // to the text and its value is its default; a `state` belongs to
     // the run and its value is its initializer, which may be a braced
@@ -184,13 +184,6 @@ module.exports = grammar({
         ),
         seq(
           field("kind", "state"),
-          field("name", $.identifier),
-          optional(seq(":", field("type", $.type_annotation))),
-          "=",
-          field("value", $._expression),
-        ),
-        seq(
-          field("kind", token("data")),
           field("name", $.identifier),
           optional(seq(":", field("type", $.type_annotation))),
           "=",
@@ -725,6 +718,7 @@ module.exports = grammar({
             choice(
               $.local,
               $.write,
+              $.set_command,
               $.command,
               $.service_reply,
               $.step_match,
@@ -737,6 +731,7 @@ module.exports = grammar({
                 choice(
                   $.local,
                   $.write,
+                  $.set_command,
                   $.command,
                   $.service_reply,
                   $.step_match,
@@ -809,6 +804,17 @@ module.exports = grammar({
 
     // `reply x` answers a service request.
     service_reply: ($) => seq(token("reply"), field("value", $._expression)),
+
+    // `:set done = not done` — a handler's change of a Param. Its
+    // value is any expression.
+    set_command: ($) =>
+      seq(
+        ":",
+        token("set"),
+        field("target", $.identifier),
+        "=",
+        field("value", $._expression),
+      ),
 
     // `:exit` and `:step 10 while t < 1` — a session
     // command an arm runs when selected: its
@@ -1709,7 +1715,7 @@ module.exports = grammar({
     identifier: ($) =>
       choice(
         $._word,
-        token("data"),
+        token("set"),
         token("screen"),
         token("service"),
         token("request"),

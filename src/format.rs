@@ -117,7 +117,7 @@ impl Spacing {
             "^" if parent.kind == "binary_expression" => Self::Tight,
             ":" if node.field.as_deref() == Some("operator") => Self::Plain,
             // a command's colon stands against its name, as a sign does
-            ":" if parent.kind == "command" => Self::Prefix,
+            ":" if matches!(parent.kind.as_str(), "command" | "set_command") => Self::Prefix,
             ":" | "," | ";" | "?" => Self::Suffix,
             "::" => Self::Tight,
             _ if parent.kind == "primes" => Self::Tight,

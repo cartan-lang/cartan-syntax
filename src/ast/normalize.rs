@@ -734,7 +734,7 @@ impl Reader<'_> {
         })
     }
 
-    /// A binding, including a Param or a data declaration.
+    /// A binding, including a Param.
     fn binding(&self, node: &Node) -> Result<Binding> {
         shape(node, &["name", "pattern", "type", "kind", "value"], &[])?;
         let pattern = self.pattern(
@@ -745,7 +745,6 @@ impl Reader<'_> {
         let kind = match node.child("kind").map(|kind| self.text(kind)) {
             None => BindingKind::Ordinary,
             Some("param") => BindingKind::Parameter,
-            Some("data") => BindingKind::Data,
             _ => return Err(unsupported(node)),
         };
         let annotation = self.optional_annotation(node, SignaturePosition::Binding)?;
@@ -769,7 +768,10 @@ impl Reader<'_> {
         let items: Vec<&Node> = work(body).collect();
         let decides = |item: &&Node| matches!(item.kind.as_str(), "step_match" | "step_if");
         let Some(position) = items.iter().position(decides) else {
-            if let Some(command) = items.iter().find(|item| item.kind == "command") {
+            if let Some(command) = items
+                .iter()
+                .find(|item| matches!(item.kind.as_str(), "command" | "set_command"))
+            {
                 return Err(unsupported(command));
             }
             return self.actions(work(body)).map(StepBody::Actions);
@@ -981,6 +983,7 @@ impl Reader<'_> {
             actions.push(match item.kind.as_str() {
                 "local" => StepAction::Local(self.local(item, &mut below)?),
                 "write" => StepAction::Write(self.write(item)?),
+                "set_command" => StepAction::Set(self.write(item)?),
                 "command" => StepAction::Command(self.command(item)?),
                 "step_match" => StepAction::Match(Box::new(self.step_match(item)?)),
                 "step_if" => StepAction::If(Box::new(self.step_if(item)?)),

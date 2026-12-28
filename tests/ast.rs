@@ -3592,20 +3592,27 @@ fn a_state_without_an_initializer_is_refused() {
 }
 
 #[test]
-fn data_introduces_a_port_only_before_a_name() {
-    let source = "data = 3\ndatabase = data\ndata done = false # note\n";
+fn a_handler_sets_a_param_and_set_remains_a_name() {
+    let source = "set = 3\nscreen {size: [w, h]} {\n    handle e {\n        :set done = not done\n        if e::up { :set n = n + set }\n        :step 2\n    }\n    w\n}\n";
     let parsed = document(source);
-    let bindings = parsed.items.iter().map(|item| {
-        let ItemKind::Binding(binding) = &item.kind else {
-            panic!("{item:?}");
-        };
-        (binding.kind, spelled(source, binding.value.span))
-    });
-    assert!(bindings.eq([
-        (BindingKind::Ordinary, "3"),
-        (BindingKind::Ordinary, "data"),
-        (BindingKind::Data, "false"),
-    ]));
+    let ItemKind::Screen(screen) = &parsed.items[1].kind else {
+        panic!("{:?}", parsed.items);
+    };
+    let [ScreenItem::Handle(handler)] = &screen.items[..] else {
+        panic!("{screen:?}");
+    };
+    let [StepAction::Set(done), StepAction::If(decision), StepAction::Command(step)] =
+        &handler.actions[..]
+    else {
+        panic!("{screen:?}");
+    };
+    assert_eq!(done.target.text, "done");
+    assert_eq!(spelled(source, done.span), ":set done = not done");
+    let [StepAction::Set(n)] = &decision.branches[0].actions[..] else {
+        panic!("{decision:?}");
+    };
+    assert_eq!(spelled(source, n.value.span), "n + set");
+    assert_eq!(step.name.text, "step");
 }
 
 /// A State's initializer may be a braced body of locals and one result,

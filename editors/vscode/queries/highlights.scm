@@ -121,6 +121,9 @@
   name: (identifier) @function)
 (command
   name: "step" @function)
+(set_command
+  "set" @function
+  target: (identifier) @variable.special)
 (component
   name: (identifier) @property)
 ; a braced kind's member that states its kind is a struct's entry or a
@@ -142,8 +145,6 @@
 
 (port_declaration
   name: (identifier) @variable.special)
-(port_declaration
-  "data" @keyword)
 (private_state
   name: (identifier) @variable.special)
 (service_block

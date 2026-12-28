@@ -170,11 +170,9 @@ pub enum Imports {
 pub enum BindingKind {
     Ordinary,
     Parameter,
-    /// A root literal that an input handler may update.
-    Data,
 }
 
-/// A binding, including `param n = e` and `data done = false`.
+/// A binding, including `param n = e`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Binding {
@@ -489,6 +487,8 @@ pub struct StepIf {
 pub enum StepAction {
     Local(Local),
     Write(Write),
+    /// `:set n = e`: a handler changes the Param `n`.
+    Set(Write),
     Command(Command),
     Match(Box<StepMatch>),
     If(Box<StepIf>),

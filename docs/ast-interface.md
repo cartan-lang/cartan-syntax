@@ -549,6 +549,9 @@ step {
 }
 ```
 
+`:set name = value` is `StepAction::Set(Write)`, a command that takes its
+value as a write does. Any other command is `StepAction::Command`.
+
 A colon opening a new line in a step arm starts the next command.
 Command names are ordinary identifiers. Analysis checks variant coverage,
 whether an arm may both write and run a command, which commands exist,

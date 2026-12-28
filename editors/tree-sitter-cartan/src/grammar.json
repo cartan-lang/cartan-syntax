@@ -604,67 +604,6 @@
               }
             }
           ]
-        },
-        {
-          "type": "SEQ",
-          "members": [
-            {
-              "type": "FIELD",
-              "name": "kind",
-              "content": {
-                "type": "TOKEN",
-                "content": {
-                  "type": "STRING",
-                  "value": "data"
-                }
-              }
-            },
-            {
-              "type": "FIELD",
-              "name": "name",
-              "content": {
-                "type": "SYMBOL",
-                "name": "identifier"
-              }
-            },
-            {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SEQ",
-                  "members": [
-                    {
-                      "type": "STRING",
-                      "value": ":"
-                    },
-                    {
-                      "type": "FIELD",
-                      "name": "type",
-                      "content": {
-                        "type": "SYMBOL",
-                        "name": "type_annotation"
-                      }
-                    }
-                  ]
-                },
-                {
-                  "type": "BLANK"
-                }
-              ]
-            },
-            {
-              "type": "STRING",
-              "value": "="
-            },
-            {
-              "type": "FIELD",
-              "name": "value",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_expression"
-              }
-            }
-          ]
         }
       ]
     },
@@ -2777,6 +2716,10 @@
                     },
                     {
                       "type": "SYMBOL",
+                      "name": "set_command"
+                    },
+                    {
+                      "type": "SYMBOL",
                       "name": "command"
                     },
                     {
@@ -2828,6 +2771,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "write"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "set_command"
                           },
                           {
                             "type": "SYMBOL",
@@ -3159,6 +3106,42 @@
             "type": "STRING",
             "value": "reply"
           }
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_expression"
+          }
+        }
+      ]
+    },
+    "set_command": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": ":"
+        },
+        {
+          "type": "TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "set"
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "target",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "="
         },
         {
           "type": "FIELD",
@@ -6566,7 +6549,7 @@
           "type": "TOKEN",
           "content": {
             "type": "STRING",
-            "value": "data"
+            "value": "set"
           }
         },
         {
@@ -6780,6 +6763,10 @@
     ],
     [
       "service_reply",
+      "identifier"
+    ],
+    [
+      "set_command",
       "identifier"
     ],
     [
