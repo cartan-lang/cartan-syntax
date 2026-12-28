@@ -347,15 +347,12 @@ pub struct Terminal {
     pub body: Body,
 }
 
-/// An anonymous screen binds its dimensions and optional clock inside
+/// An anonymous screen binds what the host tells it, one Struct, inside
 /// the braces. The result follows every declaration and update.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct Screen {
-    pub size: Pattern,
-    pub time: Option<Name>,
-    /// The name after `with`. Analysis says which one there is.
-    pub session: Option<Name>,
+    pub argument: Pattern,
     pub items: Vec<ScreenItem>,
     pub result: Expr,
     pub body_span: Span,

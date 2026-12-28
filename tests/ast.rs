@@ -4460,7 +4460,7 @@ fn a_terminal_holds_an_ordinary_value_body_at_document_level() {
 #[test]
 fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
     use ScreenItem::*;
-    let source = "screen [w, h] at t {
+    let source = "screen {size: [w, h], time: t} {
         state n: Int = 0
         b = box(w, h)
         handle e { d = hit(b, e), n <- n + d }
@@ -4473,10 +4473,8 @@ fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
     let ItemKind::Screen(screen) = &parsed.items[0].kind else {
         panic!()
     };
-    assert_eq!(spelled(source, screen.size.span), "[w, h]");
-    let time = screen.time.as_ref().unwrap();
-    assert_eq!(time.text, "t");
-    assert_eq!(spelled(source, time.span), "t");
+    let argument = spelled(source, screen.argument.span);
+    assert_eq!(argument, "{size: [w, h], time: t}");
     let [State(state), Local(_), Handle(handler), Step(step), Local(_)] = screen.items.as_slice()
     else {
         panic!()
@@ -4496,7 +4494,7 @@ fn a_screen_keeps_both_updates_between_its_shared_and_paint_locals() {
 
 #[test]
 fn the_actions_of_a_screen_nest_decisions_that_a_step_refuses() {
-    let source = "screen [w, h] {
+    let source = "screen {size: [w, h]} {
         handle e {
             x = 1
             if a { n <- x } else if b { match s { ok(v) { if v { :go } } } }
@@ -4570,8 +4568,8 @@ fn the_actions_of_a_screen_nest_decisions_that_a_step_refuses() {
 }
 
 #[test]
-fn a_command_and_a_screen_header_take_one_clause_more() {
-    let source = "screen [w, h] at t with session {
+fn a_command_takes_a_count_and_a_condition() {
+    let source = "screen {size: [w, _], session} {
         handle e {
             if a { :step 3 while n < 4, :step while b, :pause }
         }
@@ -4581,8 +4579,6 @@ fn a_command_and_a_screen_header_take_one_clause_more() {
     let ItemKind::Screen(screen) = &parsed.items[0].kind else {
         panic!()
     };
-    assert_eq!(screen.time.as_ref().unwrap().text, "t");
-    assert_eq!(screen.session.as_ref().unwrap().text, "session");
     let ScreenItem::Handle(handler) = &screen.items[0] else {
         panic!()
     };
@@ -4605,16 +4601,9 @@ fn a_command_and_a_screen_header_take_one_clause_more() {
             (":pause", [None, None]),
         ]
     );
-    // The clock and the session are independent, and `with` stays a name.
-    let parsed = document("screen size with session { with }");
-    assert!(matches!(&parsed.items[0].kind, ItemKind::Screen(s) if s.time.is_none()));
-    for source in [
-        "screen size at t { 1 }",
-        "screen size with session {\n    handle e {\n        if a {\n            :step while n < 4\n        }\n    }\n    1\n}\n",
-    ] {
-        document(source);
-    }
-    let last = "screen size with session {\n    handle e {\n        if a { :step 2 while n < 4 }\n    }\n    1\n}\n";
+    document("screen view {\n    handle e {\n        if a {\n            :step while n < 4\n        }\n    }\n    1\n}\n");
+    let last =
+        "screen view {\n    handle e {\n        if a { :step 2 while n < 4 }\n    }\n    1\n}\n";
     assert_eq!(cartan_syntax::format::format_document(last).unwrap(), last);
 }
 
@@ -4628,7 +4617,7 @@ fn a_service_is_one_syntax_item_outside_the_executable_subset() {
     assert_eq!(span.start..span.end, 0..block.len());
     for source in [
         "step { reply 1 }",
-        "screen size { handle e { reply e }, size }",
+        "screen {size} { handle e { reply e }, size }",
     ] {
         assert!(matches!(form_error(source).0,
             FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "service_reply"));
@@ -4639,7 +4628,7 @@ fn a_service_is_one_syntax_item_outside_the_executable_subset() {
 fn a_screen_keeps_window_literals_in_order_for_analysis() {
     use ScreenItem::Window;
     let source =
-        r#"screen size { window {title: f"Page {page}"}, window {min: [480, 270]}, size }"#;
+        r#"screen {size} { window {title: f"Page {page}"}, window {min: [480, 270]}, size }"#;
     let parsed = document(source);
     let ItemKind::Screen(screen) = &parsed.items[0].kind else {
         panic!()
@@ -4657,18 +4646,18 @@ fn a_screen_keeps_window_literals_in_order_for_analysis() {
 #[test]
 fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
     assert_eq!(
-        form_error("screen size { state n = 1 }").0,
+        form_error("screen {size} { state n = 1 }").0,
         FormDiagnosticKind::BodyResultCount { found: 0 }
     );
     assert!(matches!(
-        form_error("screen size { n <- 1 }").0,
+        form_error("screen {size} { n <- 1 }").0,
         FormDiagnosticKind::UnsupportedConstruct { kind } if kind == "write"
     ));
     for source in [
-        "screen size { size\nx = 1 }",
-        "screen size { size\nwindow {} }",
-        "screen size { handle e {}, handle e {}, size }",
-        "screen size { step every a {}, step every b {}, size }",
+        "screen {size} { size\nx = 1 }",
+        "screen {size} { size\nwindow {} }",
+        "screen {size} { handle e {}, handle e {}, size }",
+        "screen {size} { step every a {}, step every b {}, size }",
     ] {
         assert!(matches!(
             form_error(source).0,
@@ -4676,13 +4665,13 @@ fn a_screen_has_one_final_value_and_at_most_one_of_each_update() {
         ));
     }
     for source in [
-        "screen size at [t] { size }",
-        "screen size { handle e { window {} }, size }",
+        "screen [w, h] { w }",
+        "screen {size} { handle e { window {} }, size }",
         "window {}",
-        "screen size { handle e { size }, size }",
-        "screen size { step every dt { size }, size }",
-        "screen size { step { n <- 1 }, size }",
-        "module x { screen size { size } }",
+        "screen {size} { handle e { size }, size }",
+        "screen {size} { step every dt { size }, size }",
+        "screen {size} { step { n <- 1 }, size }",
+        "module x { screen {size} { size } }",
     ] {
         let errors = ast::parse_document(source).unwrap_err();
         assert!(

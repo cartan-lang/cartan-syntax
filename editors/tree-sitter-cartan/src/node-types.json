@@ -6507,27 +6507,7 @@
     "type": "screen_block",
     "named": true,
     "fields": {
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "screen_body",
-            "named": true
-          }
-        ]
-      },
-      "session": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      },
-      "size": {
+      "argument": {
         "multiple": false,
         "required": true,
         "types": [
@@ -6536,17 +6516,17 @@
             "named": true
           },
           {
-            "type": "list_pattern",
+            "type": "struct_pattern",
             "named": true
           }
         ]
       },
-      "time": {
+      "body": {
         "multiple": false,
-        "required": false,
+        "required": true,
         "types": [
           {
-            "type": "identifier",
+            "type": "screen_body",
             "named": true
           }
         ]
@@ -9197,10 +9177,6 @@
     "named": false
   },
   {
-    "type": "at",
-    "named": false
-  },
-  {
     "type": "brace_escape",
     "named": true
   },
@@ -9387,10 +9363,6 @@
   },
   {
     "type": "window",
-    "named": false
-  },
-  {
-    "type": "with",
     "named": false
   },
   {

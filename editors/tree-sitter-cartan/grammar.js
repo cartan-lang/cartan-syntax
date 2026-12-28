@@ -592,14 +592,12 @@ module.exports = grammar({
         field("body", $.body),
       ),
 
-    // `screen size { … }` or `screen [w, h] at t with session { … }` binds
-    // the drawable size and optionally the time and the session.
+    // `screen view { … }` or `screen {size: [w, h], time: t} { … }` binds
+    // what the host tells the screen, as a name or by its fields.
     screen_block: ($) =>
       seq(
         token("screen"),
-        field("size", choice($.identifier, $.list_pattern)),
-        optional(seq(token("at"), field("time", $.identifier))),
-        optional(seq(token("with"), field("session", $.identifier))),
+        field("argument", choice($.identifier, $.struct_pattern)),
         field("body", $.screen_body),
       ),
 
@@ -1717,7 +1715,6 @@ module.exports = grammar({
         token("request"),
         token("reply"),
         token("terminal"),
-        token("at"),
         token("window"),
         token("handle"),
         token("every"),

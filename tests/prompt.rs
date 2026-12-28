@@ -12,8 +12,8 @@ fn prompt_text_is_complete_waiting_or_invalid() {
         ("f(x) = {\n  y = x\n", Incomplete),
         ("step { x <- 1", Incomplete),
         ("step { x <- 1 }", Complete),
-        ("screen size { handle e { x <- e::down", Incomplete),
-        ("screen size { paint(size) }", Complete),
+        ("screen {size} { handle e { x <- e::down", Incomplete),
+        ("screen {size} { paint(size) }", Complete),
         ("step {\n  match o {\n    ok(v) { x <- v }\n", Incomplete),
         (
             "step {\n  match o {\n    retry {\n      :zones c +",

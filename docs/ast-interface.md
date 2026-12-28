@@ -458,10 +458,9 @@ result meets and selected-arm demand are analysis checks; an empty or else-only
 
 ## Screens
 
-`screen size { … }` binds one name and `screen [w, h] { … }` destructures
-the size. Either size pattern can be followed by `at t`, then by
-`with session`. `Screen.time` holds the clock name when present, and
-`Screen.session` the name after `with`. The screen introduces no document name.
+`screen view { … }` binds what the host tells the screen to one name and
+`screen {size: [w, h], time: t} { … }` reads its fields by name.
+`Screen.argument` holds that pattern. The screen introduces no document name.
 Its `ScreenItem` values retain `window { … }` settings, `state x = e`
 declarations, `=` locals, at most one `handle e { … }` and at most one
 `step every dt { … }` in source order. `ScreenItem::Window` holds the
@@ -473,8 +472,8 @@ its period and optional `while` guard. The `actions` of both are the
 `If(StepIf { branches, otherwise, span })`, whose arms hold actions in turn.
 There an `if` may lack its `else`. The screen's final expression is its result.
 
-Screens stand at document level. Analysis checks their count, the size
-pattern's shape, write targets and result kind. `screen`, `at`, `window`,
+Screens stand at document level. Analysis checks their count, the
+pattern's fields, write targets and result kind. `screen`, `window`,
 `handle` and `every` remain ordinary names in equations and calls.
 
 ## Update blocks

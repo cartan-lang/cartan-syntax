@@ -296,7 +296,7 @@ fn preserves_bare_and_bracketed_local_list_patterns() {
 
 #[test]
 fn reports_typed_rule_identity_sites_and_captured_fields() {
-    let tree = parse_document("screen size { state x 1, size }");
+    let tree = parse_document("screen {size} { state x 1, size }");
     assert!(tree.has_errors());
     let diagnostic = &tree.diagnostics[0];
     let DiagnosticKind::Stated {
@@ -310,7 +310,7 @@ fn reports_typed_rule_identity_sites_and_captured_fields() {
     assert_eq!(*rule, Rule::PortValue);
     assert!(!*refused);
     assert!(!diagnostic.incomplete);
-    assert_eq!(diagnostic.span.start, 22);
+    assert_eq!(diagnostic.span.start, 24);
     assert_eq!(diagnostic.found.as_deref(), Some("1"));
     let name = fields.iter().find(|field| field.name == "name").unwrap();
     assert_eq!(tree.source.get(name.span.start..name.span.end), Some("x"));

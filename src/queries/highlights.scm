@@ -93,11 +93,7 @@
 (terminal_block
   "terminal" @keyword)
 (screen_block
-  "at" @keyword
-  time: (identifier) @variable.parameter)
-(screen_block
-  "with" @keyword
-  session: (identifier) @variable.parameter)
+  argument: (identifier) @variable.parameter)
 (handle_block
   "handle" @keyword
   event: (identifier) @variable.parameter)

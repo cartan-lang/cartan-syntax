@@ -1131,13 +1131,11 @@ fn build() -> Grammar {
             ),
             def(
                 "screen_block",
-                "`screen size { … }` or `screen [w, h] at t with session { … }` binds\n\
-                 the drawable size and optionally the time and the session.",
+                "`screen view { … }` or `screen {size: [w, h], time: t} { … }` binds\n\
+                 what the host tells the screen, as a name or by its fields.",
                 seq(vec![
                     contextual("screen"),
-                    size_pattern(),
-                    optional(seq(vec![contextual("at"), field("time", sym("identifier"))])),
-                    optional(seq(vec![contextual("with"), field("session", sym("identifier"))])),
+                    field("argument", choice(vec![sym("identifier"), sym("struct_pattern")])),
                     nl(),
                     field("body", sym("screen_body")),
                 ]),
@@ -2072,7 +2070,6 @@ fn build() -> Grammar {
                     token(Rule::from("request")),
                     token(Rule::from("reply")),
                     token(Rule::from("terminal")),
-                    token(Rule::from("at")),
                     token(Rule::from("window")),
                     token(Rule::from("handle")),
                     token(Rule::from("every")),
