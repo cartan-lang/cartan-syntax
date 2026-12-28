@@ -277,8 +277,7 @@ fn cont_word(op: &str) -> Rule {
 }
 
 /// The bar, wherever one stands: between a sum's variants, before an
-/// annotation's absence alternative, around a texture's binder and as the
-/// merge operator. It is the token that carries its leading newlines, so
+/// annotation's absence alternative and as the merge operator. It is the token that carries its leading newlines, so
 /// a line that opens with a bar continues the line above.
 fn bar() -> Rule {
     cont("|")
@@ -334,71 +333,65 @@ fn described_ahead() -> Rule {
     ])
 }
 
-/// **The two parenthesized fiber descriptions**: a product's
-/// components separated by `,` and a sum's variants
-/// separated by `|`. The sum stands first, so a `|` run
-/// is never read as a product's components and then refused; a product
-/// list reaches the second alternative because a sum states at least
-/// two variants, which is what the `|` run after the first one
-/// requires. `guard` states the interpreter's lookahead, which the
-/// three-way paren reading needs and which tree-sitter, being GLR,
-/// prints without. `least_one` states whether the product form takes
-/// an empty pair of parens, which the declaration's own sentence then
-/// refuses. `refuse` states whether a separator of the other form is
-/// refused in its own sentence. That holds where only a description can
-/// stand. Where a value can stand too, a comma after a bar is a product
-/// value's next component, `(x: a | b, y: c)`, so the description fails
-/// quietly and the value is read.
+/// **A sum's variants in parens**, separated by `|`, at least two.
+/// `guard` states the interpreter's lookahead, which the three-way paren
+/// reading needs and which tree-sitter, being GLR, prints without.
+/// `refuse` states whether a comma is refused in its own sentence. That
+/// holds where only a description can stand. Where a value can stand too, a
+/// comma after a bar is a product value's next component,
+/// `(x: a | b, y: c)`, so the description fails quietly and the value is
+/// read.
 ///
-/// **Both forms open and close with the separator runs a parenthesized
-/// value takes**, so every reading of a paren shares one prefix and
-/// tree-sitter defers the choice to the token that decides it. A
-/// description may therefore open on the line after its paren and close
-/// on a line of its own, and the lookahead stands after the opening run.
-fn descriptions(guard: Option<Rule>, least_one: bool, refuse: bool) -> Vec<Rule> {
-    let open = || {
-        let mut rs = vec!["(".into(), repeat(sep())];
-        if let Some(g) = &guard {
-            rs.push(ahead(g.clone()));
-        }
-        rs
-    };
-    let sum = {
-        let mut rs = open();
-        rs.push(field("variant", sym("variant")));
-        rs.push(repeat1(seq(vec![
-            nl(),
-            bar(),
-            nl(),
-            field("variant", sym("variant")),
-        ])));
-        if refuse {
-            rs.push(refusing(",", Stated::MixedSeparators.label()));
-        }
-        rs.push(repeat(sep()));
-        rs.push(")".into());
-        seq(rs)
-    };
-    let product = {
-        let component = || field("component", sym("component"));
-        // `items` and `items1`, their opening run stated above
-        let comps = seq(vec![
+/// **It opens and closes with the separator runs a parenthesized value
+/// takes**, as [`descriptions`]' other form does, so every reading of a
+/// paren shares one prefix and tree-sitter defers the choice to the token
+/// that decides it. A description may therefore open on the line after its
+/// paren and close on a line of its own, and the lookahead stands after the
+/// opening run.
+fn variants(guard: Option<&Rule>, refuse: bool) -> Rule {
+    let mut rs = opening(guard);
+    rs.push(field("variant", sym("variant")));
+    rs.push(repeat1(seq(vec![
+        nl(),
+        bar(),
+        nl(),
+        field("variant", sym("variant")),
+    ])));
+    if refuse {
+        rs.push(refusing(",", Stated::MixedSeparators.label()));
+    }
+    rs.push(repeat(sep()));
+    rs.push(")".into());
+    seq(rs)
+}
+
+fn opening(guard: Option<&Rule>) -> Vec<Rule> {
+    let mut rs = vec!["(".into(), repeat(sep())];
+    if let Some(guard) = guard {
+        rs.push(ahead(guard.clone()));
+    }
+    rs
+}
+
+/// **The two parenthesized fiber descriptions**: a sum's [`variants`] and a
+/// product's components, separated by `,`. The sum stands first, so a `|`
+/// run is never read as a product's components and then refused; a product
+/// list reaches the second alternative because a sum states at least two
+/// variants. The product takes an empty pair of parens, which the
+/// declaration's own sentence then refuses.
+fn descriptions(guard: Option<Rule>) -> Vec<Rule> {
+    let component = || field("component", sym("component"));
+    let mut product = opening(guard.as_ref());
+    product.extend([
+        optional(seq(vec![
             component(),
             repeat(seq(vec![repeat1(sep()), component()])),
             repeat(sep()),
-        ]);
-        let mut rs = open();
-        rs.push(match least_one {
-            true => comps,
-            false => optional(comps),
-        });
-        if refuse {
-            rs.push(refusing(bar(), Stated::MixedSeparators.label()));
-        }
-        rs.push(")".into());
-        seq(rs)
-    };
-    vec![sum, product]
+        ])),
+        refusing(bar(), Stated::MixedSeparators.label()),
+        ")".into(),
+    ]);
+    vec![variants(guard.as_ref(), true), seq(product)]
 }
 
 /// **An axis open at one end or both**: `..`, `..e`,
@@ -572,9 +565,6 @@ fn build() -> Grammar {
             vec!["service_channel".into(), "identifier".into()],
             // So do a reply and a local function named reply.
             vec!["service_reply".into(), "identifier".into()],
-            // A texture's body is either a braced body or an expression,
-            // and the closing paren can share a newline with the caller.
-            vec!["texture_expression".into(), "_expression".into()],
             // a brace item opens the same way as a pattern and as an
             // expression, and the `=` is what tells a local from a bare
             // item: the three parenthesized patterns are spelled exactly
@@ -590,14 +580,6 @@ fn build() -> Grammar {
             // entries at once, and the `=` after the run, or the `}`
             // closing a Map pattern, is what tells the three apart
             vec!["_expression".into(), "_pattern".into(), "map_sub_pattern".into()],
-            // a component read's key opens the way an expression opens
-            // — a name, a number, a parenthesized run of numbers — and
-            // the `of` after it is what tells the two apart
-            //
-            vec!["_expression".into(), "component_key".into()],
-            // a `Mat` entry's key in a product, `((0, 1): v)`, opens the
-            // way a component read's key and a grouping open
-            vec!["_expression".into(), "component_key".into(), "position_pair".into()],
             // a fiber description as a constructor head opens the way a
             // product value opens — a name, a colon, a name — and what
             // follows the closing paren is what tells the two apart
@@ -807,7 +789,7 @@ fn build() -> Grammar {
                     field("name", sym("identifier")),
                     optional(seq(vec!["<".into(), field("param", sym("identifier")), ">".into()])),
                     expecting("=", Stated::FiberDeclares.label()),
-                    expecting(choice(descriptions(None, false, true)), Stated::FiberDeclares.label()),
+                    expecting(choice(descriptions(None)), Stated::FiberDeclares.label()),
                 ]),
             ),
             def(
@@ -957,7 +939,7 @@ fn build() -> Grammar {
                  waits until the colon says the reading is this one.",
                 choice({
                     let guard = choice(vec![described_ahead(), ")".into()]);
-                    let mut rs = descriptions(Some(guard), false, true);
+                    let mut rs = descriptions(Some(guard));
                     // the brace form reaches every place a type stands,
                     // so a braced kind written where a fiber is required
                     // refuses in one sentence at a later analysis stage rather
@@ -1381,41 +1363,12 @@ fn build() -> Grammar {
                     field("body", sym("body")),
                 ]),
             ),
-            def(
-                "texture_expression",
-                "`texture(|p| color)` or `texture(|p| { local = value\n color })` — a
-                 deferred per-pixel body. `p` is the canvas data-coordinate
-                 `Vector<Real, 2>`, and the body must return one rank-zero `Color`.
-                 The binder is local to the body; this form does not make a
-                 general function value",
-                seq(vec![
-                    "texture".into(),
-                    immediate("("),
-                    nl(),
-                    bar(),
-                    nl(),
-                    field("parameter", sym("identifier")),
-                    nl(),
-                    bar(),
-                    nl(),
-                    field(
-                        "body",
-                        choice(vec![
-                            prec_dynamic(2, sym("body")),
-                            prec_dynamic(1, expr()),
-                        ]),
-                    ),
-                    nl(),
-                    ")".into(),
-                ]),
-            ),
             climb(
                 "_expression",
                 "the expression, in one table: the primary forms, then every\n\
                  operator with its precedence — tightest last",
                 choice(vec![
                     sym("function_expression"),
-                    sym("texture_expression"),
                     sym("call_expression"),
                     sym("qualified_identifier"),
                     sym("boolean"),
@@ -1503,11 +1456,9 @@ fn build() -> Grammar {
                  subscript's bracket follows its target: `f(x)` is a call and\n\
                  `f (x)` is the name `f` beside a parenthesized value, which is\n\
                  what lets a header's collection stand beside a bare body. A\n\
-                 parenthesized fiber description heads a call too,\n\
-                 `(D: Real, E: Real)(1, 0)`, which is the anonymous spelling of a\n\
-                 declared product's constructor:\n\
-                 in head position the parens can hold nothing else, since neither\n\
-                 a product value nor a grouping takes arguments.",
+                 parenthesized run of variants heads a call too,\n\
+                 `(A: Real | B)(A: 1.0)`, which is the anonymous spelling of a\n\
+                 declared sum's constructor.",
                 prec(
                     2,
                     choice(vec![
@@ -1562,19 +1513,12 @@ fn build() -> Grammar {
             ),
             def(
                 "described_head",
-                "`(D: Real, E: Real)` standing where a constructor's name stands —\n\
-                 in `(D: Real, E: Real)(1, 0)` and in the pattern\n\
-                 `(D: Real, E: Real)(D, E) = u`. The description names the\n\
-                 same fiber as its alias, written where no `fiber`\n\
-                 item declares one, and each component states the fiber that\n\
-                 component takes. The lookahead is the\n\
-                 interpreter's alone — a `component` states its own sentence for a\n\
-                 missing `:`, and that sentence belongs to the declaration rather\n\
-                 than to a paren the parser is still choosing between three\n\
-                 readings of; tree-sitter, which is GLR, prints without it. A\n\
-                 sum's variants stand here too, `(A: Real | B: Real)(A: 1.0)`\n\
-                .",
-                choice(descriptions(Some(described_ahead()), true, false)),
+                "`(A: Real | B)` standing where a constructor's name stands, in\n\
+                 `(A: Real | B)(A: 1.0)`. The variants name the same fiber as its\n\
+                 alias, written where no `fiber` item declares one. The lookahead\n\
+                 is the interpreter's alone: tree-sitter, which is GLR, prints\n\
+                 without it.",
+                variants(Some(&described_ahead()), false),
             ),
             def(
                 "variant_arguments",
@@ -1647,11 +1591,11 @@ fn build() -> Grammar {
             ),
             def(
                 "fold_expression",
-                "`reduce s = s0 for x in seq { body }` computes the next\naccumulator from each element. The source AST rejects `fold`\nand guards.",
+                "`reduce s = s0 for x in seq { body }` computes the next\naccumulator from each element. The source AST rejects\nguards.",
                 prec_dynamic(
                     1,
                     seq(vec![
-                        field("keyword", choice(vec!["fold".into(), "reduce".into()])),
+                        "reduce".into(),
                         nl(),
                         field("accumulator", sym("identifier")),
                         expecting("=", Stated::FoldSeed.label()),
@@ -1887,32 +1831,11 @@ fn build() -> Grammar {
             def(
                 "component_key",
                 "The key of a component read: a name for a\n\
-                 declared product fiber's component and for a `Color`'s channel,\n\
-                 an integer for a `vec` or a `Complex`, and a\n\
-                 parenthesized pair for a `Mat` or a `Metric`. Nothing else\n\
+                 declared product fiber's component and an integer for a `vec`.\n\
+                 Nothing else\n\
                  stands before `of`, so the key is read at elaboration rather\n\
                  than computed.",
-                choice(vec![
-                    sym("identifier"),
-                    sym("number"),
-                    seq(vec![
-                        "(".into(),
-                        sym("number"),
-                        repeat1(seq(vec![nl(), ",".into(), nl(), sym("number")])),
-                        ")".into(),
-                    ]),
-                ]),
-            ),
-            def(
-                "position_pair",
-                "`(0, 1)` — a `Mat`'s or a `Metric`'s entry named by its row and\n\
-                 column, where a product's component key stands.",
-                seq(vec![
-                    "(".into(),
-                    sym("number"),
-                    repeat1(seq(vec![nl(), ",".into(), nl(), sym("number")])),
-                    ")".into(),
-                ]),
+                choice(vec![sym("identifier"), sym("number")]),
             ),
             def(
                 "product",
@@ -1931,7 +1854,7 @@ fn build() -> Grammar {
                 prec(
                     POSTFIX + 1,
                     seq(vec![
-                        field("name", choice(vec![sym("identifier"), sym("number"), sym("position_pair")])),
+                        field("name", choice(vec![sym("identifier"), sym("number")])),
                         ":".into(),
                         nl(),
                         field("value", expr()),

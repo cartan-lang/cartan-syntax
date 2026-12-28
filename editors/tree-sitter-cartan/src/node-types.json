@@ -132,10 +132,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -329,10 +325,6 @@
           "named": true
         },
         {
-          "type": "texture_expression",
-          "named": true
-        },
-        {
           "type": "triple_string",
           "named": true
         },
@@ -496,10 +488,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -719,10 +707,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -914,10 +898,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -1063,10 +1043,6 @@
         },
         {
           "type": "template_string",
-          "named": true
-        },
-        {
-          "type": "texture_expression",
           "named": true
         },
         {
@@ -1222,10 +1198,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -1361,10 +1333,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -1576,10 +1544,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -1715,10 +1679,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -1916,10 +1876,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -1936,7 +1892,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": true,
       "types": [
         {
@@ -2097,10 +2053,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -2126,19 +2078,9 @@
     "type": "described_head",
     "named": true,
     "fields": {
-      "component": {
-        "multiple": true,
-        "required": false,
-        "types": [
-          {
-            "type": "component",
-            "named": true
-          }
-        ]
-      },
       "variant": {
         "multiple": true,
-        "required": false,
+        "required": true,
         "types": [
           {
             "type": "variant",
@@ -2307,10 +2249,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -2450,10 +2388,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -2761,10 +2695,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -2913,30 +2843,12 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
           {
             "type": "unary_expression",
             "named": true
-          }
-        ]
-      },
-      "keyword": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "fold",
-            "named": false
-          },
-          {
-            "type": "reduce",
-            "named": false
           }
         ]
       },
@@ -3066,10 +2978,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -3227,10 +3135,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -3370,10 +3274,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -3534,10 +3434,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -3788,10 +3684,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -4005,10 +3897,6 @@
         },
         {
           "type": "template_string",
-          "named": true
-        },
-        {
-          "type": "texture_expression",
           "named": true
         },
         {
@@ -4230,10 +4118,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -4393,10 +4277,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -4546,10 +4426,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -4807,10 +4683,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -5080,10 +4952,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -5233,10 +5101,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -5433,10 +5297,6 @@
           "named": true
         },
         {
-          "type": "texture_expression",
-          "named": true
-        },
-        {
           "type": "triple_string",
           "named": true
         },
@@ -5608,10 +5468,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -5753,10 +5609,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -5968,10 +5820,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -5981,21 +5829,6 @@
           }
         ]
       }
-    }
-  },
-  {
-    "type": "position_pair",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "number",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -6161,10 +5994,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -6205,10 +6034,6 @@
           },
           {
             "type": "number",
-            "named": true
-          },
-          {
-            "type": "position_pair",
             "named": true
           }
         ]
@@ -6339,10 +6164,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -6542,10 +6363,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -6695,10 +6512,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -6860,10 +6673,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -7005,10 +6814,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -7271,10 +7076,6 @@
           "named": true
         },
         {
-          "type": "texture_expression",
-          "named": true
-        },
-        {
           "type": "triple_string",
           "named": true
         },
@@ -7432,10 +7233,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -7571,10 +7368,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -7739,10 +7532,6 @@
         },
         {
           "type": "template_string",
-          "named": true
-        },
-        {
-          "type": "texture_expression",
           "named": true
         },
         {
@@ -7940,10 +7729,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -8384,10 +8169,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -8529,10 +8310,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -8709,10 +8486,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -8793,164 +8566,6 @@
           },
           {
             "type": "list_pattern",
-            "named": true
-          }
-        ]
-      }
-    }
-  },
-  {
-    "type": "texture_expression",
-    "named": true,
-    "fields": {
-      "body": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "absent_expression",
-            "named": true
-          },
-          {
-            "type": "apply_expression",
-            "named": true
-          },
-          {
-            "type": "binary_expression",
-            "named": true
-          },
-          {
-            "type": "body",
-            "named": true
-          },
-          {
-            "type": "boolean",
-            "named": true
-          },
-          {
-            "type": "but_expression",
-            "named": true
-          },
-          {
-            "type": "call_expression",
-            "named": true
-          },
-          {
-            "type": "component_expression",
-            "named": true
-          },
-          {
-            "type": "conditional_expression",
-            "named": true
-          },
-          {
-            "type": "each_expression",
-            "named": true
-          },
-          {
-            "type": "fold_expression",
-            "named": true
-          },
-          {
-            "type": "for_expression",
-            "named": true
-          },
-          {
-            "type": "full_range",
-            "named": true
-          },
-          {
-            "type": "function_expression",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "index_expression",
-            "named": true
-          },
-          {
-            "type": "list",
-            "named": true
-          },
-          {
-            "type": "map",
-            "named": true
-          },
-          {
-            "type": "match_expression",
-            "named": true
-          },
-          {
-            "type": "none",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "parenthesized_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_expression",
-            "named": true
-          },
-          {
-            "type": "periodic_range",
-            "named": true
-          },
-          {
-            "type": "product",
-            "named": true
-          },
-          {
-            "type": "qualified_identifier",
-            "named": true
-          },
-          {
-            "type": "range_expression",
-            "named": true
-          },
-          {
-            "type": "range_from",
-            "named": true
-          },
-          {
-            "type": "range_to",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
-            "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
-            "type": "triple_string",
-            "named": true
-          },
-          {
-            "type": "unary_expression",
-            "named": true
-          }
-        ]
-      },
-      "parameter": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
             "named": true
           }
         ]
@@ -9153,10 +8768,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -9409,10 +9020,6 @@
             "named": true
           },
           {
-            "type": "texture_expression",
-            "named": true
-          },
-          {
             "type": "triple_string",
             "named": true
           },
@@ -9579,10 +9186,6 @@
           },
           {
             "type": "template_string",
-            "named": true
-          },
-          {
-            "type": "texture_expression",
             "named": true
           },
           {
@@ -9791,10 +9394,6 @@
     "named": false
   },
   {
-    "type": "fold",
-    "named": false
-  },
-  {
     "type": "for",
     "named": false
   },
@@ -9912,10 +9511,6 @@
   },
   {
     "type": "terminal",
-    "named": false
-  },
-  {
-    "type": "texture",
     "named": false
   },
   {

@@ -21,13 +21,6 @@ fn assert_key_spans(source: &str, key: &ComponentKey) {
         ComponentKey::Position(number) => {
             assert_eq!(&source[number.span.start..number.span.end], number.text)
         }
-        ComponentKey::Pair { row, column, span } => {
-            let text = &source[span.start..span.end];
-            assert!(text.starts_with('(') && text.ends_with(')'));
-            for number in [row, column] {
-                assert_eq!(&source[number.span.start..number.span.end], number.text);
-            }
-        }
     }
 }
 
@@ -533,12 +526,9 @@ fn unsupported_constructs_and_optional_clauses_are_not_discarded() {
     for source in [
         "fiber Cell<k> = (v: Real)",
         "x = reduce a = 0 for i in 0..2 while true { a + i }",
-        "x = fold a = 0 for i in 0..2 { a + i }",
         "x = reduce a = 0 { a }",
         "x = f'(1)",
         "x = f(:1)",
-        "x = (A: Real)(1)",
-        "x = (A: Real)(A: 1)",
         "x = { y <- 1\n y }",
     ] {
         let cst = cartan_syntax::parse_document(source);
@@ -1919,18 +1909,13 @@ fn key_text<'a>(source: &'a str, key: &ComponentKey) -> &'a str {
     let span = match key {
         ComponentKey::Name(name) => name.span,
         ComponentKey::Position(number) => number.span,
-        ComponentKey::Pair { span, .. } => *span,
     };
     &source[span.start..span.end]
 }
 
 #[test]
-fn component_reads_take_name_position_and_pair_keys_at_their_precedence() {
-    for (source, key) in [
-        ("rho of u", "rho"),
-        ("0 of v", "0"),
-        ("(0, 1) of m", "(0, 1)"),
-    ] {
+fn component_reads_take_name_and_position_keys_at_their_precedence() {
+    for (source, key) in [("rho of u", "rho"), ("0 of v", "0")] {
         let ExprKind::Projection { key: found, value } = expression(source).kind else {
             panic!("{source}");
         };
@@ -1970,7 +1955,7 @@ fn component_reads_take_name_position_and_pair_keys_at_their_precedence() {
     };
     assert!(matches!(key, ComponentKey::Name(name) if name.text == "a"));
     assert!(matches!(value.kind, ExprKind::Projection { .. }));
-    // A real spelling is kept for analysis to refuse; a pair needs two positions.
+    // A real spelling is kept for analysis to refuse.
     let ExprKind::Projection {
         key: ComponentKey::Position(number),
         ..
@@ -1979,17 +1964,11 @@ fn component_reads_take_name_position_and_pair_keys_at_their_precedence() {
         panic!();
     };
     assert_eq!(number.text, "1.5");
-    let errors = ast::parse_expression("(0, 1, 2) of m").unwrap_err();
-    assert!(matches!(
-        errors.as_slice(),
-        [Error::Form(FormDiagnostic { kind: FormDiagnosticKind::ComponentKeyPositions { found: 3 }, span })]
-            if span.start == 0 && span.end == 9
-    ));
 }
 
 #[test]
 fn updates_take_partial_products_chain_left_and_bind_looser_than_reads() {
-    let source = "u but (D: 9.0, 0: x, (0, 1): 1.0, D: 2.0)";
+    let source = "u but (D: 9.0, 0: x, D: 2.0)";
     let ExprKind::Update {
         base,
         overrides,
@@ -2007,10 +1986,10 @@ fn updates_take_partial_products_chain_left_and_bind_looser_than_reads() {
         .iter()
         .map(|entry| key_text(source, &entry.key))
         .collect();
-    assert_eq!(keys, ["D", "0", "(0, 1)", "D"]);
+    assert_eq!(keys, ["D", "0", "D"]);
     assert_eq!(
         &source[entries[2].span.start..entries[2].span.end],
-        "(0, 1): 1.0"
+        "D: 2.0"
     );
     // Updates group left, continue across a line, and bind looser than `of`.
     let ExprKind::Update { base, .. } = expression("u but (D: 9.0) but (S: 7.0)").kind else {

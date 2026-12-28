@@ -8,7 +8,7 @@
     { "name": "comment.line.number-sign.cartan", "match": "#(?:[^\\n]*)" },
     { "name": "constant.language.cartan", "match": "\\b(?:false|none|true)\\b" },
     { "name": "constant.numeric.cartan", "match": "\\b(?:[0-9][_0-9]*)(?:(?:\\.[0-9][_0-9]*))?(?:(?:[eE][+\\-]?[0-9]+))?" },
-    { "name": "keyword.control.cartan", "match": "\\b(?:and|but|each|else|fiber|fn|fold|for|if|in|kind|match|module|not|of|or|param|periodic|protocol|reduce|run|state|step|texture|use|while)\\b" },
+    { "name": "keyword.control.cartan", "match": "\\b(?:and|but|each|else|fiber|fn|for|if|in|kind|match|module|not|of|or|param|periodic|protocol|reduce|run|state|step|use|while)\\b" },
     { "name": "keyword.operator.cartan", "match": "\\.\\.=|!=|->|\\.\\.|\\/\\/|::|<-|<=|<>|==|=>|>=|\\?\\?|#|\\*|\\+|-|\\/|:|;|<|=|>|\\?|@|\\^|\\|" }
   ]
 }

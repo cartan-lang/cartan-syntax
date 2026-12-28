@@ -775,12 +775,6 @@ pub enum ComponentKey {
     /// A position, by its written spelling; analysis checks that it is an
     /// in-range integer.
     Position(NumberLiteral),
-    /// `(row, column)` for a two-index fiber; the span covers the parentheses.
-    Pair {
-        row: NumberLiteral,
-        column: NumberLiteral,
-        span: Span,
-    },
 }
 
 /// A numeric literal kept as written.
@@ -1066,10 +1060,6 @@ pub enum FormDiagnosticKind {
     SignatureOutsideParameter {
         position: SignaturePosition,
         signature_span: Span,
-    },
-    /// A parenthesized component key with other than two positions.
-    ComponentKeyPositions {
-        found: usize,
     },
     /// A type alternative other than `None`, as in `Real|Int`; the span is the
     /// alternative.

@@ -41,7 +41,6 @@ static const char *const KEYWORDS[] = {
   "false",
   "fiber",
   "fn",
-  "fold",
   "for",
   "if",
   "in",
@@ -59,7 +58,6 @@ static const char *const KEYWORDS[] = {
   "run",
   "state",
   "step",
-  "texture",
   "true",
   "use",
   "while",
@@ -295,7 +293,7 @@ static int continuation_at(TSLexer *lexer) {
     switch (read_word(lexer)) {
       case 4:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION_0 : NO_CONTINUATION;
-      case 18:
+      case 17:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
       case 1:
         return lexer->lookahead == 32 || lexer->lookahead == 9 || lexer->lookahead == 13 || lexer->lookahead == 10 ? CONTINUATION : NO_CONTINUATION;
@@ -354,14 +352,12 @@ static bool begins_expression(Next next) {
     case 7:
     case 8:
     case 9:
-    case 10:
-    case 13:
+    case 12:
+    case 14:
     case 15:
-    case 16:
-    case 20:
-    case 22:
-    case 26:
-    case 27:
+    case 19:
+    case 21:
+    case 25:
       return true;
     case 0:
       return true;
@@ -393,8 +389,8 @@ static bool continues_expression(Next next) {
     switch (next.keyword) {
     case 1:
     case 2:
-    case 18:
-    case 20:
+    case 17:
+    case 19:
       return true;
     case 0:
       return false;

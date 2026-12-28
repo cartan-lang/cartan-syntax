@@ -47,12 +47,9 @@ module.exports = grammar({
   conflicts: ($) => [
     [$.service_channel, $.identifier],
     [$.service_reply, $.identifier],
-    [$.texture_expression, $._expression],
     [$._expression, $._pattern],
     [$._expression, $.map_sub_pattern],
     [$._expression, $._pattern, $.map_sub_pattern],
-    [$._expression, $.component_key],
-    [$._expression, $.component_key, $.position_pair],
     [$.fiber_type, $._expression],
     [$._pattern, $.map_entry],
     [$._pattern, $.map_sub_pattern, $.map_entry],
@@ -849,32 +846,11 @@ module.exports = grammar({
     function_expression: ($) =>
       seq("fn", field("parameters", $.parameter_list), field("body", $.body)),
 
-    // `texture(|p| color)` or `texture(|p| { local = value
-    //  color })` — a
-    //                  deferred per-pixel body. `p` is the canvas data-coordinate
-    //                  `Vector<Real, 2>`, and the body must return one rank-zero `Color`.
-    //                  The binder is local to the body; this form does not make a
-    //                  general function value
-    texture_expression: ($) =>
-      seq(
-        "texture",
-        token.immediate("("),
-        "|",
-        field("parameter", $.identifier),
-        "|",
-        field(
-          "body",
-          choice(prec.dynamic(2, $.body), prec.dynamic(1, $._expression)),
-        ),
-        ")",
-      ),
-
     // the expression, in one table: the primary forms, then every
     // operator with its precedence — tightest last
     _expression: ($) =>
       choice(
         $.function_expression,
-        $.texture_expression,
         $.call_expression,
         $.qualified_identifier,
         $.boolean,
@@ -1170,11 +1146,9 @@ module.exports = grammar({
     // subscript's bracket follows its target: `f(x)` is a call and
     // `f (x)` is the name `f` beside a parenthesized value, which is
     // what lets a header's collection stand beside a bare body. A
-    // parenthesized fiber description heads a call too,
-    // `(D: Real, E: Real)(1, 0)`, which is the anonymous spelling of a
-    // declared product's constructor:
-    // in head position the parens can hold nothing else, since neither
-    // a product value nor a grouping takes arguments.
+    // parenthesized run of variants heads a call too,
+    // `(A: Real | B)(A: 1.0)`, which is the anonymous spelling of a
+    // declared sum's constructor.
     call_expression: ($) =>
       prec(
         2,
@@ -1216,41 +1190,19 @@ module.exports = grammar({
         ),
       ),
 
-    // `(D: Real, E: Real)` standing where a constructor's name stands —
-    // in `(D: Real, E: Real)(1, 0)` and in the pattern
-    // `(D: Real, E: Real)(D, E) = u`. The description names the
-    // same fiber as its alias, written where no `fiber`
-    // item declares one, and each component states the fiber that
-    // component takes. The lookahead is the
-    // interpreter's alone — a `component` states its own sentence for a
-    // missing `:`, and that sentence belongs to the declaration rather
-    // than to a paren the parser is still choosing between three
-    // readings of; tree-sitter, which is GLR, prints without it. A
-    // sum's variants stand here too, `(A: Real | B: Real)(A: 1.0)`
-    // .
+    // `(A: Real | B)` standing where a constructor's name stands, in
+    // `(A: Real | B)(A: 1.0)`. The variants name the same fiber as its
+    // alias, written where no `fiber` item declares one. The lookahead
+    // is the interpreter's alone: tree-sitter, which is GLR, prints
+    // without it.
     described_head: ($) =>
-      choice(
-        seq(
-          "(",
-          repeat(choice(",", $._newline)),
-          field("variant", $.variant),
-          repeat1(seq("|", field("variant", $.variant))),
-          repeat(choice(",", $._newline)),
-          ")",
-        ),
-        seq(
-          "(",
-          repeat(choice(",", $._newline)),
-          field("component", $.component),
-          repeat(
-            seq(
-              repeat1(choice(",", $._newline)),
-              field("component", $.component),
-            ),
-          ),
-          repeat(choice(",", $._newline)),
-          ")",
-        ),
+      seq(
+        "(",
+        repeat(choice(",", $._newline)),
+        field("variant", $.variant),
+        repeat1(seq("|", field("variant", $.variant))),
+        repeat(choice(",", $._newline)),
+        ")",
       ),
 
     // `(A: 1.0)` — the argument a sum fiber's constructor takes
@@ -1345,13 +1297,13 @@ module.exports = grammar({
       ),
 
     // `reduce s = s0 for x in seq { body }` computes the next
-    // accumulator from each element. The source AST rejects `fold`
-    // and guards.
+    // accumulator from each element. The source AST rejects
+    // guards.
     fold_expression: ($) =>
       prec.dynamic(
         1,
         seq(
-          field("keyword", choice("fold", "reduce")),
+          "reduce",
           field("accumulator", $.identifier),
           "=",
           field("seed", $._expression),
@@ -1559,21 +1511,11 @@ module.exports = grammar({
       ),
 
     // The key of a component read: a name for a
-    // declared product fiber's component and for a `Color`'s channel,
-    // an integer for a `vec` or a `Complex`, and a
-    // parenthesized pair for a `Mat` or a `Metric`. Nothing else
+    // declared product fiber's component and an integer for a `vec`.
+    // Nothing else
     // stands before `of`, so the key is read at elaboration rather
     // than computed.
-    component_key: ($) =>
-      choice(
-        $.identifier,
-        $.number,
-        seq("(", $.number, repeat1(seq(",", $.number)), ")"),
-      ),
-
-    // `(0, 1)` — a `Mat`'s or a `Metric`'s entry named by its row and
-    // column, where a product's component key stands.
-    position_pair: ($) => seq("(", $.number, repeat1(seq(",", $.number)), ")"),
+    component_key: ($) => choice($.identifier, $.number),
 
     // `(D: 1.0, S: vec(0.3, 0.4), tau: 2.5)` — a product fiber's value
     // stated component by component, and the override
@@ -1598,7 +1540,7 @@ module.exports = grammar({
       prec(
         15,
         seq(
-          field("name", choice($.identifier, $.number, $.position_pair)),
+          field("name", choice($.identifier, $.number)),
           ":",
           field("value", $._expression),
         ),

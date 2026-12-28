@@ -348,10 +348,9 @@ this alternative.
 
 Component reads, updates and patterns follow the language's component read and update rules.
 `key of value` is `ExprKind::Projection { key, value }`, where `key` is a
-`ComponentKey`: `Name`, `Position(NumberLiteral)` or `Pair { row, column, span }`.
+`ComponentKey`: `Name` or `Position(NumberLiteral)`.
 A number keeps its written spelling; analysis checks that it is an in-range
-integer and that the key kind suits the value. A parenthesized key with other
-than two positions is `FormDiagnosticKind::ComponentKeyPositions { found }`.
+integer and that the key kind suits the value.
 The grammar fixes precedence: `of` binds tighter than arithmetic, comparison,
 power and unary minus, looser than postfix calls and indexing, and nests from the
 right.
@@ -682,8 +681,7 @@ Structured errors distinguish `Grammar(Diagnostic)` from
 `Form(FormDiagnostic)`. Form diagnostics carry a span and typed kind with
 relevant payloads: unsupported construct and its CST kind, comparison/range
 chain, body result count, a use alias combined with selectors, malformed
-format precision or notation, misplaced signatures, component keys of the
-wrong length, a type alternative other than `None`,
+format precision or notation, misplaced signatures, a type alternative other than `None`,
 a brace roster's mixed separators, untyped struct entry or stray `None`,
 and misplaced documentation. `Error::span()` returns the full byte range; errors
 derive `Clone`, `Debug`, `PartialEq` and `Eq`. Grammar diagnostics are preserved
@@ -710,8 +708,7 @@ screen or a step is also outside the executable subset. All three
 words remain available as ordinary names.
 
 Only the value annotations described above, the imports above,
-and the listed expression forms are normalized. General `fold`,
-and guards on reductions
+and the listed expression forms are normalized. Guards on reductions
 return unsupported errors. `UnsupportedConstruct` gives the refused node's
 kind and, for a labelled part of a construct, the label of its field, which
 names the part whatever its value is: a reduction's `while` clause is

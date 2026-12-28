@@ -299,28 +299,11 @@ impl Reader<'_> {
         })
     }
 
-    /// A name, a number, or a parenthesized run of numbers (`component_key`
-    /// or `position_pair`); only a run of two forms a pair.
+    /// A name or a number.
     fn component_key(&self, node: &Node) -> Result<ComponentKey> {
         match node.kind.as_str() {
             "identifier" => Ok(ComponentKey::Name(self.name(node)?)),
             "number" => Ok(ComponentKey::Position(self.number(node)?)),
-            "component_key" | "position_pair" => {
-                let numbers: Vec<_> = children(node).collect();
-                match numbers.as_slice() {
-                    [row, column] => Ok(ComponentKey::Pair {
-                        row: self.number(row)?,
-                        column: self.number(column)?,
-                        span: span(node),
-                    }),
-                    _ => Err(form(
-                        node,
-                        FormDiagnosticKind::ComponentKeyPositions {
-                            found: numbers.len(),
-                        },
-                    )),
-                }
-            }
             _ => Err(unsupported(node)),
         }
     }
@@ -1195,15 +1178,13 @@ impl Reader<'_> {
         )?;
         let head = match (node.child("function"), node.child("described")) {
             (Some(function), None) => ConstructorHead::Named(self.name_ref(function)?),
-            (None, Some(described)) if described.child("variant").is_some() => {
+            (None, Some(described)) => {
                 shape(described, &["variant"], &[])?;
                 ConstructorHead::Inline {
                     variants: self.variants(described)?,
                     span: span(described),
                 }
             }
-            // An inline product description as the head stays unsupported.
-            (None, Some(described)) => return Err(unsupported(described)),
             _ => return Err(unsupported(node)),
         };
         if let Some(arguments) = node.child("variants") {
@@ -1896,19 +1877,9 @@ impl Reader<'_> {
     fn reduction(&self, node: &Node) -> Result<ExprKind> {
         shape(
             node,
-            &[
-                "keyword",
-                "accumulator",
-                "seed",
-                "element",
-                "driver",
-                "body",
-            ],
+            &["accumulator", "seed", "element", "driver", "body"],
             &[],
         )?;
-        if self.text(field(node, "keyword")?) != "reduce" {
-            return Err(unsupported(node));
-        }
         Ok(ExprKind::Reduce(Box::new(Reduction {
             accumulator: self.name(field(node, "accumulator")?)?,
             seed: self.expr(field(node, "seed")?)?,

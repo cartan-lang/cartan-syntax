@@ -7,7 +7,6 @@
   "else"
   "fiber"
   "fn"
-  "fold"
   "for"
   "if"
   "in"
@@ -24,7 +23,6 @@
   "run"
   "state"
   "step"
-  "texture"
   "use"
   "while"
 ] @keyword

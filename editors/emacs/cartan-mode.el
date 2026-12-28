@@ -17,9 +17,9 @@
 ;;; Code:
 
 (defconst cartan-keywords
-  '("and" "but" "each" "else" "fiber" "fn" "fold" "for" "if" "in"
-    "kind" "match" "module" "not" "of" "or" "param" "periodic"
-    "protocol" "reduce" "run" "state" "step" "texture" "use" "while")
+  '("and" "but" "each" "else" "fiber" "fn" "for" "if" "in" "kind"
+    "match" "module" "not" "of" "or" "param" "periodic" "protocol"
+    "reduce" "run" "state" "step" "use" "while")
   "The language's keywords.")
 
 (defconst cartan-constants
