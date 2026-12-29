@@ -953,12 +953,15 @@ impl Reader<'_> {
                 continue;
             }
             let body = field(arm, "body")?;
-            arms.push(StepArm {
-                head: self.match_arm_head(arm)?,
-                actions: self.step_actions(body)?,
-                body_span: span(body),
-                span: arm_span,
-            });
+            let actions = self.step_actions(body)?;
+            for (head, at) in self.match_arm_heads(arm)? {
+                arms.push(StepArm {
+                    head,
+                    actions: actions.clone(),
+                    body_span: span(body),
+                    span: at,
+                });
+            }
         }
         Ok(StepMatch {
             scrutinee: self.expr(field(node, "scrutinee")?)?,
@@ -1751,6 +1754,13 @@ impl Reader<'_> {
     fn named_entries(&self, node: &Node, key: &str) -> Result<Vec<NamedEntry>> {
         children(node)
             .map(|entry| {
+                if entry.kind == "identifier" {
+                    return Ok(NamedEntry {
+                        key: self.name(entry)?,
+                        value: self.expr(entry)?,
+                        span: span(entry),
+                    });
+                }
                 shape(entry, &[key, "value"], &[])?;
                 Ok(NamedEntry {
                     key: self.name(field(entry, key)?)?,
@@ -1893,17 +1903,41 @@ impl Reader<'_> {
                 });
                 continue;
             }
-            arms.push(MatchArm {
-                head: self.match_arm_head(arm)?,
-                body,
-                span: arm_span,
-            });
+            for (head, at) in self.match_arm_heads(arm)? {
+                arms.push(MatchArm {
+                    head,
+                    body: body.clone(),
+                    span: at,
+                });
+            }
         }
         Ok(Match {
             scrutinee: self.expr(field(node, "scrutinee")?)?,
             arms,
             otherwise,
         })
+    }
+
+    /// The heads of an arm, each with a span from its first word: `A | B { e }`
+    /// is an arm for `A` and an arm for `B`.
+    fn match_arm_heads(&self, arm: &Node) -> Result<Vec<(MatchArmHead, Span)>> {
+        let variants = || children(arm).filter(|child| child.field.as_deref() == Some("variant"));
+        if variants().count() < 2 {
+            return Ok(vec![(self.match_arm_head(arm)?, self.arm_span(arm)?)]);
+        }
+        variants()
+            .map(|variant| {
+                let head = MatchArmHead::Named {
+                    variant: self.name(variant)?,
+                    payload: None,
+                };
+                let at = Span {
+                    start: variant.start,
+                    end: arm.end,
+                };
+                Ok((head, at))
+            })
+            .collect()
     }
 
     fn match_arm_head(&self, arm: &Node) -> Result<MatchArmHead> {

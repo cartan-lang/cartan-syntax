@@ -50,7 +50,10 @@ module.exports = grammar({
     [$.set_command, $.identifier],
     [$._expression, $._pattern],
     [$._expression, $.struct_sub_pattern],
-    [$._expression, $._pattern, $.struct_sub_pattern],
+    [$._expression, $._pattern, $.struct_sub_pattern, $.struct_literal],
+    [$._expression, $.struct_sub_pattern, $.struct_literal],
+    [$._expression, $._pattern, $.struct_literal],
+    [$._expression, $.struct_literal],
     [$.fiber_type, $._expression],
     [$._pattern, $.struct_entry],
     [$._pattern, $.struct_sub_pattern, $.struct_entry],
@@ -62,7 +65,8 @@ module.exports = grammar({
     [$.variant, $._expression],
     [$.variant, $.fiber_type, $._expression],
     [$.kind_member, $._expression],
-    [$.kind_member, $._expression, $._pattern],
+    [$.kind_member, $._expression, $._pattern, $.struct_literal],
+    [$.kind_member, $._expression, $.struct_literal],
     [$.member_type],
   ],
 
@@ -1352,7 +1356,8 @@ module.exports = grammar({
 
     // `A(x)`, `B({ x, y })`, `Unit` or `(x: Real)` — the head
     // of an expression or step match arm. A named head gives the
-    // variant name and an optional payload pattern. A payload-kind head gives
+    // variant name and an optional payload pattern. `A | B` is an arm for
+    // each of these variants and binds no payload. A payload-kind head gives
     // an ordinary kind annotation on a name or `_` for the whole
     // payload. A bare variant is selected by name or covered by
     // `else`. Elaboration checks each head against the Sum.
@@ -1360,7 +1365,12 @@ module.exports = grammar({
       choice(
         seq(
           field("variant", $.identifier),
-          optional(seq("(", field("pattern", $._pattern), ")")),
+          optional(
+            choice(
+              seq("(", field("pattern", $._pattern), ")"),
+              repeat1(seq("|", field("variant", $.identifier))),
+            ),
+          ),
         ),
         seq(
           "(",
@@ -1559,23 +1569,33 @@ module.exports = grammar({
       ),
 
     // `{ name: v }` — parts by name, and the override a `but`
-    // takes for a struct or a product. An empty brace is
-    // a literal rather than a body.
+    // takes for a struct or a product. A name alone among two or
+    // more entries stands for `name: name`, and `{ a }` is a body.
+    // An empty brace is a literal rather than a body.
     struct_literal: ($) =>
-      prec(
-        1,
+      choice(
         seq(
           "{",
           repeat(choice(",", $._newline)),
-          optional(
-            seq(
-              $.struct_entry,
-              repeat(seq(repeat1(choice(",", $._newline)), $.struct_entry)),
-              repeat(choice(",", $._newline)),
+          choice(
+            prec.dynamic(
+              1,
+              seq(
+                choice($.struct_entry, $.identifier),
+                repeat1(
+                  seq(
+                    repeat1(choice(",", $._newline)),
+                    choice($.struct_entry, $.identifier),
+                  ),
+                ),
+              ),
             ),
+            $.struct_entry,
           ),
+          repeat(choice(",", $._newline)),
           "}",
         ),
+        prec(1, seq("{", repeat(choice(",", $._newline)), "}")),
       ),
 
     struct_entry: ($) =>

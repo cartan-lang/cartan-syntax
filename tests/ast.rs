@@ -2521,14 +2521,15 @@ fn sum_form_errors_are_typed_at_their_spans() {
         assert_eq!(&source[span.start..span.end], written, "{source}");
     }
     // The grammar refuses one-variant rosters and mixed separators.
-    // So are arm guards, literal and alternative arm patterns, and several
-    // scrutinees.
+    // So are arm guards, literal arm patterns, a payload bound for joined
+    // variants, and several scrutinees.
     for source in [
         "fiber M = (A | B, C: Real)",
         "fiber M = (A: Real, B | C)",
         "x = match s { A(x) if c { 1 } }",
         "x = match s { 1 { 2 } }",
-        "x = match s { A | B { 1 } }",
+        "x = match s { A | B(x) { 1 } }",
+        "x = match s { A(x) | B { 1 } }",
         "x = match a, b { A { 1 } }",
     ] {
         assert!(
@@ -2545,6 +2546,54 @@ fn match_of(source: &str) -> Match {
         panic!("{expr:?}");
     };
     *written
+}
+
+#[test]
+fn joined_variants_are_an_arm_for_each() {
+    let source = "match s { A | B { 1 }\n C\n| D | E { 2 }, F(x) { x } else { 0 } }";
+    let written = match_of(source);
+    let arms = |text: &str| {
+        let arms = match_of(text).arms;
+        let head = |arm: &MatchArm| match &arm.head {
+            MatchArmHead::Named { variant, payload } => (variant.text.clone(), payload.is_some()),
+            head => panic!("{head:?}"),
+        };
+        arms.iter().map(head).collect::<Vec<_>>()
+    };
+    let apart = "match s { A { 1 }, B { 1 }, C { 2 }, D { 2 }, E { 2 }, F(x) { x } else { 0 } }";
+    assert_eq!(arms(source), arms(apart));
+    assert_eq!(written.arms[0].body, written.arms[1].body);
+    assert_eq!(spelled(source, written.arms[1].span), "B { 1 }");
+
+    let step = "step { match s { A | B { n <- 1 } else { :exit } } }";
+    let parsed = document(step);
+    let (_, decision) = step_match(&parsed);
+    assert_eq!(decision.arms.len(), 2);
+    assert_eq!(decision.arms[0].actions, decision.arms[1].actions);
+}
+
+#[test]
+fn a_name_alone_in_a_struct_is_its_own_value() {
+    let entries = |text: &str| match expression(text).kind {
+        ExprKind::Struct(entries) => {
+            let entry = |entry: &NamedEntry| {
+                let value = spelled(text, entry.value.span).to_string();
+                (entry.key.text.clone(), value)
+            };
+            entries.iter().map(entry).collect::<Vec<_>>()
+        }
+        kind => panic!("{text}: {kind:?}"),
+    };
+    for (short, long) in [
+        ("{a, b}", "{a: a, b: b}"),
+        ("{a, b: 2}", "{a: a, b: 2}"),
+        ("{b: 2\n a\n}", "{b: 2, a: a}"),
+    ] {
+        assert_eq!(entries(short), entries(long), "{short}");
+    }
+    for body in ["{a}", "{a, }"] {
+        assert!(!matches!(expression(body).kind, ExprKind::Struct(_)));
+    }
 }
 
 /// A payload pattern's shape without spans.

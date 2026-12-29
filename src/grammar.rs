@@ -580,8 +580,12 @@ fn build() -> Grammar {
             // a bare run of names opening a brace (T:78) reads as a body's
             // item, a local's bare list pattern and a brace pattern's
             // entries at once, and the `=` after the run, or the `}`
-            // closing a brace pattern, is what tells the three apart
-            vec!["_expression".into(), "_pattern".into(), "struct_sub_pattern".into()],
+            // closing a brace pattern, is what tells the three apart. The run
+            // is a Struct's names too where neither follows
+            vec!["_expression".into(), "_pattern".into(), "struct_sub_pattern".into(), "struct_literal".into()],
+            vec!["_expression".into(), "struct_sub_pattern".into(), "struct_literal".into()],
+            vec!["_expression".into(), "_pattern".into(), "struct_literal".into()],
+            vec!["_expression".into(), "struct_literal".into()],
             // a fiber description as a constructor head opens the way a
             // product value opens — a name, a colon, a name — and what
             // follows the closing paren is what tells the two apart
@@ -618,7 +622,8 @@ fn build() -> Grammar {
             // a merge's operand, and in the nested parens and loop headers
             // that read fewer of them, the readings they keep
             vec!["kind_member".into(), "_expression".into()],
-            vec!["kind_member".into(), "_expression".into(), "_pattern".into()],
+            vec!["kind_member".into(), "_expression".into(), "_pattern".into(), "struct_literal".into()],
+            vec!["kind_member".into(), "_expression".into(), "struct_literal".into()],
             // a bar after a braced member's type opens a one-argument
             // signature's absent argument, `f: Int|None -> Int`, or the next
             // member, and the arrow after the alternative, or its absence,
@@ -1677,17 +1682,25 @@ fn build() -> Grammar {
                 "_match_arm_head",
                 "`A(x)`, `B({ x, y })`, `Unit` or `(x: Real)` — the head\n\
                  of an expression or step match arm. A named head gives the\n\
-                 variant name and an optional payload pattern. A payload-kind head gives\n\
+                 variant name and an optional payload pattern. `A | B` is an arm for\n\
+                 each of these variants and binds no payload. A payload-kind head gives\n\
                  an ordinary kind annotation on a name or `_` for the whole\n\
                  payload. A bare variant is selected by name or covered by\n\
                  `else`. Elaboration checks each head against the Sum.",
                 choice(vec![
                     seq(vec![
                         field("variant", sym("identifier")),
-                        optional(seq(vec![
-                            "(".into(),
-                            field("pattern", sym("_pattern")),
-                            ")".into(),
+                        optional(choice(vec![
+                            seq(vec![
+                                "(".into(),
+                                field("pattern", sym("_pattern")),
+                                ")".into(),
+                            ]),
+                            repeat1(seq(vec![
+                                bar(),
+                                nl(),
+                                field("variant", sym("identifier")),
+                            ])),
                         ])),
                     ]),
                     seq(vec![
@@ -1891,9 +1904,26 @@ fn build() -> Grammar {
             def(
                 "struct_literal",
                 "`{ name: v }` — parts by name, and the override a `but`\n\
-                 takes for a struct or a product. An empty brace is\n\
-                 a literal rather than a body.",
-                prec(1, seq(vec!["{".into(), items(sym("struct_entry")), "}".into()])),
+                 takes for a struct or a product. A name alone among two or\n\
+                 more entries stands for `name: name`, and `{ a }` is a body.\n\
+                 An empty brace is a literal rather than a body.",
+                {
+                    let entry = || choice(vec![sym("struct_entry"), sym("identifier")]);
+                    let several = seq(vec![
+                        entry(),
+                        repeat1(seq(vec![repeat1(sep()), entry()])),
+                    ]);
+                    choice(vec![
+                        seq(vec![
+                            "{".into(),
+                            repeat(sep()),
+                            choice(vec![prec_dynamic(1, several), sym("struct_entry")]),
+                            repeat(sep()),
+                            "}".into(),
+                        ]),
+                        prec(1, seq(vec!["{".into(), repeat(sep()), "}".into()])),
+                    ])
+                },
             ),
             def(
                 "struct_entry",

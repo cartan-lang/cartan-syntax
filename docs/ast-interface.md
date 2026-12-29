@@ -437,7 +437,8 @@ checks.
 expression and step matches use `MatchArmHead`:
 
 - `Named { variant, payload }` keeps the written variant and optional pattern.
-  `Unit` has no payload pattern.
+  `Unit` has no payload pattern. `A | B { e }` gives one arm for each variant,
+  with equal bodies and a span from the variant's name.
 - `PayloadKind { binding, annotation }` represents `(x: Real)` or
   `(_: Array<Real, 2>)`. The binding is a name or a wildcard pattern. The
   annotation has the same syntax as other value kind annotations. Which
@@ -574,7 +575,9 @@ step {
 
 `{ name: value }` is `ExprKind::Struct(Vec<NamedEntry>)`, whose entries have
 `key: Name`, `value` and their `span`. `{}` retains an empty entry vector and
-`{value}` remains a body. `[key => value]` is `ExprKind::Map(Vec<MapEntry>)`.
+`{value}` remains a body. Among two or more entries a name alone is an entry
+whose key and value have that name's span, so `{a, b: 2}` reads as
+`{a: a, b: 2}`. `[key => value]` is `ExprKind::Map(Vec<MapEntry>)`.
 A key is a complete expression, or a range as a subscript takes one, and is
 kept as written, including any grouping. `separator_span` covers only the
 `=>`, excluding leading whitespace and newlines. `[]` is the empty List
