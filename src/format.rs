@@ -247,19 +247,25 @@ fn leaves<'a>(
             // a newline after a token that wants more leaves its line
             // unfinished: an operator, `=`, a keyword. After an item, an
             // opener or a comma it separates.
+            // So does any newline in a form that holds no items, as before
+            // the brace of `fn(x)` or the `for` of a `reduce`.
+            let before = || {
+                let before = parent.children[..at].iter().rev();
+                before.filter(|before| !before.extra && before.kind != "\n")
+            };
+            let spacing = |node| Spacing::of(node, parent, source);
+            let holds_items =
+                || parent.kind == "source_file" || before().any(|before| spacing(before).opens());
             let unfinished = node.kind == "\n"
-                && parent.children[..at]
-                    .iter()
-                    .rev()
-                    .find(|before| !before.extra && before.kind != "\n")
-                    .is_some_and(|before| {
-                        let spacing = Spacing::of(before, parent, source);
-                        !before.named
-                            && before.children.is_empty()
+                && before().next().is_some_and(|last| {
+                    let spacing = spacing(last);
+                    !holds_items()
+                        || !last.named
+                            && last.children.is_empty()
                             && !spacing.opens()
                             && !spacing.closes()
                             && spacing != Spacing::Suffix
-                    });
+                });
             out.push(Leaf {
                 node,
                 parent,
@@ -348,10 +354,6 @@ fn write(source: &str, root: &Node) -> String {
     for at in 0..writer.leaves.len() {
         writer.leaf(at);
     }
-    let tail = &source[end..];
-    if !horizontal(tail) {
-        writer.output.push_str(tail);
-    }
     writer.output
 }
 
@@ -434,6 +436,15 @@ impl<'a> Writer<'a> {
         None
     }
 
+    /// End a line as the source ends the one before this token. A comment
+    /// holds the carriage return of its line.
+    fn end_line(&mut self, node: &Node) {
+        if self.source[..node.start].ends_with('\r') && !self.output.ends_with('\r') {
+            self.output.push('\r');
+        }
+        self.output.push('\n');
+    }
+
     fn indent(&mut self, width: usize) {
         for _ in 0..width {
             self.output.push(' ');
@@ -457,13 +468,14 @@ impl<'a> Writer<'a> {
             && before
                 .iter()
                 .rev()
-                .find(|leaf| leaf.node.kind != "\n")
+                .skip_while(|leaf| leaf.node.kind == "\n")
+                .find(|leaf| !leaf.node.extra)
                 .is_some_and(|leaf| leaf.node.kind == "}")
     }
 
     fn leaf(&mut self, at: usize) {
         let leaf = &self.leaves[at];
-        let (node, parent, gap) = (leaf.node, leaf.parent, leaf.gap);
+        let (node, parent) = (leaf.node, leaf.parent);
         let (unfinished, separate, chain) = (leaf.unfinished, leaf.separate, leaf.chain);
         let text = node.text(self.source);
         let spacing = Spacing::of(node, parent, self.source);
@@ -471,24 +483,13 @@ impl<'a> Writer<'a> {
             .closes()
             .then(|| (self.frames.len() > 1).then(|| self.frames.pop()).flatten())
             .flatten();
-        if !horizontal(gap) {
-            // written whitespace the grammar gave no token: kept as it is
-            self.output.push_str(gap);
-            self.line = Line::Within;
-            self.previous = None;
-        }
         let top = self.frames.last().expect("the document's frame");
         let (inside, operators) = (top.inside, top.operators);
         let mut written = text;
         if node.kind == "\n" {
-            self.output.push_str(text);
+            self.end_line(node);
             if separate {
-                let newline = if self.source[..node.start].ends_with('\r') {
-                    "\r\n"
-                } else {
-                    "\n"
-                };
-                self.output.push_str(newline);
+                self.end_line(node);
             }
             self.line = if unfinished {
                 Line::Continued
@@ -504,11 +505,8 @@ impl<'a> Writer<'a> {
         let mut ends_line = false;
         if let Some((lead, operator, newline)) = continuation(text) {
             // the newlines the token carries, without their indentation
-            let mut characters = lead.chars().peekable();
-            while let Some(character) = characters.next() {
-                if character == '\n' || (character == '\r' && characters.peek() == Some(&'\n')) {
-                    self.output.push(character);
-                }
+            for _ in lead.matches('\n') {
+                self.end_line(node);
             }
             let fresh = self
                 .before(at)
@@ -525,7 +523,11 @@ impl<'a> Writer<'a> {
             self.indent(width);
             written = operator;
             ends_line = newline;
-            self.operand = newline.then_some(width + INDENT);
+            // an operand on the next line goes one level past the operator
+            let mut below = self.leaves[at + 1..].iter();
+            let next = below.find(|leaf| !leaf.node.extra);
+            let alone = newline || next.is_some_and(|leaf| leaf.node.kind == "\n");
+            self.operand = alone.then_some(width + INDENT);
         } else if self.line != Line::Within {
             let width = if let Some(frame) = &closed {
                 frame.line
@@ -553,7 +555,7 @@ impl<'a> Writer<'a> {
                 base
             };
             self.indent(width);
-        } else if !text.starts_with('\n') && !self.keep_else_brace_adjacent(at) {
+        } else if !self.keep_else_brace_adjacent(at) {
             match self.previous {
                 Some((last, previous))
                     if !last.ends_with([' ', '\t', '\r', '\n'])
@@ -592,10 +594,6 @@ impl<'a> Writer<'a> {
     }
 }
 
-fn horizontal(text: &str) -> bool {
-    text.bytes().all(|byte| matches!(byte, b' ' | b'\t'))
-}
-
 fn span(node: &Node) -> Span {
     Span {
         start: node.start,
@@ -616,23 +614,25 @@ fn first_change(before: &Node, after: &Node, source: &str, formatted: &str) -> O
         // is the formatter's to choose
         let written = |text: &'_ str| -> String {
             match continuation(text) {
-                Some((_, operator, _)) if !before.named && operator == before.kind => text
-                    .chars()
-                    .filter(|character| !matches!(character, ' ' | '\t' | '\r'))
-                    .collect(),
+                Some((lead, operator, _)) if !before.named && operator == before.kind => {
+                    "\n".repeat(lead.matches('\n').count()) + operator
+                }
                 _ => text.to_string(),
             }
         };
         return (written(before.text(source)) != written(after.text(formatted)))
             .then(|| span(before));
     }
-    // Only document-level separators may change count. Newlines inside a
-    // function or expression remain part of its exact concrete syntax.
+    // Document-level separators may change count, and a newline behind an
+    // operator may belong to its token or follow it. Other newlines inside
+    // a function or expression remain part of its exact concrete syntax.
     fn children(node: &Node) -> Vec<&Node> {
-        node.children
-            .iter()
-            .filter(|child| node.kind != "source_file" || child.kind != "\n")
-            .collect()
+        let free = matches!(
+            node.kind.as_str(),
+            "source_file" | "binary_expression" | "but_expression"
+        );
+        let kept = |child: &&Node| !free || child.kind != "\n";
+        node.children.iter().filter(kept).collect()
     }
     let old = children(before);
     let new = children(after);

@@ -430,3 +430,38 @@ fn formats_kind_declarations_and_struct_as_a_name() {
         "kind O = {\n    ok: Int\n    | retry\n}\n",
     );
 }
+
+#[test]
+fn an_operator_alone_on_its_line_keeps_the_parse_whatever_follows_it() {
+    let laid = "x = 1\n    +\n        2\ny = a\n    but\n        { b: 1 }\n";
+    for end in ["\n", " \n", "\t \n", "\r\n", " \r\n"] {
+        let source = format!("x = 1\n+{end}2\ny = a\nbut{end}{{b: 1}}\n");
+        formats(&source.replace("\r", ""), laid);
+        let formatted = format_document(&source.replace('\n', "\r\n").replace("\r\r", "\r"));
+        assert_eq!(formatted.unwrap(), laid.replace('\n', "\r\n"), "{end:?}");
+    }
+    formats("x = 1\n*\n2\n", "x = 1\n    *\n        2\n");
+    formats("x = 1 \r\n \r\ny = 2\t\r\n", "x = 1\r\n\r\ny = 2\r\n");
+}
+
+#[test]
+fn a_line_that_an_expression_continues_stands_past_its_first() {
+    formats(
+        "f(xs) = reduce s = 0\nfor x in xs {\ns + x\n}\n",
+        "f(xs) = reduce s = 0\n    for x in xs {\n        s + x\n    }\n",
+    );
+    formats("f = fn(x)\n{ x }\n", "f = fn(x)\n    { x }\n");
+    formats(
+        "y = match s {\n A{1} # one\nelse{9}\n}",
+        "y = match s {\n    A { 1 } # one\n    else{ 9 }\n}",
+    );
+}
+
+#[test]
+fn names_alone_in_a_struct_and_joined_variants_keep_their_form() {
+    formats("s={a,b:1,c}\n", "s = { a, b: 1, c }\n");
+    formats(
+        "y = match s{\nA|B{1}\n C\n| D{2}\n}\n",
+        "y = match s {\n    A | B { 1 }\n    C\n        | D { 2 }\n}\n",
+    );
+}
